@@ -259,7 +259,6 @@ export function Hero() {
             {/* Real 3D interactive cube engine */}
             <CubeViewer 
               className="w-full h-full"
-              currentMove={null}
               speed={1}
             />
           </div>

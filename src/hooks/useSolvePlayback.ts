@@ -37,6 +37,13 @@ export function useSolvePlayback(steps: SolveStep[]) {
     ? moveTimeline[currentTimelineIndex]?.stepIndex 
     : 0;
 
+  // Automatically reset timeline when steps/phase changes
+  useEffect(() => {
+    setIsPlaying(false);
+    setCurrentTimelineIndex(-1);
+    setAction(null);
+  }, [steps]);
+
   const nextMove = useCallback(() => {
     setCurrentTimelineIndex(prev => {
       if (prev < moveTimeline.length - 1) {

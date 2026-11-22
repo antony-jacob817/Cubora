@@ -36,9 +36,9 @@ const parseMove = (move: string) => {
     case 'M': axis.set(1, 0, 0); layer = 0; angle *= -1; break; 
     case 'E': axis.set(0, 1, 0); layer = 0; angle *= -1; break; 
     case 'S': axis.set(0, 0, 1); layer = 0; break;              
-    case 'x': axis.set(1, 0, 0); layer = 99; break;             
-    case 'y': axis.set(0, 1, 0); layer = 99; break;             
-    case 'z': axis.set(0, 0, 1); layer = 99; break; 
+    case 'x': case 'X': axis.set(1, 0, 0); layer = 99; break;             
+    case 'y': case 'Y': axis.set(0, 1, 0); layer = 99; break;             
+    case 'z': case 'Z': axis.set(0, 0, 1); layer = 99; break; 
     default: angle = 0; 
   }
   return { axis, layer, angle };
@@ -70,6 +70,19 @@ export function AnimatedCube({ action, speed, setControlsEnabled, isLocked, init
 
   const hasScrambled = useRef(false);
   const framesPassed = useRef(0);
+  const prevScrambleRef = useRef<string>('');
+  const scrambleKey = (initialScramble || []).join(' ');
+
+  useEffect(() => {
+    if (scrambleKey !== prevScrambleRef.current) {
+      prevScrambleRef.current = scrambleKey;
+      hasScrambled.current = false;
+      framesPassed.current = 0;
+      moveQueue.current = [];
+      lastProcessedIndex.current = -2;
+      setIsAnimating(false);
+    }
+  }, [scrambleKey]);
 
   const dragState = useRef({ isDragging: false, startPoint: new THREE.Vector3(), normal: new THREE.Vector3(), cubiePos: [0,0,0] as [number,number,number], dragAxis: null as THREE.Vector3|null, dragDirection: null as 'u'|'v'|null, uAxis: new THREE.Vector3(), vAxis: new THREE.Vector3(), layerIndex: 0, angle: 0, activeCubieIds: [] as string[] });
   const snapState = useRef({ isSnapping: false, axis: new THREE.Vector3(), currentAngle: 0, targetAngle: 0, velocity: 0, layerIndex: 0 });
@@ -219,47 +232,60 @@ export function AnimatedCube({ action, speed, setControlsEnabled, isLocked, init
     // We wait natively inside the 3D loop for all 27 boxes to securely attach to the scene graph.
     // Then we wait 5 frames for the GPU to compile shaders before doing the matrix math.
     // This perfectly scrambles the cube without crashing and without dropping pieces!
-    if (!hasScrambled.current && initialScramble && initialScramble.length > 0 && cubeGroupRef.current && pivotRef.current) {
+    if (!hasScrambled.current && initialScramble && cubeGroupRef.current && pivotRef.current) {
       if (cubeGroupRef.current.children.length === 27) {
         framesPassed.current += 1;
-        if (framesPassed.current > 5) {
+        if (framesPassed.current > 3) {
           hasScrambled.current = true;
           
-          cubeGroupRef.current.updateMatrixWorld(true);
-
-          initialScramble.forEach(move => {
-            const { axis, layer, angle } = parseMove(move);
-            if (angle === 0) return;
-
-            const activeCubies: THREE.Object3D[] = [];
-            
-            cubeGroupRef.current!.children.forEach(child => {
-              const worldPos = new THREE.Vector3();
-              child.getWorldPosition(worldPos);
-              const posOnAxis = Math.round(worldPos.dot(axis));
-              if (layer === 99 || posOnAxis === layer) activeCubies.push(child);
-            });
-            
-            activeCubies.forEach(c => pivotRef.current!.attach(c));
-            pivotRef.current!.setRotationFromAxisAngle(axis, angle);
-            pivotRef.current!.updateMatrixWorld(true);
-            
-            const children = [...pivotRef.current!.children];
-            children.forEach(child => {
-              cubeGroupRef.current!.attach(child);
-              child.position.set(Math.round(child.position.x), Math.round(child.position.y), Math.round(child.position.z));
-              
-              const euler = new THREE.Euler().setFromQuaternion(child.quaternion);
-              euler.x = Math.round(euler.x / (Math.PI / 2)) * (Math.PI / 2);
-              euler.y = Math.round(euler.y / (Math.PI / 2)) * (Math.PI / 2);
-              euler.z = Math.round(euler.z / (Math.PI / 2)) * (Math.PI / 2);
-              child.quaternion.setFromEuler(euler);
-            });
-            
-            pivotRef.current!.rotation.set(0, 0, 0);
-            pivotRef.current!.updateMatrixWorld(true);
-            cubeGroupRef.current!.updateMatrixWorld(true);
+          // Reset all 27 cubies back to initial base position and identity orientation
+          cubeGroupRef.current.children.forEach(child => {
+            const init = child.userData?.initialPos;
+            if (init && Array.isArray(init)) {
+              child.position.set(init[0], init[1], init[2]);
+            }
+            child.quaternion.set(0, 0, 0, 1);
           });
+          pivotRef.current.rotation.set(0, 0, 0);
+          pivotRef.current.position.set(0, 0, 0);
+          cubeGroupRef.current.updateMatrixWorld(true);
+          pivotRef.current.updateMatrixWorld(true);
+
+          if (initialScramble.length > 0) {
+            initialScramble.forEach(move => {
+              const { axis, layer, angle } = parseMove(move);
+              if (angle === 0) return;
+
+              const activeCubies: THREE.Object3D[] = [];
+              
+              cubeGroupRef.current!.children.forEach(child => {
+                const worldPos = new THREE.Vector3();
+                child.getWorldPosition(worldPos);
+                const posOnAxis = Math.round(worldPos.dot(axis));
+                if (layer === 99 || posOnAxis === layer) activeCubies.push(child);
+              });
+              
+              activeCubies.forEach(c => pivotRef.current!.attach(c));
+              pivotRef.current!.setRotationFromAxisAngle(axis, angle);
+              pivotRef.current!.updateMatrixWorld(true);
+              
+              const children = [...pivotRef.current!.children];
+              children.forEach(child => {
+                cubeGroupRef.current!.attach(child);
+                child.position.set(Math.round(child.position.x), Math.round(child.position.y), Math.round(child.position.z));
+                
+                const euler = new THREE.Euler().setFromQuaternion(child.quaternion);
+                euler.x = Math.round(euler.x / (Math.PI / 2)) * (Math.PI / 2);
+                euler.y = Math.round(euler.y / (Math.PI / 2)) * (Math.PI / 2);
+                euler.z = Math.round(euler.z / (Math.PI / 2)) * (Math.PI / 2);
+                child.quaternion.setFromEuler(euler);
+              });
+              
+              pivotRef.current!.rotation.set(0, 0, 0);
+              pivotRef.current!.updateMatrixWorld(true);
+              cubeGroupRef.current!.updateMatrixWorld(true);
+            });
+          }
         }
       }
       return; // Skip animation calculations until the scramble is fully locked in
@@ -309,11 +335,19 @@ export function AnimatedCube({ action, speed, setControlsEnabled, isLocked, init
 
     if (p >= 1.0) {
       pivotRef.current.setRotationFromAxisAngle(animState.current.axis, animState.current.targetAngle);
+      pivotRef.current.updateMatrixWorld(true);
       [...pivotRef.current.children].forEach(child => {
         cubeGroupRef.current!.attach(child);
         child.position.set(Math.round(child.position.x), Math.round(child.position.y), Math.round(child.position.z));
+        const euler = new THREE.Euler().setFromQuaternion(child.quaternion);
+        euler.x = Math.round(euler.x / (Math.PI / 2)) * (Math.PI / 2);
+        euler.y = Math.round(euler.y / (Math.PI / 2)) * (Math.PI / 2);
+        euler.z = Math.round(euler.z / (Math.PI / 2)) * (Math.PI / 2);
+        child.quaternion.setFromEuler(euler);
       });
       pivotRef.current.rotation.set(0, 0, 0); 
+      pivotRef.current.updateMatrixWorld(true);
+      cubeGroupRef.current.updateMatrixWorld(true);
       moveQueue.current.shift(); 
       if (moveQueue.current.length > 0) triggerNextMove();
       else setIsAnimating(false);

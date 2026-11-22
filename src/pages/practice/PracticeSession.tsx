@@ -518,7 +518,7 @@ export default function PracticeSession() {
             });
             const data = await response.json();
             if (data.success && Array.isArray(data.data)) {
-                const allTimesMs = data.data.filter(s => s.penalty !== 'DNF' && !s.isDeleted).map(s => s.timeMs + (s.penalty === '+2' ? 2000 : 0));
+                const allTimesMs = data.data.filter((s: any) => s.penalty !== 'DNF' && !s.isDeleted).map((s: any) => s.timeMs + (s.penalty === '+2' ? 2000 : 0));
                 setGlobalPb(allTimesMs.length > 0 ? Math.min(...allTimesMs) : null);
             }
         } catch (err) {
@@ -799,7 +799,7 @@ export default function PracticeSession() {
                         const result = await response.json();
                         
                         if (result.success && Array.isArray(result.data)) {
-                            await Promise.all(result.data.map(s => {
+                            await Promise.all(result.data.map((s: any) => {
                                 const solveId = s._id || s.id || '';
                                 return fetch(`http://localhost:5000/api/solves/${solveId}`, {
                                     method: 'PUT',
@@ -833,7 +833,7 @@ export default function PracticeSession() {
                     const result = await response.json();
                     
                     if (result.success && Array.isArray(result.data)) {
-                        await Promise.all(result.data.map(s => {
+                        await Promise.all(result.data.map((s: any) => {
                             const solveId = s._id || s.id || '';
                             return fetch(`http://localhost:5000/api/solves/${solveId}`, {
                                 method: 'DELETE',

@@ -506,7 +506,7 @@ export default function Scanner() {
                       {/* FIX APPLIED: bg-slate-300 wrapper with mathematically perfect gap and fixed children dimensions */}
                       <div className="grid grid-cols-3 bg-zinc-300 dark:bg-zinc-800 p-[3px] rounded-md w-fit shrink-0">
                           {scan.cubeState[faceId].map((color: string, idx: number) => (
-                              <div key={idx} className={clsx("w-[10px] h-[10px] sm:w-[12px] sm:h-[12px] rounded-[3px] shadow-[0_1px_2px_rgba(0,0,0,0.1)] shrink-0 border border-zinc-300 dark:border-zinc-800", MINI_COLOR_MAP[color])} />
+                              <div key={idx} className={clsx("w-[10px] h-[10px] sm:w-[12px] sm:h-[12px] rounded-[3px] shadow-[0_1px_2px_rgba(0,0,0,0.1)] shrink-0 border border-zinc-300 dark:border-zinc-800", MINI_COLOR_MAP[color as CubeColor])} />
                           ))}
                       </div>
                     </div>

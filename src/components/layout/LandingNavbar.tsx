@@ -13,7 +13,7 @@ export const LandingNavbar = memo(function LandingNavbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
-  const getLogoUrl = (accent) => {
+  const getLogoUrl = (accent: string) => {
     switch (accent) {
       case 'blue':
         return '/favicon-blue.png';
@@ -39,7 +39,7 @@ export const LandingNavbar = memo(function LandingNavbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const scrollToSection = (id) => {
+  const scrollToSection = (id: string) => {
     setIsMobileMenuOpen(false);
     const element = document.getElementById(id);
     if (element) {

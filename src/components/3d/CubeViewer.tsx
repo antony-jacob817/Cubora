@@ -17,7 +17,7 @@ interface CubeViewerProps {
   initialScramble?: string[];
 }
 
-function AmbientParticles() {
+function AmbientParticles({ isDarkMode }: { isDarkMode: boolean }) {
   const count = 80;
   const pointsRef = useRef<THREE.Points>(null);
   const [positions, speeds] = useMemo(() => {
@@ -47,13 +47,20 @@ function AmbientParticles() {
   return (
     <points ref={pointsRef}>
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry>
-      <pointsMaterial size={0.045} color="#F5F7FA" transparent opacity={0.4} sizeAttenuation depthWrite={false} />
+      <pointsMaterial 
+        size={0.045} 
+        color={isDarkMode ? "#F5F7FA" : "#64748B"} 
+        transparent 
+        opacity={isDarkMode ? 0.35 : 0.25} 
+        sizeAttenuation 
+        depthWrite={false} 
+      />
     </points>
   );
 }
 
 export function CubeViewer({ className, action, speed, currentTimelineIndex, cameraPosition, cameraFov, initialScramble }: CubeViewerProps) {
-  const { accent } = useTheme();
+  const { accent, isDarkMode } = useTheme();
   const { solution } = useSolver();
   const [controlsEnabled, setControlsEnabled] = useState(true);
 
@@ -75,7 +82,7 @@ export function CubeViewer({ className, action, speed, currentTimelineIndex, cam
   return (
     <div className={`w-full h-full relative cursor-grab active:cursor-grabbing touch-none ${className}`}>
       <Canvas 
-        camera={{ position: cameraPosition || [4.8, 3.8, 6.2], fov: cameraFov || 32 }} 
+        camera={{ position: cameraPosition || [5.6, 4.4, 7.2], fov: cameraFov || 30 }} 
         gl={{ antialias: true, alpha: true, stencil: false }} 
         dpr={[1, 1.5]} 
         shadows
@@ -83,12 +90,12 @@ export function CubeViewer({ className, action, speed, currentTimelineIndex, cam
         {/* Core Lighting */}
         <directionalLight position={[10, 15, 10]} intensity={3.2} color="#FFF6E9" castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-bias={-0.0001} />
         <directionalLight position={[-12, 8, -12]} intensity={2.5} color={rimColor} />
-        <ambientLight intensity={1.0} color="#94A3B8" />
+        <ambientLight intensity={isDarkMode ? 1.0 : 1.15} color={isDarkMode ? "#94A3B8" : "#CBD5E1"} />
         
-        {/* FIX: Replaced heavy HDR Environment map with an instant, native Hemisphere Light */}
-        <hemisphereLight color="#ffffff" groundColor="#0B0F19" intensity={0.6} />
+        {/* Hemisphere Light adapts ground reflection for dark vs light stage */}
+        <hemisphereLight color="#ffffff" groundColor={isDarkMode ? "#0B0F19" : "#CBD5E1"} intensity={isDarkMode ? 0.6 : 0.7} />
         
-        <AmbientParticles />
+        <AmbientParticles isDarkMode={isDarkMode} />
         <Suspense fallback={null}>
           <AnimatedCube 
             action={action} 
@@ -100,8 +107,17 @@ export function CubeViewer({ className, action, speed, currentTimelineIndex, cam
           />
         </Suspense>
         
-        {/* FIX: Lowered shadow resolution to 128 to free up GPU boot memory */}
-        <ContactShadows position={[0, -1.8, 0]} opacity={0.65} scale={8} blur={2.0} far={3} color="#0B0F19" frames={1} resolution={128} />
+        {/* Soft contact shadow on stage floor */}
+        <ContactShadows 
+          position={[0, -1.8, 0]} 
+          opacity={isDarkMode ? 0.65 : 0.45} 
+          scale={8} 
+          blur={2.0} 
+          far={3} 
+          color={isDarkMode ? "#0B0F19" : "#334155"} 
+          frames={1} 
+          resolution={128} 
+        />
         
         <OrbitControls 
           makeDefault

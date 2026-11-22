@@ -96,7 +96,7 @@ export function Cubie({ position, onPointerDown, name, isCenterWhite }: CubiePro
   const offset = (cubieSize / 2) + (tileDepth / 2) - 0.005; // Minus 0.005 to recess slightly and prevent light bleed
 
   return (
-    <group position={position} onPointerDown={onPointerDown} name={name}>
+    <group position={position} onPointerDown={onPointerDown} name={name} userData={{ initialPos: position }}>
       {/* 1. Engineered ABS Plastic Core Box */}
       <RoundedBox
         args={[cubieSize, cubieSize, cubieSize]}

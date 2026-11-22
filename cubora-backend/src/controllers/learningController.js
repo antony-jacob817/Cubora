@@ -63,7 +63,7 @@ exports.completeLesson = async (req, res) => {
     const progress = await LearningProgress.findOneAndUpdate(
       { user: req.user.id },
       update,
-      { new: true, upsert: true, runValidators: true }
+      { returnDocument: 'after', upsert: true, runValidators: true }
     );
 
     res.status(200).json({
@@ -143,7 +143,7 @@ exports.updateCurrentPath = async (req, res) => {
     const progress = await LearningProgress.findOneAndUpdate(
       { user: req.user.id },
       { $set: { currentPath } },
-      { new: true, upsert: true, runValidators: true }
+      { returnDocument: 'after', upsert: true, runValidators: true }
     );
 
     res.status(200).json({

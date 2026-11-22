@@ -1,118 +1,356 @@
 {
   "method": "Beginner Method",
+  "id": "beginner",
   "total_steps": 7,
+  "fundamentals": {
+    "piece_anatomy": [
+      {
+        "type": "Center Pieces (6 total)",
+        "description": "Fixed in place with one color. They determine the color of the face (White opposite Yellow, Green opposite Blue, Red opposite Orange)."
+      },
+      {
+        "type": "Edge Pieces (12 total)",
+        "description": "Have 2 colors. They only go between centers."
+      },
+      {
+        "type": "Corner Pieces (8 total)",
+        "description": "Have 3 colors. They only go on corners."
+      }
+    ],
+    "core_triggers": [
+      {
+        "id": "right_hand_trigger",
+        "name": "Right-Hand Trigger",
+        "algorithm": "R U R' U'",
+        "moves": ["R", "U", "R'", "U'"],
+        "finger_mechanics": [
+          "1. Right side up (R): Turn the right face 90° clockwise upwards with your right hand.",
+          "2. Top push with right index (U): Push the top face 90° clockwise using your right index finger.",
+          "3. Right side down (R'): Turn the right face 90° counter-clockwise downwards.",
+          "4. Top push with left index (U'): Push the top face 90° counter-clockwise using your left index finger."
+        ]
+      },
+      {
+        "id": "left_hand_trigger",
+        "name": "Left-Hand Trigger",
+        "algorithm": "L' U' L U",
+        "moves": ["L'", "U'", "L", "U"],
+        "finger_mechanics": [
+          "1. Left side up (L'): Turn the left face 90° counter-clockwise upwards with your left hand.",
+          "2. Top push with left index (U'): Push the top face 90° counter-clockwise using your left index finger.",
+          "3. Left side down (L): Turn the left face 90° clockwise downwards.",
+          "4. Top push with right index (U): Push the top face 90° clockwise using your right index finger."
+        ]
+      }
+    ]
+  },
   "steps": [
     {
       "step_number": 1,
-      "name": "White Cross (Daisy Method)",
-      "type": "Intuitive",
-      "description": "Form a white cross on the bottom layer while aligning the adjacent edge colors with their matching center pieces.",
-      "algorithms": [
+      "id": "phase_1_white_cross",
+      "name": "Phase 1: The White Cross",
+      "orientation": "Hold the cube with the White center on top.",
+      "goal": "Create a white cross on top where every edge sticker matches both the white center and its adjacent side center.",
+      "solve_execution_moves": "D F2 U' R U",
+      "standard_procedure": [
+        "1. Search the bottom layer for an edge piece containing white.",
+        "2. Check its other color (e.g., White-Green).",
+        "3. Rotate only the bottom layer until that non-white color sits directly beneath its matching center piece (e.g., the green sticker is under the green center).",
+        "4. Rotate that matching front face 180° (F2) to move the edge to the top layer. The white sticker joins the white center, and the colored sticker matches the side center.",
+        "5. Repeat for all four white edges."
+      ],
+      "sub_cases": [
         {
-          "case_id": "cross_intuitive",
-          "name": "Intuitive Edge Alignment",
-          "condition": "Position white edge pieces around yellow center (Daisy) and rotate 180° to white face once side colors match.",
+          "case_id": "cross_standard",
+          "name": "Standard Insertion",
+          "condition": "White edge is in the bottom layer with its non-white sticker aligned under its matching side center.",
           "algorithm": "F2",
-          "moves": ["F", "F"]
+          "moves": ["F2"],
+          "steps": [
+            "Align non-white sticker under matching center.",
+            "Turn that front face 180° (F2) to bring the white edge to the top."
+          ]
+        },
+        {
+          "case_id": "cross_flipped_edge",
+          "name": "Sub-Case 1: Flipped Edge on Top",
+          "condition": "The piece is in the top layer, but the white sticker is on the side and the color sticker is on top.",
+          "algorithm": "F U' R U",
+          "moves": ["F", "U'", "R", "U"],
+          "steps": [
+            "1. Hold the flipped edge on the front face.",
+            "2. Turn the front face 90° to shift the piece to the side (F).",
+            "3. Turn the top face counter-clockwise (U') to clear space.",
+            "4. Turn the right side up (R) to place the edge correctly into the cross.",
+            "5. Turn the top face clockwise (U) to restore the cross alignment."
+          ]
+        },
+        {
+          "case_id": "cross_trapped_middle",
+          "name": "Sub-Case 2: Edge Trapped in the Middle Layer",
+          "condition": "The white edge is stuck in the middle layer between two side centers.",
+          "algorithm": "R D R' F2",
+          "moves": ["R", "D", "R'", "F2"],
+          "steps": [
+            "1. Turn the face containing that edge 90° downward to push the piece into the bottom layer.",
+            "2. Turn the bottom layer to move the piece out of the way.",
+            "3. Turn the disturbed side face back up to restore any existing white cross pieces.",
+            "4. Solve the piece from the bottom layer using Standard Insertion (F2)."
+          ]
         }
       ]
     },
     {
       "step_number": 2,
-      "name": "First Layer Corners",
-      "type": "Algorithmic Trigger",
-      "description": "Position white corner pieces between their matching color centers in the top layer and insert them into the bottom layer.",
-      "algorithms": [
+      "id": "phase_2_first_layer_corners",
+      "name": "Phase 2: First Layer Corners",
+      "orientation": "Orientation Shift: Turn the cube upside down so White is on the bottom and Yellow is on top.",
+      "goal": "Place all 4 white corners so the entire white face and the bottom layer's side colors match their centers.",
+      "solve_execution_moves": "U R U R' U'",
+      "standard_procedure": [
+        "1. Search the top layer for a corner piece with white on it.",
+        "2. Identify all three colors on that corner (e.g., White, Green, Orange).",
+        "3. Rotate the top layer until that corner sits directly above the slot where it belongs—between the corresponding three centers (e.g., directly above the White, Green, and Orange centers).",
+        "4. Hold the cube so the target bottom-right slot is directly below the corner piece.",
+        "5. Execute the Right-Hand Trigger (R U R' U').",
+        "6. Check if the corner is solved in the slot with its white sticker facing down: if solved, move to the next corner; if not, repeat the 4-move sequence (it takes 1, 3, or 5 repetitions). Note: If positioned on the left side above the target slot, you can alternatively use the Left-Hand Trigger (L' U' L U) 1, 3, or 5 times."
+      ],
+      "sub_cases": [
         {
           "case_id": "corner_right_trigger",
-          "name": "Sexy Move / Corner Insertion",
-          "condition": "Target corner piece is directly above its slot in the top right.",
+          "name": "Standard Right-Hand Corner Insertion",
+          "condition": "Target white corner is positioned in the top-front-right directly above its matching slot.",
           "algorithm": "R U R' U'",
-          "moves": ["R", "U", "R'", "U'"]
+          "moves": ["R", "U", "R'", "U'"],
+          "steps": [
+            "Position white corner above its matching 3 centers at front-right.",
+            "Repeat R U R' U' (1, 3, or 5 times) until white faces down."
+          ]
+        },
+        {
+          "case_id": "corner_left_trigger",
+          "name": "Standard Left-Hand Corner Insertion",
+          "condition": "Target white corner is positioned in the top-front-left directly above its matching slot.",
+          "algorithm": "L' U' L U",
+          "moves": ["L'", "U'", "L", "U"],
+          "steps": [
+            "Position white corner above its matching 3 centers at front-left.",
+            "Repeat L' U' L U (1, 3, or 5 times) until white faces down."
+          ]
+        },
+        {
+          "case_id": "corner_trapped_bottom",
+          "name": "Sub-Case: Corner Trapped in the Bottom Layer",
+          "condition": "A white corner is in the bottom layer, but in the wrong slot or facing the wrong direction.",
+          "algorithm": "R U R' U'",
+          "moves": ["R", "U", "R'", "U'"],
+          "steps": [
+            "1. Hold the cube so this trapped corner is in the front-right bottom slot.",
+            "2. Perform the Right-Hand Trigger once (R U R' U').",
+            "3. This pops the corner up into the top layer without breaking the rest of the bottom layer.",
+            "4. Align it above its proper slot and solve it normally."
+          ]
         }
       ]
     },
     {
       "step_number": 3,
-      "name": "Second Layer (Middle Layer Edges)",
-      "type": "Edge Insertion",
-      "description": "Insert edge pieces without yellow into the middle layer slots (F2L edge insertion).",
-      "algorithms": [
+      "id": "phase_3_second_layer_edges",
+      "name": "Phase 3: The Second Layer (Middle Edges)",
+      "orientation": "Keep Yellow on top and White on the bottom.",
+      "filter_rule": "Search the top layer for edge pieces that DO NOT contain Yellow.",
+      "goal": "Insert all 4 non-yellow middle layer edges to complete the first two layers.",
+      "solve_execution_moves": "U R U R' U' F' U' F",
+      "standard_procedure": [
+        "1. Identify a non-yellow edge in the top layer (e.g., Orange-Blue).",
+        "2. Rotate the top layer until the front-facing color matches its center, creating a matching vertical line / upside-down 'T' shape.",
+        "3. Check the top sticker color to determine whether it belongs in the slot to the Right or the Left."
+      ],
+      "sub_cases": [
         {
-          "case_id": "edge_insert_right",
-          "name": "Right Edge Insertion",
-          "condition": "The top-front edge piece needs to move into the Front-Right slot.",
-          "algorithm": "U R U' R' U' F' U F",
-          "moves": ["U", "R", "U'", "R'", "U'", "F'", "U", "F"]
+          "case_id": "middle_edge_right",
+          "name": "Inserting an Edge to the RIGHT Slot",
+          "condition": "Front edge sticker matches front center ('T' shape), and top sticker color matches the Right center.",
+          "algorithm": "U R U R' U' F' U' F",
+          "moves": ["U", "R", "U", "R'", "U'", "F'", "U'", "F"],
+          "steps": [
+            "Step A (Move Away): Push the top layer away to the left (U).",
+            "Step B (Extract Corner): Perform the Right-Hand Trigger (R U R' U').",
+            "Step C (Rotate): Turn the entire cube to face the right side (the white corner is now on your front-left).",
+            "Step D (Insert Pair): Perform the Left-Hand Trigger (L' U' L U)."
+          ]
         },
         {
-          "case_id": "edge_insert_left",
-          "name": "Left Edge Insertion",
-          "condition": "The top-front edge piece needs to move into the Front-Left slot.",
-          "algorithm": "U' L' U L U F U' F'",
-          "moves": ["U'", "L'", "U", "L", "U", "F", "U'", "F'"]
+          "case_id": "middle_edge_left",
+          "name": "Inserting an Edge to the LEFT Slot",
+          "condition": "Front edge sticker matches front center ('T' shape), and top sticker color matches the Left center.",
+          "algorithm": "U' L' U' L U F U F'",
+          "moves": ["U'", "L'", "U'", "L", "U", "F", "U", "F'"],
+          "steps": [
+            "Step A (Move Away): Push the top layer away to the right (U').",
+            "Step B (Extract Corner): Perform the Left-Hand Trigger (L' U' L U).",
+            "Step C (Rotate): Turn the entire cube to face the left side (the white corner is now on your front-right).",
+            "Step D (Insert Pair): Perform the Right-Hand Trigger (R U R' U')."
+          ]
+        },
+        {
+          "case_id": "middle_edge_stuck",
+          "name": "Sub-Case: Edge Stuck in the Middle Layer",
+          "condition": "An edge is in the middle layer but flipped backward, or sitting in the wrong middle slot.",
+          "algorithm": "U R U R' U' F' U' F",
+          "moves": ["U", "R", "U", "R'", "U'", "F'", "U'", "F"],
+          "steps": [
+            "1. Pick any random yellow edge from the top layer to serve as a dummy piece.",
+            "2. Use the exact insertion sequence (Left or Right) to insert that dummy yellow piece into the occupied slot.",
+            "3. Inserting the dummy piece kicks the trapped non-yellow edge out into the top layer.",
+            "4. Locate the freed piece in the top layer and solve it normally."
+          ]
         }
       ]
     },
     {
       "step_number": 4,
-      "name": "Yellow Cross (OLL Step 1)",
-      "type": "Edge Orientation",
-      "description": "Form a yellow cross on the top layer without disturbing the bottom two layers.",
-      "algorithms": [
+      "id": "phase_4_top_yellow_cross",
+      "name": "Phase 4: Top Yellow Cross",
+      "orientation": "Yellow face on top. Look ONLY at the 4 yellow edge pieces. Completely ignore the corners.",
+      "goal": "Orient all 4 top yellow edge pieces so they form a Yellow Cross on top.",
+      "solve_execution_moves": "F R U R' U' F'",
+      "standard_procedure": [
+        "Execute F (Front clockwise) -> Right-Hand Trigger (R U R' U') -> F' (Front counter-clockwise).",
+        "1. Dot (0 edges up): Hold the cube in any orientation. Execute the algorithm once -> creates an L-Shape.",
+        "2. L-Shape (2 adjacent edges up): Rotate the top layer until the two yellow edges point Up and Left (12 o'clock and 9 o'clock). Execute the algorithm once -> creates a Horizontal Line.",
+        "3. Horizontal Line (2 opposite edges up): Rotate the cube or top layer so the line sits horizontally (9 o'clock and 3 o'clock). Never hold it vertically. Execute the algorithm once -> creates the full Yellow Cross.",
+        "4. Cross (All 4 edges up): Step is complete."
+      ],
+      "sub_cases": [
         {
-          "case_id": "yellow_cross_dot_l_line",
-          "name": "FURU'F' (Fur-U-Ruf)",
-          "condition": "Apply once for horizontal line case, twice for 'L' shape, or three times for a center dot.",
+          "case_id": "yellow_cross_alg",
+          "name": "Yellow Cross Algorithm",
+          "condition": "Progresses Dot -> L-Shape (hold at 12 & 9 o'clock) -> Horizontal Line (hold at 9 & 3 o'clock) -> Cross.",
           "algorithm": "F R U R' U' F'",
-          "moves": ["F", "R", "U", "R'", "U'", "F'"]
+          "moves": ["F", "R", "U", "R'", "U'", "F'"],
+          "steps": [
+            "Turn Front face clockwise (F).",
+            "Execute Right-Hand Trigger (R U R' U').",
+            "Turn Front face counter-clockwise (F')."
+          ]
         }
       ]
     },
     {
       "step_number": 5,
-      "name": "Permute Yellow Edges",
-      "type": "Edge Permutation",
-      "description": "Align the top edge piece colors with their corresponding side center colors.",
-      "algorithms": [
+      "id": "phase_5_align_yellow_edges",
+      "name": "Phase 5: Align Yellow Cross Edges (Permutation)",
+      "orientation": "Yellow face on top.",
+      "goal": "Line up the side colors of the 4 yellow cross edges with their matching side centers.",
+      "solve_execution_moves": "R U R' U R U2 R' U",
+      "standard_procedure": [
+        "1. Turn the top layer (U turns) and check how many side colors match their centers. You will always be able to match either all 4 or exactly 2.",
+        "2. If all 4 match, this step is complete.",
+        "3. Adjacent Case (2 matching edges next to each other): Rotate the top layer so one matching edge is at the BACK and the other matching edge is on the RIGHT. Then run the algorithm.",
+        "4. Opposite Case (2 matching edges opposite each other): Hold the cube in any orientation, run the algorithm once, then rotate the top layer until two adjacent edges match and hold them at the Back and Right."
+      ],
+      "sub_cases": [
         {
-          "case_id": "swap_adjacent_edges",
-          "name": "Sune Edge Permutation",
-          "condition": "Swaps the front and left yellow edges so all top edges match side center colors.",
-          "algorithm": "R U R' U R U2 R'",
-          "moves": ["R", "U", "R'", "U", "R", "U2", "R'"]
+          "case_id": "align_edges_alg",
+          "name": "Edge Alignment Algorithm",
+          "condition": "Hold the two matching adjacent edges at the BACK and RIGHT.",
+          "algorithm": "R U R' U R U2 R' U",
+          "moves": ["R", "U", "R'", "U", "R", "U2", "R'", "U"],
+          "steps": [
+            "1. Turn the right side up (R).",
+            "2. Push the top layer left with your right hand (U).",
+            "3. Turn the right side down (R').",
+            "4. Push the top layer left again with your right hand (U).",
+            "5. Turn the right side up (R).",
+            "6. Turn the top layer two times left (U2) to bring the pair all the way back.",
+            "7. Turn the right side down (R').",
+            "8. Turn the top layer once more to the left (U) to align all four side colors with their centers."
+          ]
         }
       ]
     },
     {
       "step_number": 6,
-      "name": "Position Yellow Corners (Permute Corners)",
-      "type": "Corner Permutation",
-      "description": "Move all yellow corner pieces to their correct physical positions (regardless of rotation).",
-      "algorithms": [
+      "id": "phase_6_position_top_corners",
+      "name": "Phase 6: Position Top Corners (Permutation)",
+      "orientation": "Yellow face on top.",
+      "goal": "Move all 4 yellow corner pieces into their correct physical locations between matching centers (orientation/twist does not matter yet).",
+      "solve_execution_moves": "U R U' L' U R' U' L",
+      "standard_procedure": [
+        "1. Inspect all four corners to count how many are in the correct physical spot (where the corner's 3 colors match the 3 surrounding centers, regardless of which way yellow points). You will have 0, 1, or all 4.",
+        "2. If all 4 are in the correct spot, move directly to Phase 7.",
+        "3. If 1 corner is correct: Hold the cube so the single correct corner sits in the FRONT-RIGHT top position. Execute the Corner Permutation Algorithm. If the other 3 corners are still out of place, execute the exact same algorithm once more from the same position.",
+        "4. If 0 corners are correct: Hold the cube in any orientation and execute the algorithm once. Re-check all corners—exactly one will now be in the correct position. Put it in the front-right and repeat."
+      ],
+      "sub_cases": [
         {
-          "case_id": "cycle_three_corners",
-          "name": "Niklas / Corner Swap",
-          "condition": "Hold the correctly placed corner on the Front-Right-Top and cycle the remaining 3 corners.",
+          "case_id": "position_corners_alg",
+          "name": "Corner Permutation Algorithm",
+          "condition": "Hold the 1 correctly positioned corner in the FRONT-RIGHT top position.",
           "algorithm": "U R U' L' U R' U' L",
-          "moves": ["U", "R", "U'", "L'", "U", "R'", "U'", "L"]
+          "moves": ["U", "R", "U'", "L'", "U", "R'", "U'", "L"],
+          "steps": [
+            "1. Push top with your right hand (U).",
+            "2. Turn right side up (R).",
+            "3. Push top with your left hand (U').",
+            "4. Turn left side up (L').",
+            "5. Push top with your right hand (U).",
+            "6. Turn right side down (R').",
+            "7. Push top with your left hand (U').",
+            "8. Turn left side down (L)."
+          ]
         }
       ]
     },
     {
       "step_number": 7,
-      "name": "Orient Yellow Corners",
-      "type": "Corner Orientation",
-      "description": "Rotate the last layer corners until the yellow faces are facing upwards.",
-      "algorithms": [
+      "id": "phase_7_orient_top_corners",
+      "name": "Phase 7: Orient Top Corners (Solve the Cube)",
+      "orientation": "Orientation Shift: Turn the cube upside down so that Yellow is on the bottom and White is on top.",
+      "goal": "Twist the remaining yellow corners in place so the yellow stickers face down, completing the entire cube.",
+      "solve_execution_moves": "R U R' U' R U R' U' D R U R' U' R U R' U' R U R' U' R U R' U' D'",
+      "standard_procedure": [
+        "1. Find an unsolved corner in the bottom layer that does not have its yellow sticker facing down.",
+        "2. Turn the bottom layer only (D) to bring this unsolved corner into the BOTTOM-RIGHT slot.",
+        "3. Perform the Right-Hand Trigger (R U R' U') 2 or 4 times until that specific corner's yellow sticker points directly down.",
+        "4. Mandatory Rule: Always finish all 4 moves of the sequence. Even if the yellow sticker turns downward on move 3 (R'), you MUST complete the fourth move (U'). Stopping at 3 moves scrambles the cube.",
+        "5. The rest of the cube will appear broken and scrambled—this is normal and temporary.",
+        "6. CRITICAL WARNING: Do NOT rotate the whole cube. Turn ONLY the bottom layer (D) to rotate the next unsolved corner into the bottom-right slot.",
+        "7. Repeat the Right-Hand Trigger (2 or 4 times, completing all 4 moves) until that corner's yellow sticker points down.",
+        "8. Once the final corner is oriented, the entire rest of the cube will automatically restore itself. Turn the bottom layer to align the final colors and complete the solve."
+      ],
+      "sub_cases": [
         {
-          "case_id": "orient_corner",
-          "name": "Reverse Sexy Move",
-          "condition": "Hold unoriented corner in Front-Right-Top spot and repeat until yellow faces UP, then turn top layer (U) to load next unsolved corner.",
-          "algorithm": "R' D' R D",
-          "moves": ["R'", "D'", "R", "D"]
+          "case_id": "orient_corners_alg",
+          "name": "Bottom-Right Corner Twist Cycle",
+          "condition": "White on TOP, Yellow on BOTTOM. Unsolved corner in BOTTOM-RIGHT slot.",
+          "algorithm": "R U R' U'",
+          "moves": ["R", "U", "R'", "U'"],
+          "steps": [
+            "Repeat R U R' U' (2 or 4 times) until yellow faces down (always finish U'!).",
+            "Turn ONLY the bottom layer (D) to bring the next unsolved corner to bottom-right.",
+            "Repeat R U R' U' (2 or 4 times) until solved."
+          ]
         }
       ]
+    }
+  ],
+  "parity_checklist": [
+    {
+      "phase": "Phase 4: Top Edge Flip Parity",
+      "symptom": "Having exactly 1 or 3 yellow edges facing up.",
+      "cause_and_fix": "A single edge cannot be flipped on a standard Rubik's cube. Take the edge piece out physically and flip it around."
+    },
+    {
+      "phase": "Phase 6: Corner Permutation Parity",
+      "symptom": "Having exactly 2 corners in the correct position while the other two are swapped.",
+      "cause_and_fix": "Two corners cannot swap without two edges swapping. Two corner pieces were physically swapped and must be reassembled."
+    },
+    {
+      "phase": "Phase 7: Corner Twist Parity",
+      "symptom": "Completing Phase 7 perfectly, but exactly 1 corner remains twisted while the rest of the cube is solved.",
+      "cause_and_fix": "A single corner cannot twist on its own. Physically twist that single corner by hand to match."
     }
   ]
 }

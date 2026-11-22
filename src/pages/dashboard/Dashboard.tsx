@@ -888,7 +888,7 @@ export default function Dashboard() {
                                         return (
                                             <div 
                                                 key={`day-${i}`} 
-                                                title={`${day.date.toDateString()}: ${day.level === 0 ? 'No activity' : day.level === 1 ? 'Streak maintained' : 'Challenge finished'}`}
+                                                title={`${day.date?.toDateString() || ''}: ${day.level === 0 ? 'No activity' : day.level === 1 ? 'Streak maintained' : 'Challenge finished'}`}
                                                 className={clsx(
                                                     "w-[10px] h-[10px] sm:w-[13px] sm:h-[13px] rounded-[2px] sm:rounded-[3px] transition-colors duration-300 pointer-events-none",
                                                     day.level === 0 && "bg-primary opacity-10 dark:opacity-100 dark:bg-white/5",
