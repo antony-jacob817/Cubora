@@ -117,12 +117,20 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       typeof vtDoc.startViewTransition === 'function'
     ) {
       const root = window.document.documentElement;
-      const x = Math.max(0, Math.min(window.innerWidth, origin.x));
-      const y = Math.max(0, Math.min(window.innerHeight, origin.y));
-      const endRadius = Math.hypot(
-        Math.max(x, window.innerWidth - x),
-        Math.max(y, window.innerHeight - y)
+      const maxW = Math.max(
+        window.innerWidth,
+        document.documentElement.clientWidth,
+        window.visualViewport?.width ?? 0
       );
+      const maxH = Math.max(
+        window.innerHeight,
+        document.documentElement.clientHeight,
+        window.visualViewport?.height ?? 0
+      );
+      const x = Math.max(0, Math.min(maxW, origin.x));
+      const y = Math.max(0, Math.min(maxH, origin.y));
+      const endRadius =
+        Math.ceil(Math.hypot(Math.max(x, maxW - x), Math.max(y, maxH - y))) + 12;
 
       isTransitioningRef.current = true;
       root.classList.add('theme-transitioning');
@@ -147,6 +155,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               {
                 duration: 1100,
                 easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'forwards',
                 pseudoElement: '::view-transition-new(root)'
               }
             );
