@@ -12,7 +12,10 @@
 
 **Scan any scrambled 3×3 with OpenCV, watch optimal Kociemba 3D solutions, race cubers live over WebSockets with Elo matchmaking, sync official WCA Personal Bests, and analyze every solve phase in one unified platform.**
 
-[🚀 Launch Live App](https://cubora-web.vercel.app) · [🩺 API Health Check](https://cubora-api.onrender.com/api/health) · [📦 Repository](https://github.com/antony-jacob817/Cubora)
+## 🌐 Live Deployments
+
+- **Frontend Application (Vercel):** [https://cubora-web.vercel.app](https://cubora-web.vercel.app)
+- **Backend API Health (Render):** [https://cubora-api.onrender.com/api/health](https://cubora-api.onrender.com/api/health)
 
 <sub>*Note: The backend runs on Render's free tier, so the first request after ~15 minutes of inactivity may take 30–50 seconds to wake up.*</sub>
 
