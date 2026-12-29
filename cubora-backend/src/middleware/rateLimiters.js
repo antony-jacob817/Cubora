@@ -1,3 +1,4 @@
+const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = rateLimit;
 
@@ -20,6 +21,28 @@ const adminKeyGenerator = (req) => {
   if (uid) return `admin:${String(uid)}`;
   return ipKeyGenerator(req.ip || 'unknown');
 };
+
+function getRateLimitKey(req) {
+  const uid = req.user?.id || req.user?._id;
+  if (uid) return `user:${String(uid)}`;
+
+  const authHeader = req.headers?.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (token && process.env.JWT_SECRET) {
+      try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        if (decoded && decoded.id) {
+          return `user:${String(decoded.id)}`;
+        }
+      } catch {
+        // Invalid or expired token — fall back to normalized IP key
+      }
+    }
+  }
+
+  return `ip:${ipKeyGenerator(req.ip || 'unknown')}`;
+}
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -53,36 +76,31 @@ const communityWriteLimiter = rateLimit({
   handler: makeJsonHandler('You are performing actions too quickly. Please slow down.')
 });
 
-const userOrIpKeyGenerator = (req) => {
-  const uid = req.user?.id || req.user?._id;
-  if (uid) return `user:${String(uid)}`;
-  return ipKeyGenerator(req.ip || 'unknown');
-};
-
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 300,
+  limit: 1000,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => req.path === '/health' || req.path === '/api/health',
+  keyGenerator: getRateLimitKey,
+  skip: (req) => req.method === 'OPTIONS' || req.path === '/health' || req.path === '/api/health',
   handler: makeJsonHandler('Too many requests. Please slow down.')
 });
 
 const solverLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
-  limit: 25,
+  limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: userOrIpKeyGenerator,
+  keyGenerator: getRateLimitKey,
   handler: makeJsonHandler('Too many solve requests. Please wait a moment.')
 });
 
 const writeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 120,
+  limit: 200,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: userOrIpKeyGenerator,
+  keyGenerator: getRateLimitKey,
   handler: makeJsonHandler('Too many updates. Please slow down.')
 });
 

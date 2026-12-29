@@ -18,13 +18,6 @@ interface RotaryItem {
   icon: typeof LayoutDashboard;
 }
 
-interface RouteTransitionState {
-  item: RotaryItem;
-  originX: number;
-  originY: number;
-  phase: 'init' | 'expanding' | 'fading';
-}
-
 // Exact 9-route sidebar order (do not reorder)
 const ROTARY_ITEMS: RotaryItem[] = [
   { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
@@ -229,7 +222,6 @@ export const MobileRadialMenu = memo(function MobileRadialMenu() {
   const [isShortViewport, setIsShortViewport] = useState(() =>
     typeof window !== 'undefined' ? window.innerHeight < 440 : false
   );
-  const [transition, setTransition] = useState<RouteTransitionState | null>(null);
 
   // Refs for locked 60 FPS virtualized rotation, glass alignment, inertia, and drag
   const fabRef = useRef<HTMLButtonElement>(null);
@@ -241,11 +233,6 @@ export const MobileRadialMenu = memo(function MobileRadialMenu() {
   const wheelSnapTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const fabSnapTimerRef = useRef<number | null>(null);
-  const transitionRef = useRef<RouteTransitionState | null>(null);
-  const transitionRafRef = useRef<number | null>(null);
-  const transitionNavTimerRef = useRef<number | null>(null);
-  const transitionFadeTimerRef = useRef<number | null>(null);
-  const transitionDoneTimerRef = useRef<number | null>(null);
 
   const spinDegRef = useRef<number>(0);
   const wheelVelRef = useRef<number>(0);
@@ -508,33 +495,13 @@ export const MobileRadialMenu = memo(function MobileRadialMenu() {
     };
   }, [isOpen, closeMenu]);
 
-  const clearTransitionTimers = useCallback(() => {
-    if (transitionRafRef.current !== null) {
-      cancelAnimationFrame(transitionRafRef.current);
-      transitionRafRef.current = null;
-    }
-    if (transitionNavTimerRef.current !== null) {
-      window.clearTimeout(transitionNavTimerRef.current);
-      transitionNavTimerRef.current = null;
-    }
-    if (transitionFadeTimerRef.current !== null) {
-      window.clearTimeout(transitionFadeTimerRef.current);
-      transitionFadeTimerRef.current = null;
-    }
-    if (transitionDoneTimerRef.current !== null) {
-      window.clearTimeout(transitionDoneTimerRef.current);
-      transitionDoneTimerRef.current = null;
-    }
-  }, []);
-
   useEffect(() => {
     return () => {
       stopRingLoop();
-      clearTransitionTimers();
       if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
       if (fabSnapTimerRef.current !== null) window.clearTimeout(fabSnapTimerRef.current);
     };
-  }, [stopRingLoop, clearTransitionTimers]);
+  }, [stopRingLoop]);
 
   // --- WHEEL SPIN / TAP HANDLERS ---
 
@@ -628,67 +595,9 @@ export const MobileRadialMenu = memo(function MobileRadialMenu() {
       }
 
       if (path) {
-        if (transitionRef.current) return;
-        const item = ROTARY_ITEMS.find((r) => r.path === path);
-        const isSameRoute =
-          location.pathname === path || (path === '/dashboard' && location.pathname === '/');
-
-        if (!item || isSameRoute) {
-          setPressedPath(path);
-          closeMenu();
-          return;
-        }
-
-        const prefersReduced =
-          typeof window !== 'undefined' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (prefersReduced) {
-          setPressedPath(path);
-          closeMenu();
-          navigate(path);
-          return;
-        }
-
-        const rect = wedgeEl?.getBoundingClientRect();
-        const originX = rect ? rect.left + rect.width / 2 : e.clientX;
-        const originY = rect ? rect.top + rect.height / 2 : e.clientY;
-
         setPressedPath(path);
-        clearTransitionTimers();
-        const initial: RouteTransitionState = { item, originX, originY, phase: 'init' };
-        transitionRef.current = initial;
-        setTransition(initial);
         closeMenu();
-
-        // Phase 1: double-rAF guarantees initial circle(32px) paints before expanding (0 -> 230ms)
-        transitionRafRef.current = requestAnimationFrame(() => {
-          transitionRafRef.current = requestAnimationFrame(() => {
-            transitionRafRef.current = null;
-            const expanding: RouteTransitionState = { item, originX, originY, phase: 'expanding' };
-            transitionRef.current = expanding;
-            setTransition(expanding);
-          });
-        });
-
-        // Phase 2: silent route swap while viewport is cleanly covered (~230ms)
-        transitionNavTimerRef.current = window.setTimeout(() => {
-          transitionNavTimerRef.current = null;
-          navigate(item.path);
-        }, 230);
-
-        // Phase 3: fade overlay cleanly out to reveal new page (260 -> 430ms)
-        transitionFadeTimerRef.current = window.setTimeout(() => {
-          transitionFadeTimerRef.current = null;
-          const fading: RouteTransitionState = { item, originX, originY, phase: 'fading' };
-          transitionRef.current = fading;
-          setTransition(fading);
-        }, 260);
-
-        transitionDoneTimerRef.current = window.setTimeout(() => {
-          transitionDoneTimerRef.current = null;
-          transitionRef.current = null;
-          setTransition(null);
-        }, 440);
+        navigate(path);
         return;
       }
 
@@ -1105,65 +1014,6 @@ export const MobileRadialMenu = memo(function MobileRadialMenu() {
           />
         </span>
       </button>
-
-      {/* Expanding Card-to-Page Iris Transition Overlay */}
-      {transition && (() => {
-        const TransitionIcon = transition.item.icon;
-        const isExpanding = transition.phase === 'expanding';
-        const isFading = transition.phase === 'fading';
-        const isCovered = isExpanding || isFading;
-        const { originX, originY } = transition;
-        return (
-          <div
-            aria-hidden="true"
-            style={{
-              backgroundColor: 'var(--background)',
-              backgroundImage: `radial-gradient(circle at ${originX.toFixed(1)}px ${originY.toFixed(1)}px, var(--accent-glow-intense), transparent 62%)`,
-              clipPath: isCovered
-                ? `circle(150vmax at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`
-                : `circle(32px at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`,
-              WebkitClipPath: isCovered
-                ? `circle(150vmax at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`
-                : `circle(32px at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`,
-              opacity: isFading ? 0 : 1,
-              transform: isFading ? 'scale(1.03)' : 'scale(1)',
-              transition: isFading
-                ? 'opacity 170ms ease-out, transform 170ms ease-out'
-                : 'clip-path 230ms cubic-bezier(0.22, 1, 0.36, 1), -webkit-clip-path 230ms cubic-bezier(0.22, 1, 0.36, 1)',
-              willChange: 'clip-path, opacity, transform'
-            }}
-            className={clsx(
-              'fixed inset-0 z-[70] flex items-center justify-center',
-              isFading ? 'pointer-events-none' : 'pointer-events-auto'
-            )}
-          >
-            <div
-              style={{
-                opacity: isExpanding ? 1 : 0,
-                transform: isExpanding ? 'scale(1)' : 'scale(0.9)',
-                transition: 'opacity 160ms ease-out, transform 160ms cubic-bezier(0.22, 1, 0.36, 1)',
-                willChange: 'opacity, transform'
-              }}
-              className="flex flex-col items-center gap-3 select-none"
-            >
-              <div
-                style={{
-                  backgroundColor: focalGlassFill,
-                  borderColor: focalGlassBorder,
-                  color: focalContentColor,
-                  boxShadow: '0 8px 30px var(--accent-glow-intense)'
-                }}
-                className="w-[72px] h-[72px] rounded-2xl border flex items-center justify-center"
-              >
-                <TransitionIcon className="w-10 h-10" strokeWidth={1.8} />
-              </div>
-              <span className="text-base font-semibold tracking-tight text-[var(--text-primary)]">
-                {transition.item.name}
-              </span>
-            </div>
-          </div>
-        );
-      })()}
     </div>
   );
 
