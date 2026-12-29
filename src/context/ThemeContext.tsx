@@ -130,7 +130,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const x = Math.max(0, Math.min(maxW, origin.x));
       const y = Math.max(0, Math.min(maxH, origin.y));
       const endRadius =
-        Math.ceil(Math.hypot(Math.max(x, maxW - x), Math.max(y, maxH - y))) + 12;
+        Math.ceil(Math.hypot(Math.max(x, maxW - x), Math.max(y, maxH - y)) * 1.5) + 12;
 
       isTransitioningRef.current = true;
       root.classList.add('theme-transitioning');
@@ -153,8 +153,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 ]
               },
               {
-                duration: 1100,
-                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                duration: 3000,
+                easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
                 fill: 'forwards',
                 pseudoElement: '::view-transition-new(root)'
               }
