@@ -1,8 +1,6 @@
 <div>
 
-# <img src="./public/favicon.png" width="32" height="36" align="absmiddle" /> Cubora
-
-### Full-Stack AI Speedcubing Ecosystem
+# <img src="./public/favicon.png" width="32" height="36" align="absmiddle" /> Cubora | Full-Stack AI Speedcubing Ecosystem
 
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
