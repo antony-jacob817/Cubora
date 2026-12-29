@@ -1,4 +1,4 @@
-<div align="center">
+<div>
 
 # <img src="./public/favicon.png" width="32" height="36" align="absmiddle" /> Cubora
 
