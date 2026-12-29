@@ -21,8 +21,10 @@ export default function DashboardLayout() {
             </ErrorBoundary>
           </div>
 
-          <footer className="w-full py-4 px-4 pr-16 sm:py-5 sm:px-6 lg:px-6 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs sm:text-sm text-slate-500 dark:text-gray-500 border-t border-slate-200/60 dark:border-white/5 mt-auto">
-            © {new Date().getFullYear()} Cubora AI. Precision Solving.
+          <footer className="w-full flex items-center justify-center text-center px-4 py-3.5 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-4 text-slate-500 dark:text-gray-500 border-t border-slate-200/60 dark:border-white/5 mt-auto">
+            <span className="text-[11px] sm:text-xs text-center leading-none">
+              © {new Date().getFullYear()} Cubora AI. Precision Solving.
+            </span>
           </footer>
         </main>
       </div>

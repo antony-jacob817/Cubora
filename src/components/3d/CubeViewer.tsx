@@ -3,9 +3,10 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { AnimatedCube } from './AnimatedCube';
 import { useTheme } from '@/context/ThemeContext';
-import { useSolver } from '@/context/SolverContext';
 import type { PlaybackAction } from '@/hooks/useSolvePlayback';
 import * as THREE from 'three';
+
+const EMPTY_SCRAMBLE: string[] = [];
 
 interface CubeViewerProps {
   className?: string;
@@ -102,7 +103,6 @@ function CameraFramingSync({ basePosition, baseFov }: { basePosition: [number, n
 
 export function CubeViewer({ className, action, speed, currentTimelineIndex, cameraPosition, cameraFov, initialScramble }: CubeViewerProps) {
   const { accent, isDarkMode } = useTheme();
-  const { solution } = useSolver();
   const [controlsEnabled, setControlsEnabled] = useState(true);
   const [isVisible, setIsVisible] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -131,14 +131,7 @@ export function CubeViewer({ className, action, speed, currentTimelineIndex, cam
     }
   }, [accent]);
 
-  const solverScramble = useMemo(() => {
-    if (!solution?.steps) return [];
-    const allMoves = solution.steps.flatMap(s => s.moves.split(' ')).filter(Boolean);
-    const invert = (m: string) => m.includes("'") ? m.replace("'", "") : m.includes("2") ? m : m + "'";
-    return allMoves.reverse().map(invert);
-  }, [solution]);
-
-  const activeScramble = initialScramble !== undefined ? initialScramble : solverScramble;
+  const activeScramble = initialScramble ?? EMPTY_SCRAMBLE;
   const basePos = cameraPosition || [5.6, 4.4, 7.2];
   const baseFov = cameraFov || 30;
 

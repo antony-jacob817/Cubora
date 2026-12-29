@@ -143,12 +143,12 @@ export default function ColorCorrection() {
           <div className="lg:col-span-2 flex flex-col gap-5 sm:gap-6 w-full">
             <div className="glass-panel p-4 sm:p-6 flex flex-col items-center w-full">
               
-              <div className="w-full flex flex-wrap gap-1.5 border-b border-slate-200 dark:border-white/5 pb-4 mb-5">
+              <div className="grid grid-cols-3 gap-2 w-full border-b border-slate-200 dark:border-white/5 pb-4 mb-5">
                 {faceKeys.map((face) => (
                   <button
                     key={face} onClick={() => setActiveFace(face)}
                     className={clsx(
-                      "px-3.5 py-2 rounded-xl text-xs font-bold font-display tracking-wider transition-all duration-300 min-h-[36px]",
+                      "w-full px-2 py-2.5 rounded-xl text-xs font-bold font-display tracking-wider transition-all duration-300 min-h-[36px] flex items-center justify-center text-center whitespace-nowrap",
                       activeFace === face ? "bg-primary/20 text-primary border border-primary/30 shadow-md" : "bg-slate-100 dark:bg-white/5 text-slate-500 hover:text-slate-900 dark:hover:text-white border border-transparent"
                     )}
                   >
@@ -182,17 +182,21 @@ export default function ColorCorrection() {
 
               <div className="w-full mt-6 border-t border-slate-200 dark:border-white/5 pt-5 flex flex-col items-center">
                 <span className="text-[10px] font-bold font-display tracking-widest text-slate-400 dark:text-gray-500 uppercase block mb-3">Brush Tool</span>
-                <div className="flex justify-center gap-2 sm:gap-3 flex-wrap max-w-full px-2">
+                <div className="grid grid-cols-6 gap-2 w-full max-w-[340px] mx-auto pb-3">
                   {COLOR_PALETTE.map((p) => {
                     const isSelected = selectedColor === p.id;
+                    const textColor = p.id === 'W' || p.id === 'Y' ? '#111827' : '#FFFFFF';
                     return (
                       <button
                         key={p.id} onClick={() => setSelectedColor(p.id)}
-                        className={clsx("w-11 h-11 rounded-xl border-2 transition-all duration-300 relative flex items-center justify-center cursor-pointer min-h-[44px]", isSelected ? `border-primary scale-105 ${p.glow}` : "border-slate-200 dark:border-white/10 hover:scale-103")}
+                        className={clsx(
+                          "relative w-full aspect-square rounded-xl border-2 transition-all duration-300 flex items-center justify-center cursor-pointer font-bold text-sm sm:text-base",
+                          isSelected ? `border-primary scale-105 ${p.glow}` : "border-slate-200 dark:border-white/10 hover:scale-103"
+                        )}
                         style={{ backgroundColor: p.hex }} title={`Select ${p.label}`}
                       >
-                        <span className="mix-blend-difference text-white font-bold text-xs">{p.id}</span>
-                        {isSelected && <motion.div layoutId="activeIndicator" className="absolute -bottom-1.5 w-3.5 h-1 bg-primary rounded-full" transition={{ type: "spring", stiffness: 300, damping: 20 }} />}
+                        <span className="font-bold select-none" style={{ color: textColor }}>{p.id}</span>
+                        {isSelected && <motion.div layoutId="activeIndicator" className="absolute -bottom-2.5 inset-x-0 mx-auto w-4 h-1 bg-primary rounded-full pointer-events-none" transition={{ type: "spring", stiffness: 300, damping: 20 }} />}
                       </button>
                     );
                   })}

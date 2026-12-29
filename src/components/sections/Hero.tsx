@@ -8,6 +8,8 @@ import { Magnetic } from '@/components/animations/Magnetic';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { getSlideUpVariants, getScaleUpVariants } from '@/animations/variants';
 
+const HERO_INITIAL_SCRAMBLE: string[] = [];
+
 // Synaptic canvas particle system for futuristic AI atmosphere
 function SynapticParticles() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -261,6 +263,7 @@ export function Hero() {
               <CubeViewer 
                 className="w-full h-full"
                 speed={1}
+                initialScramble={HERO_INITIAL_SCRAMBLE}
               />
             </div>
           </motion.div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Scan, BrainCircuit, Cuboid, Zap, 
@@ -8,6 +8,7 @@ import { Hero } from '@/components/sections/Hero';
 import { Magnetic } from '@/components/animations/Magnetic';
 import { Button } from '@/components/ui/Button';
 import { useTheme } from '@/context/ThemeContext';
+import { useSolver } from '@/context/SolverContext';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { getSlideUpVariants, getStaggerContainer } from '@/animations/variants';
 
@@ -285,7 +286,13 @@ const CTA = ({ navigate }: CTAProps) => {
 
 export default function LandingPage() {
   const { accent } = useTheme();
+  const { clearScanState } = useSolver();
   const navigate = useNavigate();
+
+  // Clear stale solver/scan state when returning Home so /solver redirects cleanly to /scanner
+  useEffect(() => {
+    clearScanState();
+  }, [clearScanState]);
 
   const getLogoUrl = (accent: string) => {
     switch (accent) {

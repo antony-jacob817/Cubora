@@ -29,6 +29,13 @@ export default function SolverShowcase() {
     }
   }, [solution, navigate]);
 
+  const solverScramble = useMemo(() => {
+    if (!solution?.steps) return [];
+    const allMoves = solution.steps.flatMap(s => s.moves.split(' ')).filter(Boolean);
+    const invert = (m: string) => m.includes("'") ? m.replace("'", "") : m.includes("2") ? m : m + "'";
+    return allMoves.reverse().map(invert);
+  }, [solution]);
+
   if (!solution || !solution.steps || solution.steps.length === 0) return null;
 
   const stepsToUse = solution.steps;
@@ -86,6 +93,7 @@ export default function SolverShowcase() {
                   action={action}
                   speed={speed}
                   currentTimelineIndex={currentTimelineIndex}
+                  initialScramble={solverScramble}
                 />
               </motion.div>
             )}
