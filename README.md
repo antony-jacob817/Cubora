@@ -18,43 +18,43 @@
 
 ---
 
-## Highlights & Core Modules
+## 🚀 Highlights & Core Modules
 
-### 1. Real-Time Multiplayer Arena (Socket.IO + Elo)
+### ⚔️ 1. Real-Time Multiplayer Arena (Socket.IO + Elo)
 * **Live Ranked Matchmaking & Private Rooms:** Queue into Elo-matched Best-of-3 battles, create shareable 6-character room codes (`PrivateRoomLobby`), or race adaptive Ghost opponents when queuing solo.
 * **Synchronized Race HUD (`LiveRaceArena`):** Shared scrambles, real-time opponent status indicators, focus-loss telemetry, rematch handshakes, and post-match Elo breakdowns (`MatchSummaryModal`).
 * **Server-Authoritative Anti-Cheat:** Baseline pace validation, automatic anomaly flagging, match reporting, and real-time socket kick for suspended accounts.
 
-### 2. Computer Vision Cube Scanner & Manual Override
+### 📸 2. Computer Vision Cube Scanner & Manual Override
 * **Guided 6-Face Scanning:** Live camera pipeline powered by OpenCV (`public/opencv.js`, `colorDetector.ts`) with real-time sticker detection and orientation prompts.
 * **Interactive Color Correction:** Tap-to-override 3×3 grid (`ColorCorrection.tsx`) backed by `cubeValidator.ts` to verify color counts, corner parity, and edge orientation before solving.
 
-### 3. 3D Kociemba Solver & Interactive Playback
+### 🧩 3. 3D Kociemba Solver & Interactive Playback
 * **Optimal Two-Phase Solver:** Backend `solverEngine.js` (`cubejs`) computes near-optimal move sequences and persists scan history (`CubeScan`).
 * **Interactive 3D Cube (`React Three Fiber`):** Smooth cubie rotation animations (`AnimatedCube`, `CubeViewer`, `Cubie`) with Play, Pause, Step Forward/Backward, and playback speed controls.
 
-### 4. WCA-Standard Timer, Analytics & AI Coach
+### ⏱️ 4. WCA-Standard Timer, Analytics & AI Coach
 * **Official Inspection Flow:** 15-second WCA countdown with voice cues (`8s.m4a`, `12s.m4a`, `cheer.mp3`), `+2` / `DNF` penalties, session management, and rolling averages (`Ao5`, `Ao12`, `Ao50`, `Ao100`).
 * **Analytics Dashboard:** Interactive Recharts trend lines, solve distributions, method comparisons, and phase breakdown metrics.
 * **AI Coaching Engine (`coachingEngine.ts`):** Diagnoses bottleneck splits across solving phases and recommends focused drills based on recent session consistency.
 
-### 5. Cube Academy & Algorithm Trainer
+### 🎓 5. Cube Academy & Algorithm Trainer
 * **5 Structured Method Tracks:** Curated JSON curricula covering **Beginner Method**, **Simplified CFOP**, **CFOP Mastery**, **Roux Method**, and **ZZ Method**.
 * **Interactive Practice:** Visual 3D `LessonPlayer`, dedicated `AlgPracticeTimer`, and server-synced progress tracking (`LearningProgress`).
 
-### 6. Community Hub, WCA Verification & Achievements
+### 👥 6. Community Hub, WCA Verification & Achievements
 * **Social Feed & Verified PBs:** Share solves, algorithms, and discussions with nested comment threads and likes. Leaderboard PBs are verified server-side directly against owned `SolveHistory` records.
 * **Official WCA OAuth Sync:** Connect a World Cube Association account (`wcaService.js`) to display verified WCA badges (`WcaVerifiedBadge`) and sync official competition single/average PBs.
 * **Daily Challenges & Achievements:** Automated daily challenge rotation (`challengePool.js`), tiered unlockable achievements, equippable profile badges, and custom cubing avatars (`public/Avatars/`).
 
-### 7. Security, Identity & Admin Console
+### 🔐 7. Security, Identity & Admin Console
 * **Multi-Provider Authentication:** Email/password with HMAC-SHA256 OTP verification via the **Brevo HTTPS Transactional Email API**, **Google OAuth 2.0**, and **WCA OAuth** with atomic single-use exchange codes.
 * **Dedicated Admin Console (`/admin`):** Role-isolated moderation dashboard (`AdminOverviewTab`, `AdminUsersTab`, `AdminReportsTab`, `AdminCommunityTab`) with audit logging (`AdminLog`), Elo resets, and instant socket disconnection on account suspension.
 * **Responsive Craft & Multi-Theme UI:** 5 adaptive themes (Graphite, Electric Blue, Deep Purple, Matte Black, Light Mode) with dynamic favicons, glassmorphic popovers, zero-orphan responsive grids, and a slideable 3-slice spinning `MobileRadialMenu` featuring smooth card-to-page transitions.
 
 ---
 
-## Tech Stack
+## 🛠️ Tech Stack
 
 | Layer | Technologies |
 | :--- | :--- |
@@ -66,7 +66,7 @@
 
 ---
 
-## Security Architecture
+## 🛡️ Security Architecture
 
 Cubora is hardened for public production traffic:
 * **Cryptographic & Auth Controls:** `HS256` algorithm pinning on every `jwt.sign` / `jwt.verify`, production `JWT_SECRET` length enforcement (`>= 32` chars), `128`-char password cap (bcrypt DoS prevention), timing-safe HMAC-SHA256 OTP verification with atomic 5-attempt lockout, and password/confirmation re-auth on account deletion.
@@ -76,7 +76,7 @@ Cubora is hardened for public production traffic:
 
 ---
 
-## Project Structure
+## 📂 Project Structure
 
 ```text
 cubora/
@@ -114,7 +114,7 @@ cubora/
 
 ---
 
-## API & Real-Time Surface
+## 🔌 API & Real-Time Surface
 
 | Base Path | Responsibility |
 | :--- | :--- |
@@ -132,7 +132,7 @@ cubora/
 
 ---
 
-## Local Development Setup
+## 💻 Local Development Setup
 
 ### Prerequisites
 * **Node.js** `v18+` (`v20 LTS` recommended)
@@ -208,7 +208,7 @@ The app will be available at `http://localhost:5173`.
 
 ---
 
-## Production Deployment (Vercel + Render)
+## ☁️ Production Deployment (Vercel + Render)
 
 1. **Backend on Render:** Create a Node Web Service pointing to Root Directory `cubora-backend` (`npm install` / `npm start`), set `NODE_ENV=production`, `ALLOW_FAST_DEV_SOLVES=false`, a fresh 96-char hex `JWT_SECRET`, MongoDB Atlas URI (with `0.0.0.0/0` network access enabled), Brevo API credentials, and OAuth keys.
 2. **Frontend on Vercel:** Import the repository root (`./`), select the **Vite** preset, and set `VITE_API_URL=https://<your-render-service>.onrender.com/api`. `vercel.json` automatically configures SPA rewrites and HTTP security headers.
@@ -216,6 +216,6 @@ The app will be available at `http://localhost:5173`.
 
 ---
 
-## License
+## 📄 License
 
 This project is built and maintained by **Antony Jacob**. All rights reserved unless otherwise specified.
