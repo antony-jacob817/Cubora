@@ -1,7 +1,9 @@
-<div>
+<div align="center">
 
 # <img src="./public/favicon.png" width="32" height="36" align="absmiddle" /> Cubora | AI-Powered Speedcubing Ecosystem
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://cubora-web.vercel.app)
+[![API Status](https://img.shields.io/badge/API-Render-46E3B7?style=flat-square&logo=render&logoColor=black)](https://cubora-api.onrender.com/api/health)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
@@ -10,7 +12,11 @@
 [![Socket.IO](https://img.shields.io/badge/Socket.IO-Real--Time-010101?style=flat-square&logo=socketdotio&logoColor=white)](https://socket.io/)
 [![Three.js](https://img.shields.io/badge/Three.js-R3F-000000?style=flat-square&logo=threedotjs&logoColor=white)](https://threejs.org/)
 
-*Scan any scrambled 3×3 with OpenCV, watch optimal Kociemba 3D solutions, race cubers live over WebSockets with Elo matchmaking, sync official WCA Personal Bests, and analyze every solve phase in one unified platform.*
+**Scan any scrambled 3×3 with OpenCV, watch optimal Kociemba 3D solutions, race cubers live over WebSockets with Elo matchmaking, sync official WCA Personal Bests, and analyze every solve phase in one unified platform.**
+
+[🚀 Launch Live App](https://cubora-web.vercel.app) · [🩺 API Health Check](https://cubora-api.onrender.com/api/health) · [📦 Repository](https://github.com/antony-jacob817/Cubora)
+
+<sub>*Note: The backend runs on Render's free tier, so the first request after ~15 minutes of inactivity may take 30–50 seconds to wake up.*</sub>
 
 ![Cubora Cover](./public/cover.png)
 
@@ -72,7 +78,7 @@ Cubora is hardened for public production traffic:
 * **Cryptographic & Auth Controls:** `HS256` algorithm pinning on every `jwt.sign` / `jwt.verify`, production `JWT_SECRET` length enforcement (`>= 32` chars), `128`-char password cap (bcrypt DoS prevention), timing-safe HMAC-SHA256 OTP verification with atomic 5-attempt lockout, and password/confirmation re-auth on account deletion.
 * **Injection & Abuse Prevention:** Express 5-compatible recursive sanitizer stripping `$`, `.`, `__proto__`, `constructor`, and `prototype` across `req.body`, `req.params`, and read-only `req.query`; `ObjectId.isValid` guards on every ID route; strict avatar path allowlisting; and finite numeric bounds on all solve times.
 * **Tiered Rate Limiting:** Per-user JWT-keyed global & write limiters (CGNAT / shared Wi-Fi safe), tight IP-keyed auth/OTP limiters, Brevo daily email budget guard, and per-socket action throttling.
-* **HTTP & Frontend Hardening:** Strict exact-origin CORS, zero `dangerouslySetInnerHTML`/`eval` sinks, and `vercel.json` security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy: camera=(self)`).
+* **HTTP & Frontend Hardening:** Strict exact-origin CORS, zero `dangerouslySetInnerHTML`/`eval` sinks, and `vercel.json` security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(self), microphone=(), geolocation=()`).
 
 ---
 
@@ -104,7 +110,7 @@ cubora/
 │   ├── hooks/               # useCamera, useTimer, useSolvePlayback, useLearningProgress, useDebounce, usePrefersReducedMotion
 │   ├── layouts/             # DashboardLayout
 │   ├── lib/                 # TanStack Query client configuration
-│   ├── pages/               # Landing, Dashboard, Scanner, Practice, Analytics, AiCoach, Multiplayer, Community, Profile, Settings, Admin, Legal
+│   ├── pages/               # Landing, Onboarding, Dashboard, Scanner, Practice, Analytics, AiCoach, Multiplayer, Community, Profile, Settings, Admin, Legal
 │   ├── services/            # coachingEngine, colorDetector, multiplayerSocket, opencvLoader
 │   └── utils/               # api, cubeValidator, cubing, wcaFormat
 ├── *.json                   # Beginner, Simplified CFOP, CFOP Mastery, Roux, and ZZ method catalogs
@@ -153,6 +159,7 @@ npm install
 
 Create `cubora-backend/.env` (never commit this file):
 ```env
+# Local dev only (omit PORT in production on Render — it is injected automatically)
 PORT=5000
 NODE_ENV=development
 MONGO_URI=mongodb://localhost:27017/cubora
@@ -210,9 +217,14 @@ The app will be available at `http://localhost:5173`.
 
 ## ☁️ Production Deployment (Vercel + Render)
 
-1. **Backend on Render:** Create a Node Web Service pointing to Root Directory `cubora-backend` (`npm install` / `npm start`), set `NODE_ENV=production`, `ALLOW_FAST_DEV_SOLVES=false`, a fresh 96-char hex `JWT_SECRET`, MongoDB Atlas URI (with `0.0.0.0/0` network access enabled), Brevo API credentials, and OAuth keys.
-2. **Frontend on Vercel:** Import the repository root (`./`), select the **Vite** preset, and set `VITE_API_URL=https://<your-render-service>.onrender.com/api`. `vercel.json` automatically configures SPA rewrites and HTTP security headers.
-3. **OAuth & CORS Sync:** Set `CLIENT_URL` and `FRONTEND_URL` on Render to your live Vercel URL, and register your live `/api/auth/google/callback` and `/api/auth/wca/callback` endpoints in Google Cloud Console and your WCA OAuth application.
+| Service | Live URL | Configuration |
+| :--- | :--- | :--- |
+| **Frontend (Vercel)** | `https://cubora-web.vercel.app` | Root `./`, Vite preset, `VITE_API_URL=https://cubora-api.onrender.com/api`, headers & SPA rewrites via `vercel.json` |
+| **Backend (Render)** | `https://cubora-api.onrender.com` | Root `cubora-backend`, `npm install` / `npm start`, `NODE_ENV=production`, `ALLOW_FAST_DEV_SOLVES=false`, omit `PORT` |
+
+1. **Backend Environment:** Configure MongoDB Atlas (`0.0.0.0/0` network access), a fresh 96-char hex `JWT_SECRET`, `ADMIN_EMAILS` / `ADMIN_ALERT_EMAIL`, Brevo API credentials, and Google/WCA OAuth keys.
+2. **OAuth & CORS Sync:** Set `CLIENT_URL` and `FRONTEND_URL` on Render to `https://cubora-web.vercel.app`, and register `https://cubora-api.onrender.com/api/auth/google/callback` and `https://cubora-api.onrender.com/api/auth/wca/callback` in Google Cloud Console and your WCA OAuth application.
+3. **Cold Starts:** Render's free Web Service sleeps after ~15 minutes of inactivity; the first request wakes it in ~30–50 seconds (`GET /api/health` confirms DB connectivity).
 
 ---
 
