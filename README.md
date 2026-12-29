@@ -1,148 +1,223 @@
-# <img src="./public/favicon.png" width="32" height="36" align="absmiddle" /> Cubora | AI-Powered Speedcubing Ecosystem
+<div align="center">
+
+# <img src="./public/favicon.png" width="32" height="36" align="absmiddle" /> Cubora
+
+### Full-Stack AI Speedcubing Ecosystem
+
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
+[![Node.js](https://img.shields.io/badge/Node.js-Express_5-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://expressjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?style=flat-square&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Socket.IO](https://img.shields.io/badge/Socket.IO-Real--Time-010101?style=flat-square&logo=socketdotio&logoColor=white)](https://socket.io/)
+[![Three.js](https://img.shields.io/badge/Three.js-R3F-000000?style=flat-square&logo=threedotjs&logoColor=white)](https://threejs.org/)
+
+*Scan any scrambled 3×3 with OpenCV, watch optimal Kociemba 3D solutions, race cubers live over WebSockets with Elo matchmaking, sync official WCA Personal Bests, and analyze every solve phase in one unified platform.*
 
 ![Cubora Cover](./public/cover.png)
 
-> **Cubora** is a premium, cinematic, full-stack AI SaaS platform designed for speedcubers of all skill levels. From a 3D-interactive solving engine and real-time computer vision cube scanner to personalized AI coaching, high-precision practice sessions, multiplayer racing, and community hubs, Cubora is the ultimate modern ecosystem to learn, practice, and master the Rubik's Cube.
+</div>
 
 ---
 
-## 🚀 Core Features & Implementation
+## Highlights & Core Modules
 
-### 📸 1. Computer Vision (OpenCV) Cube Scanner
-* **Guided Sequence Scanning**: Step-by-step guidance scanning all six faces (`Front`, `Right`, `Back`, `Left`, `Top`, `Bottom`) with clear spatial rotation indicators.
-* **OpenCV Real-Time Color Detection**: Utilizes `@techstark/opencv-js` in a multi-threaded web environment to analyze live video feed frames, mapping grid centers dynamically.
-* **Futuristic HUD Overlay**: Real-time analytical telemetry including a sci-fi scanning matrix grid sweep, frames-per-second (FPS) monitoring, and color confidence ratings.
-* **Geometrical Cube Validation**: Integrates a robust `CubeValidator` checking edge counts, corner patterns, and color frequencies to detect illegal cube configurations before submitting.
+### 1. Real-Time Multiplayer Arena (Socket.IO + Elo)
+* **Live Ranked Matchmaking & Private Rooms:** Queue into Elo-matched Best-of-3 battles, create shareable 6-character room codes (`PrivateRoomLobby`), or race adaptive Ghost opponents when queuing solo.
+* **Synchronized Race HUD (`LiveRaceArena`):** Shared scrambles, real-time opponent status indicators, focus-loss telemetry, rematch handshakes, and post-match Elo breakdowns (`MatchSummaryModal`).
+* **Server-Authoritative Anti-Cheat:** Baseline pace validation, automatic anomaly flagging, match reporting, and real-time socket kick for suspended accounts.
 
-### 🎨 2. Manual Color Correction
-* **Interactive 3D Grid Override**: An intuitive, fully responsive grid editor where users can override any sticker colors if lighting conditions skew computer vision.
-* **Live Constraint Validation**: Constantly recalculates and displays the exact count of each color (W, Y, G, B, R, O) and alerts the user if the configuration is unsolvable.
+### 2. Computer Vision Cube Scanner & Manual Override
+* **Guided 6-Face Scanning:** Live camera pipeline powered by OpenCV (`public/opencv.js`, `colorDetector.ts`) with real-time sticker detection and orientation prompts.
+* **Interactive Color Correction:** Tap-to-override 3×3 grid (`ColorCorrection.tsx`) backed by `cubeValidator.ts` to verify color counts, corner parity, and edge orientation before solving.
 
-### 🧩 3. 3D Solver Showcase & Interactive Playback
-* **Interactive 3D Render**: Developed using `@react-three/fiber` and `@react-three/drei` (Three.js), rendering a smooth, fully customizable 3D Rubik's Cube.
-* **Optimal Kociemba Algorithm**: Backend solver integrates the `cubejs` engine to calculate the direct mathematical path to solution in minimal moves.
-* **Advanced Playback Controls**: Full control over playback (Play, Pause, Step Forward, Step Backward, Speed adjustment slider) with step-by-step phase explanations.
+### 3. 3D Kociemba Solver & Interactive Playback
+* **Optimal Two-Phase Solver:** Backend `solverEngine.js` (`cubejs`) computes near-optimal move sequences and persists scan history (`CubeScan`).
+* **Interactive 3D Cube (`React Three Fiber`):** Smooth cubie rotation animations (`AnimatedCube`, `CubeViewer`, `Cubie`) with Play, Pause, Step Forward/Backward, and playback speed controls.
 
-### ⏱️ 4. High-Precision Speedcubing Timer
-* **Precise WCA Inspection Flow**: Conforms to official World Cube Association standards with a 15-second inspection countdown, penalty triggers (`+2` or `DNF`), and voice alerts at 8 and 12 seconds.
-* **Virtual Scramble Preview**: Generates random-state scrambles with a dynamic 2D flat-map preview matching the exact state of the scrambled cube.
-* **Session Analytics & Splits**: Tracks solve times, phase splits (e.g. CFOP stages), and calculates rolling averages (Ao5, Ao12, Ao50, Ao100), best/worst times, and session deviation.
+### 4. WCA-Standard Timer, Analytics & AI Coach
+* **Official Inspection Flow:** 15-second WCA countdown with voice cues (`8s.m4a`, `12s.m4a`, `cheer.mp3`), `+2` / `DNF` penalties, session management, and rolling averages (`Ao5`, `Ao12`, `Ao50`, `Ao100`).
+* **Analytics Dashboard:** Interactive Recharts trend lines, solve distributions, method comparisons, and phase breakdown metrics.
+* **AI Coaching Engine (`coachingEngine.ts`):** Diagnoses bottleneck splits across solving phases and recommends focused drills based on recent session consistency.
 
-### 🎓 5. Cube Academy & Interactive Lessons
-* **Curated Learning Tracks**: Multi-stage courses ranging from the **Beginner Layer-by-Layer Method**, **Simplified CFOP (4-Look Last Layer)**, **CFOP Mastery (Cross, F2L, OLL, PLL)**, **Roux Method**, to the **ZZ Method**.
-* **Algorithm Player**: Step-by-step interactive solver for every tutorial algorithm so users can visualize transitions.
+### 5. Cube Academy & Algorithm Trainer
+* **5 Structured Method Tracks:** Curated JSON curricula covering **Beginner Method**, **Simplified CFOP**, **CFOP Mastery**, **Roux Method**, and **ZZ Method**.
+* **Interactive Practice:** Visual 3D `LessonPlayer`, dedicated `AlgPracticeTimer`, and server-synced progress tracking (`LearningProgress`).
 
-### 🧠 6. AI Speedcubing Coach
-* **Dynamic Performance Insights**: Processes user solve history to identify personal bottlenecks (e.g., *Cross Construction Speed*, *F2L Lookahead Pauses*, *OLL Recognition Speed*).
-* **Targeted Training Drills**: Recommends customized drills with estimated time commitments and expected Return on Investment (ROI) based on consistency.
+### 6. Community Hub, WCA Verification & Achievements
+* **Social Feed & Verified PBs:** Share solves, algorithms, and discussions with nested comment threads and likes. Leaderboard PBs are verified server-side directly against owned `SolveHistory` records.
+* **Official WCA OAuth Sync:** Connect a World Cube Association account (`wcaService.js`) to display verified WCA badges (`WcaVerifiedBadge`) and sync official competition single/average PBs.
+* **Daily Challenges & Achievements:** Automated daily challenge rotation (`challengePool.js`), tiered unlockable achievements, equippable profile badges, and custom cubing avatars (`public/Avatars/`).
 
-### ⚔️ 7. Simulated Multiplayer Racing
-* **Elo-Based Matchmaking**: Simulated queueing system matches speedcubers with similar ELO ratings.
-* **Real-Time Race Simulation**: Track opponent phase completions (e.g. *Cross*, *F2L*, *OLL*, *PLL*) dynamically in a side-by-side HUD.
-
-### 👥 8. Community Hub & Achievements
-* **Social Solve Feed**: Create posts to share record-breaking solves, algorithms, or start general discussions.
-* **Profile Achievements**: Tracks milestones (e.g. *Sub-30 Pioneer*, *Century Halfway*, *First Contact*) using common, rare, epic, and legendary rarity tags.
+### 7. Security, Identity & Admin Console
+* **Multi-Provider Authentication:** Email/password with HMAC-SHA256 OTP verification via the **Brevo HTTPS Transactional Email API**, **Google OAuth 2.0**, and **WCA OAuth** with atomic single-use exchange codes.
+* **Dedicated Admin Console (`/admin`):** Role-isolated moderation dashboard (`AdminOverviewTab`, `AdminUsersTab`, `AdminReportsTab`, `AdminCommunityTab`) with audit logging (`AdminLog`), Elo resets, and instant socket disconnection on account suspension.
+* **Responsive Craft & Multi-Theme UI:** 5 adaptive themes (Graphite, Electric Blue, Deep Purple, Matte Black, Light Mode) with dynamic favicons, glassmorphic popovers, zero-orphan responsive grids, and a slideable 3-slice spinning `MobileRadialMenu` featuring smooth card-to-page transitions.
 
 ---
 
-## 🛠️ Tech Stack & Architecture
+## Tech Stack
 
-### Frontend (Client)
-* **Framework**: React 19 (TypeScript)
-* **Build System**: Vite 8
-* **Styling**: Tailwind CSS & Vanilla CSS (frosted glassmorphic panels, glowing AI themes)
-* **Animations**: Framer Motion 12 (spring physics & custom transitions)
-* **3D Graphics**: Three.js, React Three Fiber, React Three Drei
-* **Data Visualization**: Recharts (gradient areas, tooltips)
-* **Audio Alerts**: High-precision cubing voice cues (`8s.m4a`, `12s.m4a`, `cheer.mp3`)
-* **Computer Vision**: `@techstark/opencv-js`
-
-### Backend (Server)
-* **Runtime**: Node.js & Express
-* **Database**: MongoDB & Mongoose
-* **Solver Logic**: `cubejs` (Kociemba algorithm)
-* **Security & Optimization**: JWT Authentication, Bcryptjs, Helmet, Express Rate Limit, Express Mongo Sanitize, CORS.
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS, Framer Motion, TanStack Query, React Router |
+| **3D & Vision** | Three.js, `@react-three/fiber`, `@react-three/drei`, OpenCV.js (`@techstark/opencv-js`), Recharts, Lucide Icons |
+| **Backend** | Node.js, Express 5, Socket.IO, MongoDB, Mongoose, `cubejs` (Kociemba Solver) |
+| **Auth & Integrations** | JWT (`HS256`), Bcryptjs, Google OAuth 2.0, WCA OAuth API, Brevo HTTPS Email API |
+| **Security & Delivery** | Helmet, Express Rate Limit (per-user & IP keying), Custom Recursive NoSQL/Prototype Sanitizer, Gzip/Brotli Build Compression, Vercel + Render |
 
 ---
 
-## 📂 Project Directory Structure
+## Security Architecture
+
+Cubora is hardened for public production traffic:
+* **Cryptographic & Auth Controls:** `HS256` algorithm pinning on every `jwt.sign` / `jwt.verify`, production `JWT_SECRET` length enforcement (`>= 32` chars), `128`-char password cap (bcrypt DoS prevention), timing-safe HMAC-SHA256 OTP verification with atomic 5-attempt lockout, and password/confirmation re-auth on account deletion.
+* **Injection & Abuse Prevention:** Express 5-compatible recursive sanitizer stripping `$`, `.`, `__proto__`, `constructor`, and `prototype` across `req.body`, `req.params`, and read-only `req.query`; `ObjectId.isValid` guards on every ID route; strict avatar path allowlisting; and finite numeric bounds on all solve times.
+* **Tiered Rate Limiting:** Per-user JWT-keyed global & write limiters (CGNAT / shared Wi-Fi safe), tight IP-keyed auth/OTP limiters, Brevo daily email budget guard, and per-socket action throttling.
+* **HTTP & Frontend Hardening:** Strict exact-origin CORS, zero `dangerouslySetInnerHTML`/`eval` sinks, and `vercel.json` security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy: camera=(self)`).
+
+---
+
+## Project Structure
 
 ```text
 cubora/
-├── public/                 # Static assets (Avatars, icons, audio, OpenCV binary, cover.png)
+├── cubora-backend/
+│   └── src/
+│       ├── config/          # MongoDB connection (db.js)
+│       ├── controllers/     # auth, admin, achievements, community, learning, multiplayer, notifications, settings, solves
+│       ├── middleware/      # JWT auth, requireAdmin, tiered rateLimiters
+│       ├── models/          # User, SolveHistory, CubeScan, Match, CommunityPost, Comment, Achievement, Challenge, Notification, LearningProgress, UserSettings, AdminLog
+│       ├── routes/          # Modular Express REST API routes
+│       ├── scripts/         # Maintenance & pre-launch DB utilities
+│       ├── services/        # multiplayerSocket, solverEngine, emailService (Brevo), googleAuthService, wcaService, oauthExchangeStore
+│       ├── utils/           # academyCatalog.json, adminConfig, challengePool, eloEngine, safeError
+│       └── server.js        # Express 5 + Socket.IO entrypoint & security middleware
+├── public/
+│   ├── Avatars/             # Built-in cuber avatar presets
+│   ├── opencv.js            # Client-side OpenCV runtime
+│   ├── *.m4a / cheer.mp3    # WCA inspection voice cues & PB audio
+│   └── favicon*.png         # Theme-matched favicons, WCA logo, cover.png
 ├── src/
-│   ├── animations/         # Framer motion variants and physics config
-│   ├── assets/             # Images and design resources
-│   ├── components/         # Reusable widgets (3D Cube, Academy, Auth, UI, Layout)
-│   ├── context/            # Auth, Solver state, and Light/Dark Theme contexts
-│   ├── data/               # Course structures, algorithm datasets, mock ELO parameters
-│   ├── hooks/              # Custom hooks (Camera feed, WCA Timer, playback, reduced motion)
-│   ├── layouts/            # Dashboard and Main layouts
-│   ├── pages/              # Landing page, Scanner, Practice, AI Coach, Multiplayer, etc.
-│   ├── services/           # OpenCV initialization, color detectors
-│   ├── utils/              # Cubing calculators, scramble generators, validator rules
-│   ├── App.tsx             # Application routing with lazy-loaded modules
-│   └── main.tsx            # React client entrypoint
-│
-└── cubora-backend/         # Node.js/Express API server
-    ├── src/
-    │   ├── config/         # MongoDB initialization
-    │   ├── controllers/    # Route controllers (auth, solver, solves, achievements)
-    │   ├── middleware/     # JWT verification, request sanitizers
-    │   ├── models/         # Mongoose schemas
-    │   ├── routes/         # Express API routes
-    │   └── services/       # Kociemba solver wrapper
+│   ├── animations/          # Framer Motion transition variants
+│   ├── components/          # 3d, academy, admin, auth, layout (MobileRadialMenu, Navbar, Sidebar), multiplayer, sections, solver, ui
+│   ├── context/             # AuthContext, SolverContext, ThemeContext
+│   ├── data/                # Academy tracks (CFOP, Roux, ZZ)
+│   ├── hooks/               # useCamera, useTimer, useSolvePlayback, useLearningProgress, useDebounce, usePrefersReducedMotion
+│   ├── layouts/             # DashboardLayout
+│   ├── lib/                 # TanStack Query client configuration
+│   ├── pages/               # Landing, Dashboard, Scanner, Practice, Analytics, AiCoach, Multiplayer, Community, Profile, Settings, Admin, Legal
+│   ├── services/            # coachingEngine, colorDetector, multiplayerSocket, opencvLoader
+│   └── utils/               # api, cubeValidator, cubing, wcaFormat
+├── *.json                   # Beginner, Simplified CFOP, CFOP Mastery, Roux, and ZZ method catalogs
+├── vercel.json              # SPA rewrites, asset caching, and HTTP security headers
+└── vite.config.ts           # Vite 8 build & gzip/brotli compression config
 ```
 
 ---
 
-## 💻 Installation & Setup
+## API & Real-Time Surface
+
+| Base Path | Responsibility |
+| :--- | :--- |
+| `/api/auth` | Registration, HMAC OTP verification, login, password reset, Google/WCA OAuth callbacks, profile & account deletion |
+| `/api/solves` | Practice timer solve persistence, session stats, penalties, and history |
+| `/api/solver` | Kociemba optimal cube solving (`POST /solve`) and saved scan history |
+| `/api/learning` | Academy lesson completion and algorithm mastery tracking |
+| `/api/achievements` | Tiered milestone calculation, unlock state, and profile badges |
+| `/api/community` | Posts, nested comments, likes, daily challenges, user search, and server-verified PB leaderboard |
+| `/api/multiplayer` | Match history, Elo leaderboard, and anti-cheat match reporting |
+| `/api/notifications` | In-app alerts and read-state management |
+| `/api/settings` | User timer, inspection, and theme preferences |
+| `/api/admin` | Role-restricted platform analytics, user moderation, report resolution, and audit logs |
+| `Socket.IO` | Ranked queue, Ghost rooms, private lobbies, round sync, rematch flow, and live suspension kick |
+
+---
+
+## Local Development Setup
 
 ### Prerequisites
-* [Node.js](https://nodejs.org/) (v18+ recommended)
-* [MongoDB](https://www.mongodb.com/) (running instance locally or Atlas)
+* **Node.js** `v18+` (`v20 LTS` recommended)
+* **MongoDB** (Local instance or MongoDB Atlas cluster)
+* Optional for full OAuth/Email testing: **Brevo API key**, **Google OAuth credentials**, and **WCA OAuth credentials**
 
-### Setup Frontend
-1. Navigate to the root directory:
-   ```bash
-   cd cubora
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Set up environment variables (`.env`):
-   ```env
-   VITE_API_URL=http://localhost:5000/api
-   ```
-4. Start development server:
-   ```bash
-   npm run dev
-   ```
+### 1. Clone the Repository
+```bash
+git clone [https://github.com/antony-jacob817/Cubora.git](https://github.com/antony-jacob817/Cubora.git)
+cd Cubora
+```
 
-### Setup Backend
-1. Navigate to the backend directory:
-   ```bash
-   cd cubora-backend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Set up environment variables (`.env`):
-   ```env
-   PORT=5000
-   MONGO_URI=mongodb://localhost:27017/cubora
-   JWT_SECRET=your_jwt_secret_key_here
-   ```
-4. Start backend server:
-   * **Development** (auto-restart with Nodemon):
-     ```bash
-     npm run dev
-     ```
-   * **Production**:
-     ```bash
-     npm start
-     ```
+### 2. Configure & Run the Backend
+```bash
+cd cubora-backend
+npm install
+```
 
+Create `cubora-backend/.env` (never commit this file):
+```env
+PORT=5000
+NODE_ENV=development
+MONGO_URI=mongodb://localhost:27017/cubora
+JWT_SECRET=replace_with_a_64_char_random_hex_secret
+JWT_ACCESS_TOKEN_EXPIRES=7d
+
+CLIENT_URL=http://localhost:5173
+FRONTEND_URL=http://localhost:5173
+
+ADMIN_EMAILS=admin@example.com
+ADMIN_ALERT_EMAIL=admin@example.com
+ALLOW_FAST_DEV_SOLVES=true
+
+# Brevo HTTPS Transactional Email API (optional in local dev — falls back to console)
+BREVO_API_KEY=your_brevo_api_key
+EMAIL_FROM_NAME=Cubora
+EMAIL_FROM_ADDRESS=noreply@example.com
+
+# Google OAuth 2.0
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+GOOGLE_REDIRECT_URI=http://localhost:5000/api/auth/google/callback
+
+# World Cube Association (WCA) OAuth
+WCA_BASE_URL=[https://www.worldcubeassociation.org](https://www.worldcubeassociation.org)
+WCA_CLIENT_ID=your_wca_client_id
+WCA_CLIENT_SECRET=your_wca_client_secret
+WCA_REDIRECT_URI=http://localhost:5000/api/auth/wca/callback
+```
+
+Start the API server:
+```bash
+npm run dev
+```
+
+### 3. Configure & Run the Frontend
+Open a second terminal in the repository root:
+```bash
+npm install
+```
+
+Create `.env` in the repository root:
+```env
+VITE_API_URL=http://localhost:5000/api
+```
+
+Start the Vite dev server:
+```bash
+npm run dev
+```
+
+The app will be available at `http://localhost:5173`.
+
+---
+
+## Production Deployment (Vercel + Render)
+
+1. **Backend on Render:** Create a Node Web Service pointing to Root Directory `cubora-backend` (`npm install` / `npm start`), set `NODE_ENV=production`, `ALLOW_FAST_DEV_SOLVES=false`, a fresh 96-char hex `JWT_SECRET`, MongoDB Atlas URI (with `0.0.0.0/0` network access enabled), Brevo API credentials, and OAuth keys.
+2. **Frontend on Vercel:** Import the repository root (`./`), select the **Vite** preset, and set `VITE_API_URL=https://<your-render-service>.onrender.com/api`. `vercel.json` automatically configures SPA rewrites and HTTP security headers.
+3. **OAuth & CORS Sync:** Set `CLIENT_URL` and `FRONTEND_URL` on Render to your live Vercel URL, and register your live `/api/auth/google/callback` and `/api/auth/wca/callback` endpoints in Google Cloud Console and your WCA OAuth application.
+
+---
+
+## License
+
+This project is built and maintained by **Antony Jacob**. All rights reserved unless otherwise specified.
