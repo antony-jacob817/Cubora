@@ -1,114 +1,685 @@
 {
-  "method": "Full CFOP (Fridrich)",
+  "method": "Full CFOP (Fridrich Mastery)",
+  "id": "full-cfop",
+  "total_phases": 4,
   "total_algorithms": 119,
-  "phases": {
-    "f2l": {
-      "name": "First Two Layers (41 Cases)",
-      "description": "Solving corner and edge simultaneously into 4 slots.",
-      "sample_cases": [
+  "default_cube_orientation": "yellow-top",
+  "mastery_roadmap": [
+    {
+      "order": 1,
+      "phase_ref": "phase_4_full_pll",
+      "title": "1-Look PLL (21 Algorithms)",
+      "priority_tag": "Master First",
+      "why": "Highest time drop per algorithm learned. Replaces 2-Look PLL (2 steps) with a single fluid finish.",
+      "recommended_order": "Learn T, Jb, Ja, Y, Ua, Ub, H, Z first -> then Aa, Ab, F, Ra, Rb, E, V, Na, Nb -> finish with the 4 G-Perms (Ga, Gb, Gc, Gd)."
+    },
+    {
+      "order": 2,
+      "phase_ref": "phase_2_full_f2l",
+      "title": "Full F2L Efficiency & Lookahead (41 Cases)",
+      "priority_tag": "Master Second",
+      "why": "F2L takes ~50% of a CFOP solve. Replacing awkward intuitive habits with short, rotationless solutions unlocks sub-15 lookahead.",
+      "recommended_order": "Eliminate double rotations first, drill tricky connected pairs (F2L 11-16) and trapped slot cases (F2L 25-41), and practice back-slot inserts."
+    },
+    {
+      "order": 3,
+      "phase_ref": "phase_3_full_oll",
+      "title": "1-Look OLL (57 Algorithms)",
+      "priority_tag": "Master Third",
+      "why": "Cuts the last layer down to exactly 2 looks total (1 OLL + 1 PLL) with effortless recognition by shape family.",
+      "recommended_order": "Learn by shape family: T, P, Square, Small Lightning, W, C, Fish, Small L, Line, Knight, Awkward, and save Dot cases (OLL 1-4, 17-20) for last."
+    },
+    {
+      "order": 4,
+      "phase_ref": "phase_1_advanced_cross",
+      "title": "8-Move Cross & Cross+1 Inspection",
+      "priority_tag": "Master Continuously",
+      "why": "Every 3x3 cross is solvable in 8 moves or fewer. Planning the full cross blindfolded during inspection lets you track your first F2L pair immediately.",
+      "recommended_order": "Solve cross with eyes closed in inspection -> insert relative edges without pauses -> track one F2L corner during cross execution."
+    }
+  ],
+  "phases": [
+    {
+      "phase_number": 1,
+      "id": "phase_1_advanced_cross",
+      "name": "Phase 1: Advanced Cross (8 Moves or Fewer)",
+      "type": "Intuitive & Inspection",
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top • White on bottom",
+      "description": "Plan the entire 4-edge white cross during inspection in 8 moves or fewer using relative insertions, multi-edge setups, and zero cube rotations.",
+      "techniques": [
         {
-          "id": "f2l_01",
-          "name": "Easy Case Right",
-          "setup": "R U R'",
-          "algorithm": "U R U' R'",
-          "moves": ["U", "R", "U'", "R'"]
+          "case_id": "adv_cross_relative_pair",
+          "name": "Relative Multi-Edge Drop",
+          "cube_orientation": "yellow-top",
+          "condition": "Two white edges sit offset from their centers. Drop both in correct relative order, then align the whole cross with one final D move.",
+          "algorithm": "R' F R D'",
+          "moves": ["R'", "F", "R", "D'"],
+          "move_count": 4
         },
         {
-          "id": "f2l_31",
-          "name": "Corner in slot, Edge in U layer",
-          "setup": "R U' R' U R U' R'",
-          "algorithm": "R U' R' U R U' R'",
-          "moves": ["R", "U'", "R'", "U", "R", "U'", "R'"]
+          "case_id": "adv_cross_bad_edge_chain",
+          "name": "Bad-Edge Chain Insertion",
+          "cube_orientation": "yellow-top",
+          "condition": "A flipped cross edge sits in the middle layer; moving it pushes a second cross edge directly into a 1-move drop position.",
+          "algorithm": "D' R' F R D",
+          "moves": ["D'", "R'", "F", "R", "D"],
+          "move_count": 5
+        },
+        {
+          "case_id": "adv_cross_xcross_setup",
+          "name": "X-Cross Pair Preservation",
+          "cube_orientation": "yellow-top",
+          "condition": "An already-formed F2L pair sits in the top layer while finishing the last cross edge; protect the pair while slotting the cross.",
+          "algorithm": "U R' F R F' R U' R'",
+          "moves": ["U", "R'", "F", "R", "F'", "R", "U'", "R'"],
+          "move_count": 8
         }
       ]
     },
-    "oll": {
-      "name": "Orientation of the Last Layer (57 Cases)",
-      "cases": [
-        { "id": "oll_01", "group": "Dot", "name": "Runway", "algorithm": "R U2 R2 F R F' U2 R' F R F'", "moves": ["R", "U2", "R2", "F", "R", "F'", "U2", "R'", "F", "R", "F'"] },
-        { "id": "oll_02", "group": "Dot", "name": " Zamboni", "algorithm": "F R U R' U' F' f R U R' U' f'", "moves": ["F", "R", "U", "R'", "U'", "F'", "f", "R", "U", "R'", "U'", "f'"] },
-        { "id": "oll_03", "group": "Dot", "name": "Anti-Backslash", "algorithm": "f R U R' U' f' U' F R U R' U' F'", "moves": ["f", "R", "U", "R'", "U'", "f'", "U'", "F", "R", "U", "R'", "U'", "F'"] },
-        { "id": "oll_04", "group": "Dot", "name": "Backslash", "algorithm": "f R U R' U' f' U F R U R' U' F'", "moves": ["f", "R", "U", "R'", "U'", "f'", "U", "F", "R", "U", "R'", "U'", "F'"] },
-        { "id": "oll_05", "group": "Square", "name": "Right Square", "algorithm": "r' U2 R U R' U r", "moves": ["r'", "U2", "R", "U", "R'", "U", "r"] },
-        { "id": "oll_06", "group": "Square", "name": "Left Square", "algorithm": "r U2 R' U' R U' r'", "moves": ["r", "U2", "R'", "U'", "R", "U'", "r'"] },
-        { "id": "oll_07", "group": "Lightning", "name": "Small Lightning", "algorithm": "r U R' U R U2 r'", "moves": ["r", "U", "R'", "U", "R", "U2", "r'"] },
-        { "id": "oll_08", "group": "Lightning", "name": "Small Lightning", "algorithm": "l' U' L U' L' U2 l", "moves": ["l'", "U'", "L", "U'", "L'", "U2", "l"] },
-        { "id": "oll_09", "group": "Fish", "name": "Kite", "algorithm": "R U R' U' R' F R F'", "moves": ["R", "U", "R'", "U'", "R'", "F", "R", "F'"] },
-        { "id": "oll_10", "group": "Fish", "name": "Kite", "algorithm": "R U R' U R' F R F' R U2 R'", "moves": ["R", "U", "R'", "U", "R'", "F", "R", "F'", "R", "U2", "R'"] },
-        { "id": "oll_11", "group": "Thunder", "name": "Downstairs", "algorithm": "r U R' U R U' R' U' r'", "moves": ["r", "U", "R'", "U", "R", "U'", "R'", "U'", "r'"] },
-        { "id": "oll_12", "group": "Thunder", "name": "Upstairs", "algorithm": "F R U R' U' F' U F R U R' U' F'", "moves": ["F", "R", "U", "R'", "U'", "F'", "U", "F", "R", "U", "R'", "U'", "F'"] },
-        { "id": "oll_13", "group": "Knight", "name": "Knight Move", "algorithm": "F U R U' R2 F' R U R U' R'", "moves": ["F", "U", "R", "U'", "R2", "F'", "R", "U", "R", "U'", "R'"] },
-        { "id": "oll_14", "group": "Knight", "name": "Knight Move", "algorithm": "R U R' U R U' R' U' R' F R F'", "moves": ["R", "U", "R'", "U", "R", "U'", "R'", "U'", "R'", "F", "R", "F'"] },
-        { "id": "oll_15", "group": "Knight", "name": "Knight Move", "algorithm": "l' U' l L' U' L U l' U l", "moves": ["l'", "U'", "l", "L'", "U'", "L", "U", "l'", "U", "l"] },
-        { "id": "oll_16", "group": "Knight", "name": "Knight Move", "algorithm": "r U r' R U R' U' r U' r'", "moves": ["r", "U", "r'", "R", "U", "R'", "U'", "r", "U'", "r'"] },
-        { "id": "oll_17", "group": "Dot", "name": "Slash", "algorithm": "F R U R' U' R A R' U' F'", "moves": ["F", "R", "U", "R'", "U'", "R", "A", "R'", "U'", "F'"] },
-        { "id": "oll_18", "group": "Dot", "name": "Crown", "algorithm": "r U R' U R U2 r2 U' R U' R' U2 r", "moves": ["r", "U", "R'", "U", "R", "U2", "r2", "U'", "R", "U'", "R'", "U2", "r"] },
-        { "id": "oll_19", "group": "Dot", "name": "Mummy", "algorithm": "r' R2 U R' U r U2 r' U M'", "moves": ["r'", "R2", "U", "R'", "U", "r", "U2", "r'", "U", "M'"] },
-        { "id": "oll_20", "group": "Dot", "name": "Checkered", "algorithm": "M U R U R' U' M2 U R U' r'", "moves": ["M", "U", "R", "U", "R'", "U'", "M2", "U", "R", "U'", "r'"] },
-        { "id": "oll_21", "group": "Cross", "name": "H / Double Headlight", "algorithm": "F R U R' U' R U R' U' R U R' F'", "moves": ["F", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "R", "U", "R'", "F'"] },
-        { "id": "oll_22", "group": "Cross", "name": "Pi / Wheel", "algorithm": "R U2 R2 U' R2 U' R2 U2 R", "moves": ["R", "U2", "R2", "U'", "R2", "U'", "R2", "U2", "R"] },
-        { "id": "oll_23", "group": "Cross", "name": "Headlights", "algorithm": "R2 D R' U2 R D' R' U2 R'", "moves": ["R2", "D", "R'", "U2", "R", "D'", "R'", "U2", "R'"] },
-        { "id": "oll_24", "group": "Cross", "name": "Chameleon", "algorithm": "r U R' U' r' F R F'", "moves": ["r", "U", "R'", "U'", "r'", "F", "R", "F'"] },
-        { "id": "oll_25", "group": "Cross", "name": "Bowtie", "algorithm": "F' r U R' U' r' F R", "moves": ["F'", "r", "U", "R'", "U'", "r'", "F", "R"] },
-        { "id": "oll_26", "group": "Cross", "name": "Anti-Sune", "algorithm": "R U2 R' U' R U' R'", "moves": ["R", "U2", "R'", "U'", "R", "U'", "R'"] },
-        { "id": "oll_27", "group": "Cross", "name": "Sune", "algorithm": "R U R' U R U2 R'", "moves": ["R", "U", "R'", "U", "R", "U2", "R'"] },
-        { "id": "oll_28", "group": "Corners Orient", "name": "Stealth", "algorithm": "r U R' U' M U R U' R'", "moves": ["r", "U", "R'", "U'", "M", "U", "R", "U'", "R'"] },
-        { "id": "oll_29", "group": "Awkward", "name": "Awkward Shape", "algorithm": "M U R U R' U' R' F R F' M'", "moves": ["M", "U", "R", "U", "R'", "U'", "R'", "F", "R", "F'", "M'"] },
-        { "id": "oll_30", "group": "Awkward", "name": "Awkward Shape", "algorithm": "F R U R' U2 F' R U R' U' F'", "moves": ["F", "R", "U", "R'", "U2", "F'", "R", "U", "R'", "U'", "F'"] },
-        { "id": "oll_31", "group": "P-Shape", "name": "Couch", "algorithm": "R' U' F U R U' R' F' R", "moves": ["R'", "U'", "F", "U", "R", "U'", "R'", "F'", "R"] },
-        { "id": "oll_32", "group": "P-Shape", "name": "Anti-Couch", "algorithm": "L U F' U' L' U L F L'", "moves": ["L", "U", "F'", "U'", "L'", "U", "L", "F", "L'"] },
-        { "id": "oll_33", "group": "T-Shape", "name": "T1", "algorithm": "R U R' U' R' F R F'", "moves": ["R", "U", "R'", "U'", "R'", "F", "R", "F'"] },
-        { "id": "oll_34", "group": "T-Shape", "name": "T2", "algorithm": "R U R2 U' R' F R U R U' F'", "moves": ["R", "U", "R2", "U'", "R'", "F", "R", "U", "R", "U'", "F'"] },
-        { "id": "oll_35", "group": "Fish", "name": "Fish", "algorithm": "R U2 R2 F R F' R U2 R'", "moves": ["R", "U2", "R2", "F", "R", "F'", "R", "U2", "R'"] },
-        { "id": "oll_36", "group": "Fish", "name": "Mounted Fish", "algorithm": "L' U' L U' L' U L U L F' L' F", "moves": ["L'", "U'", "L", "U'", "L'", "U", "L", "U", "L", "F'", "L'", "F"] },
-        { "id": "oll_37", "group": "Fish", "name": "Fish", "algorithm": "F R' F' R U R U' R'", "moves": ["F", "R'", "F'", "R", "U", "R", "U'", "R'"] },
-        { "id": "oll_38", "group": "Fish", "name": "Fish", "algorithm": "R U B' U' R' U R B R'", "moves": ["R", "U", "B'", "U'", "R'", "U", "R", "B", "R'"] },
-        { "id": "oll_39", "group": "Lightning", "name": "Big Lightning", "algorithm": "L F' L' U' L U F U' L'", "moves": ["L", "F'", "L'", "U'", "L", "U", "F", "U'", "L'"] },
-        { "id": "oll_40", "group": "Lightning", "name": "Big Lightning", "algorithm": "R' F R U R' U' F' U R", "moves": ["R'", "F", "R", "U", "R'", "U'", "F'", "U", "R"] },
-        { "id": "oll_41", "group": "Awkward", "name": "Awkward Shape", "algorithm": "RU R' U R U2 R' F R U R' U' F'", "moves": ["R", "U", "R'", "U", "R", "U2", "R'", "F", "R", "U", "R'", "U'", "F'"] },
-        { "id": "oll_42", "group": "Awkward", "name": "Awkward Shape", "algorithm": "R' U' R U' R' U2 R F R U R' U' F'", "moves": ["R'", "U'", "R", "U'", "R'", "U2", "R", "F", "R", "U", "R'", "U'", "F'"] },
-        { "id": "oll_43", "group": "P-Shape", "name": "P-Shape", "algorithm": "f' L' U' L U f", "moves": ["f'", "L'", "U'", "L", "U", "f"] },
-        { "id": "oll_44", "group": "P-Shape", "name": "P-Shape", "algorithm": "f R U R' U' f'", "moves": ["f", "R", "U", "R'", "U'", "f'"] },
-        { "id": "oll_45", "group": "T-Shape", "name": "T-Shape", "algorithm": "F R U R' U' F'", "moves": ["F", "R", "U", "R'", "U'", "F'"] },
-        { "id": "oll_46", "group": "C-Shape", "name": "C-Shape", "algorithm": "R' U' R' F R F' U R", "moves": ["R'", "U'", "R'", "F", "R", "F'", "U", "R"] },
-        { "id": "oll_47", "group": "Small L", "name": "Small L", "algorithm": "F' L' U' L U L' U' L U F", "moves": ["F'", "L'", "U'", "L", "U", "L'", "U'", "L", "U", "F"] },
-        { "id": "oll_48", "group": "Small L", "name": "Small L", "algorithm": "F R U R' U' R U R' U' F'", "moves": ["F", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "F'"] },
-        { "id": "oll_49", "group": "Small L", "name": "Small L", "algorithm": "r U' r2 U r2 U r2 U' r", "moves": ["r", "U'", "r2", "U", "r2", "U", "r2", "U'", "r"] },
-        { "id": "oll_50", "group": "Small L", "name": "Small L", "algorithm": "r' U r2 U' r2 U' r2 U r'", "moves": ["r'", "U", "r2", "U'", "r2", "U'", "r2", "U", "r'"] },
-        { "id": "oll_51", "group": "I-Shape", "name": "I-Shape", "algorithm": "f R U R' U' R U R' U' f'", "moves": ["f", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "f'"] },
-        { "id": "oll_52", "group": "I-Shape", "name": "I-Shape", "algorithm": "R U R' U R U' B U' B' R'", "moves": ["R", "U", "R'", "U", "R", "U'", "B", "U'", "B'", "R'"] },
-        { "id": "oll_53", "group": "I-Shape", "name": "I-Shape", "algorithm": "r' U' r R' U' R U r' U r", "moves": ["r'", "U'", "r", "R'", "U'", "R", "U", "r'", "U", "r"] },
-        { "id": "oll_54", "group": "I-Shape", "name": "I-Shape", "algorithm": "r U r' R U R' U' r U' r'", "moves": ["r", "U", "r'", "R", "U", "R'", "U'", "r", "U'", "r'"] },
-        { "id": "oll_55", "group": "I-Shape", "name": "I-Shape", "algorithm": "R' F R U R U' R2 F' R2 U' R' U R U R'", "moves": ["R'", "F", "R", "U", "R", "U'", "R2", "F'", "R2", "U'", "R'", "U", "R", "U", "R'"] },
-        { "id": "oll_56", "group": "I-Shape", "name": "I-Shape", "algorithm": "r U R' U R U2 r' r' U' R U' R' U2 r", "moves": ["r", "U", "R'", "U", "R", "U2", "r'", "r'", "U'", "R", "U'", "R'", "U2", "r"] },
-        { "id": "oll_57", "group": "Corners Orient", "name": "H-Shape", "algorithm": "R U R' U' M' U R U' r'", "moves": ["R", "U", "R'", "U'", "M'", "U", "R", "U'", "r'"] }
+    {
+      "phase_number": 2,
+      "id": "phase_2_full_f2l",
+      "name": "Phase 2: First Two Layers — Full F2L (41 Cases)",
+      "type": "Algorithmic & Intuitive (41 Cases)",
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top • White on bottom • Front-Right Slot",
+      "description": "All 41 canonical Front-Right F2L cases—rotation-balanced, preserving the White Cross and all 3 other F2L slots cleanly.",
+      "subphases": [
+        {
+          "subphase_id": "f2l_group_basic",
+          "subphase_name": "2A: Basic Inserts (4 Cases)",
+          "cases": [
+            {
+              "id": "f2l_01",
+              "group": "Basic Inserts",
+              "name": "F2L 01: Paired Right Insert",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Front) paired with edge at UR (Same top color). Ready to insert into FR.",
+              "algorithm": "U R U' R'",
+              "moves": ["U", "R", "U'", "R'"],
+              "move_count": 4
+            },
+            {
+              "id": "f2l_02",
+              "group": "Basic Inserts",
+              "name": "F2L 02: Paired Front Insert",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) paired with edge at UF (Same top color). Ready to insert via Front.",
+              "algorithm": "U' F' U F",
+              "moves": ["U'", "F'", "U", "F"],
+              "move_count": 4
+            },
+            {
+              "id": "f2l_03",
+              "group": "Basic Inserts",
+              "name": "F2L 03: 3-Move Front Insert",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Front) and edge at UL have opposite top colors. Pairs and drops in 3 moves.",
+              "algorithm": "F' U' F",
+              "moves": ["F'", "U'", "F"],
+              "move_count": 3
+            },
+            {
+              "id": "f2l_04",
+              "group": "Basic Inserts",
+              "name": "F2L 04: 3-Move Right Insert",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) and edge at UB have opposite top colors. Pairs and drops in 3 moves.",
+              "algorithm": "R U R'",
+              "moves": ["R", "U", "R'"],
+              "move_count": 3
+            }
+          ]
+        },
+        {
+          "subphase_id": "f2l_group_free",
+          "subphase_name": "2B: Separated Top-Layer Pairs (6 Cases)",
+          "cases": [
+            {
+              "id": "f2l_05",
+              "group": "Free Pairs",
+              "name": "F2L 05: Same Top, White Front (Edge Back)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Front) and edge at UB share the same top color. Hide corner to build the pair.",
+              "algorithm": "U' R U R' U2 R U' R'",
+              "moves": ["U'", "R", "U", "R'", "U2", "R", "U'", "R'"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_06",
+              "group": "Free Pairs",
+              "name": "F2L 06: Same Top, White Right (Edge Left)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) and edge at UL share the same top color. Mirror of F2L 05 via Front.",
+              "algorithm": "U F' U' F U2 F' U F",
+              "moves": ["U", "F'", "U'", "F", "U2", "F'", "U", "F"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_07",
+              "group": "Free Pairs",
+              "name": "F2L 07: Same Top, White Front (Edge Left)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Front) and edge at UL share the same top color. Hide corner and swing edge with U2.",
+              "algorithm": "U' R U2 R' U2 R U' R'",
+              "moves": ["U'", "R", "U2", "R'", "U2", "R", "U'", "R'"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_08",
+              "group": "Free Pairs",
+              "name": "F2L 08: Same Top, White Right (Edge Back)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) and edge at UB share the same top color. Hide corner via Front and swing with U2.",
+              "algorithm": "U F' U2 F U2 F' U F",
+              "moves": ["U", "F'", "U2", "F", "U2", "F'", "U", "F"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_09",
+              "group": "Free Pairs",
+              "name": "F2L 09: Opposite Top, White Front (Edge Back)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Front) and edge at UB have opposite top colors. Setup into a 3-move Front insert.",
+              "algorithm": "U' R U' R' U F' U' F",
+              "moves": ["U'", "R", "U'", "R'", "U", "F'", "U'", "F"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_10",
+              "group": "Free Pairs",
+              "name": "F2L 10: Opposite Top, White Right (Edge Left)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) and edge at UL have opposite top colors. Setup into a 3-move Right insert.",
+              "algorithm": "U' R U R' U R U R'",
+              "moves": ["U'", "R", "U", "R'", "U", "R", "U", "R'"],
+              "move_count": 8
+            }
+          ]
+        },
+        {
+          "subphase_id": "f2l_group_connected",
+          "subphase_name": "2C: Wrongly Connected Pairs (6 Cases)",
+          "cases": [
+            {
+              "id": "f2l_11",
+              "group": "Connected Pairs",
+              "name": "F2L 11: Connected Opposite Top, White Front (Edge Right)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Front) touches edge at UR with opposite top colors. Split with U' R U2 R' into Front insert.",
+              "algorithm": "U' R U2 R' U F' U' F",
+              "moves": ["U'", "R", "U2", "R'", "U", "F'", "U'", "F"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_12",
+              "group": "Connected Pairs",
+              "name": "F2L 12: Connected Opposite Top, White Right (Edge Front)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) touches edge at UF with opposite top colors. Pure R/U split and insert.",
+              "algorithm": "R U' R' U R U' R' U2 R U' R'",
+              "moves": ["R", "U'", "R'", "U", "R", "U'", "R'", "U2", "R", "U'", "R'"],
+              "move_count": 11
+            },
+            {
+              "id": "f2l_13",
+              "group": "Connected Pairs",
+              "name": "F2L 13: Connected Opposite Top, White Front (Edge Front)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Front) touches edge at UF with opposite top colors. Quick Front split and insert.",
+              "algorithm": "U F' U F U' F' U' F",
+              "moves": ["U", "F'", "U", "F", "U'", "F'", "U'", "F"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_14",
+              "group": "Connected Pairs",
+              "name": "F2L 14: Connected Opposite Top, White Right (Edge Right)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) touches edge at UR with opposite top colors. Quick Right split and insert.",
+              "algorithm": "U' R U' R' U R U R'",
+              "moves": ["U'", "R", "U'", "R'", "U", "R", "U", "R'"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_15",
+              "group": "Connected Pairs",
+              "name": "F2L 15: Connected Same Top, White Front (Edge Front)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Front) touches edge at UF with matching top colors (flipped side). Pure R/U split.",
+              "algorithm": "R U R' U2 R U' R' U R U' R'",
+              "moves": ["R", "U", "R'", "U2", "R", "U'", "R'", "U", "R", "U'", "R'"],
+              "move_count": 11
+            },
+            {
+              "id": "f2l_16",
+              "group": "Connected Pairs",
+              "name": "F2L 16: Connected Same Top, White Right (Edge Right)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) touches edge at UR with matching top colors (flipped side). Split to Front insert.",
+              "algorithm": "R U' R' U2 F' U' F",
+              "moves": ["R", "U'", "R'", "U2", "F'", "U'", "F"],
+              "move_count": 7
+            }
+          ]
+        },
+        {
+          "subphase_id": "f2l_group_white_up",
+          "subphase_name": "2D: Corner White Facing Up (8 Cases)",
+          "cases": [
+            {
+              "id": "f2l_17",
+              "group": "White Facing Up",
+              "name": "F2L 17: White Up, Edge at UR (Matches Right)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR has White facing UP; edge sits at UR with its side sticker matching the Right center.",
+              "algorithm": "R U2 R' U' R U R'",
+              "moves": ["R", "U2", "R'", "U'", "R", "U", "R'"],
+              "move_count": 7
+            },
+            {
+              "id": "f2l_18",
+              "group": "White Facing Up",
+              "name": "F2L 18: White Up, Edge at UF (Matches Front)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR has White facing UP; edge sits at UF with its side sticker matching the Front center.",
+              "algorithm": "F' U2 F U F' U' F",
+              "moves": ["F'", "U2", "F", "U", "F'", "U'", "F"],
+              "move_count": 7
+            },
+            {
+              "id": "f2l_19",
+              "group": "White Facing Up",
+              "name": "F2L 19: White Up, Edge at UB (Right Color on Side)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR has White facing UP; edge sits at UB with its Right-center color on Back.",
+              "algorithm": "U R U2 R' U R U' R'",
+              "moves": ["U", "R", "U2", "R'", "U", "R", "U'", "R'"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_20",
+              "group": "White Facing Up",
+              "name": "F2L 20: White Up, Edge at UL (Front Color on Side)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR has White facing UP; edge sits at UL with its Front-center color on Left.",
+              "algorithm": "U' F' U2 F U' F' U F",
+              "moves": ["U'", "F'", "U2", "F", "U'", "F'", "U", "F"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_21",
+              "group": "White Facing Up",
+              "name": "F2L 21: White Up, Edge at UL (Right Color on Side)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR has White facing UP; edge sits at UL with Right-center color on Left. Fast R/U pair.",
+              "algorithm": "R U' R' U2 R U R'",
+              "moves": ["R", "U'", "R'", "U2", "R", "U", "R'"],
+              "move_count": 7
+            },
+            {
+              "id": "f2l_22",
+              "group": "White Facing Up",
+              "name": "F2L 22: White Up, Edge at UB (Front Color on Side)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR has White facing UP; edge sits at UB with Front-center color on Back. Mirror of F2L 21.",
+              "algorithm": "F' U F U2 F' U' F",
+              "moves": ["F'", "U", "F", "U2", "F'", "U'", "F"],
+              "move_count": 7
+            },
+            {
+              "id": "f2l_23",
+              "group": "White Facing Up",
+              "name": "F2L 23: White Up, Connected at UF (Mismatched)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Up) touches edge at UF (Front sticker matches Right center). Pure R/U solution.",
+              "algorithm": "U R U' R' U' R U' R' U R U' R'",
+              "moves": ["U", "R", "U'", "R'", "U'", "R", "U'", "R'", "U", "R", "U'", "R'"],
+              "move_count": 12
+            },
+            {
+              "id": "f2l_24",
+              "group": "White Facing Up",
+              "name": "F2L 24: White Up, Connected at UR (Mismatched)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Up) touches edge at UR (Right sticker matches Front center). Sledge-style split.",
+              "algorithm": "F U R U' R' F' R U' R'",
+              "moves": ["F", "U", "R", "U'", "R'", "F'", "R", "U'", "R'"],
+              "move_count": 9
+            }
+          ]
+        },
+        {
+          "subphase_id": "f2l_group_corner_in_slot",
+          "subphase_name": "2E: Corner in Slot, Edge in Top Layer (6 Cases)",
+          "cases": [
+            {
+              "id": "f2l_25",
+              "group": "Corner in Slot",
+              "name": "F2L 25: Corner Solved, Edge at UR (Matches Right)",
+              "cube_orientation": "yellow-top",
+              "condition": "White corner is already solved in DFR; matching edge sits at UR aligned with Right center.",
+              "algorithm": "U' F' U F U R U' R'",
+              "moves": ["U'", "F'", "U", "F", "U", "R", "U'", "R'"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_26",
+              "group": "Corner in Slot",
+              "name": "F2L 26: Corner Solved, Edge at UF (Matches Front)",
+              "cube_orientation": "yellow-top",
+              "condition": "White corner is already solved in DFR; matching edge sits at UF aligned with Front center.",
+              "algorithm": "U R U' R' U' F' U F",
+              "moves": ["U", "R", "U'", "R'", "U'", "F'", "U", "F"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_27",
+              "group": "Corner in Slot",
+              "name": "F2L 27: Corner Twisted (White Front), Edge at UR",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner sits in DFR with White facing Front; matching edge at UR aligns with Right center.",
+              "algorithm": "R U' R' U R U' R'",
+              "moves": ["R", "U'", "R'", "U", "R", "U'", "R'"],
+              "move_count": 7
+            },
+            {
+              "id": "f2l_28",
+              "group": "Corner in Slot",
+              "name": "F2L 28: Corner Twisted (White Right), Edge at UF",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner sits in DFR with White facing Right; matching edge at UF aligns with Front center.",
+              "algorithm": "F' U F U' F' U F",
+              "moves": ["F'", "U", "F", "U'", "F'", "U", "F"],
+              "move_count": 7
+            },
+            {
+              "id": "f2l_29",
+              "group": "Corner in Slot",
+              "name": "F2L 29: Corner Twisted (White Front), Edge at UF",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner sits in DFR with White facing Front; edge at UF matches Front center. Double sledgehammer.",
+              "algorithm": "R' F R F' R' F R F'",
+              "moves": ["R'", "F", "R", "F'", "R'", "F", "R", "F'"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_30",
+              "group": "Corner in Slot",
+              "name": "F2L 30: Corner Twisted (White Right), Edge at UR",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner sits in DFR with White facing Right; edge at UR matches Right center. Fast sexy + insert.",
+              "algorithm": "R U R' U' R U R'",
+              "moves": ["R", "U", "R'", "U'", "R", "U", "R'"],
+              "move_count": 7
+            }
+          ]
+        },
+        {
+          "subphase_id": "f2l_group_edge_in_slot",
+          "subphase_name": "2F: Edge in Slot, Corner in Top Layer (6 Cases)",
+          "cases": [
+            {
+              "id": "f2l_31",
+              "group": "Edge in Slot",
+              "name": "F2L 31: Edge Flipped in Slot, Corner White Up",
+              "cube_orientation": "yellow-top",
+              "condition": "Edge sits flipped inside FR; corner at UFR has White facing UP. Sledgehammer extract and drop.",
+              "algorithm": "U' R' F R F' R U' R'",
+              "moves": ["U'", "R'", "F", "R", "F'", "R", "U'", "R'"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_32",
+              "group": "Edge in Slot",
+              "name": "F2L 32: Edge Solved in Slot, Corner White Up",
+              "cube_orientation": "yellow-top",
+              "condition": "Edge is already solved inside FR; corner at UFR has White facing UP. Triple sexy trigger.",
+              "algorithm": "R U R' U' R U R' U' R U R'",
+              "moves": ["R", "U", "R'", "U'", "R", "U", "R'", "U'", "R", "U", "R'"],
+              "move_count": 11
+            },
+            {
+              "id": "f2l_33",
+              "group": "Edge in Slot",
+              "name": "F2L 33: Edge Solved in Slot, Corner White Front",
+              "cube_orientation": "yellow-top",
+              "condition": "Edge is solved inside FR; corner at UFR has White facing Front. Pure R/U pair and insert.",
+              "algorithm": "U' R U' R' U2 R U' R'",
+              "moves": ["U'", "R", "U'", "R'", "U2", "R", "U'", "R'"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_34",
+              "group": "Edge in Slot",
+              "name": "F2L 34: Edge Solved in Slot, Corner White Right",
+              "cube_orientation": "yellow-top",
+              "condition": "Edge is solved inside FR; corner at UFR has White facing Right. Pure R/U pair and insert.",
+              "algorithm": "U R U R' U2 R U R'",
+              "moves": ["U", "R", "U", "R'", "U2", "R", "U", "R'"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_35",
+              "group": "Edge in Slot",
+              "name": "F2L 35: Edge Flipped in Slot, Corner White Front",
+              "cube_orientation": "yellow-top",
+              "condition": "Edge sits flipped inside FR; corner at UFR has White facing Front. Extract to Front 3-move insert.",
+              "algorithm": "U' R U R' U F' U' F",
+              "moves": ["U'", "R", "U", "R'", "U", "F'", "U'", "F"],
+              "move_count": 8
+            },
+            {
+              "id": "f2l_36",
+              "group": "Edge in Slot",
+              "name": "F2L 36: Edge Flipped in Slot, Corner White Right",
+              "cube_orientation": "yellow-top",
+              "condition": "Edge sits flipped inside FR; corner at UFR has White facing Right. Extract via Front to Right insert.",
+              "algorithm": "U F' U' F U' R U R'",
+              "moves": ["U", "F'", "U'", "F", "U'", "R", "U", "R'"],
+              "move_count": 8
+            }
+          ]
+        },
+        {
+          "subphase_id": "f2l_group_both_in_slot",
+          "subphase_name": "2G: Both Pieces Trapped in Slot (5 Cases)",
+          "cases": [
+            {
+              "id": "f2l_37",
+              "group": "Both in Slot",
+              "name": "F2L 37: Corner Solved, Edge Flipped in Slot",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner is solved in DFR, but the FR edge directly above it is flipped in place.",
+              "algorithm": "R U' R' U F' U2 F U F' U2 F",
+              "moves": ["R", "U'", "R'", "U", "F'", "U2", "F", "U", "F'", "U2", "F"],
+              "move_count": 11
+            },
+            {
+              "id": "f2l_38",
+              "group": "Both in Slot",
+              "name": "F2L 38: Corner Twisted (White Front), Edge Solved",
+              "cube_orientation": "yellow-top",
+              "condition": "Edge is solved in FR, while the corner in DFR is twisted with White facing Front.",
+              "algorithm": "R U' R' U' R U R' U2 R U' R'",
+              "moves": ["R", "U'", "R'", "U'", "R", "U", "R'", "U2", "R", "U'", "R'"],
+              "move_count": 11
+            },
+            {
+              "id": "f2l_39",
+              "group": "Both in Slot",
+              "name": "F2L 39: Corner Twisted (White Right), Edge Solved",
+              "cube_orientation": "yellow-top",
+              "condition": "Edge is solved in FR, while the corner in DFR is twisted with White facing Right.",
+              "algorithm": "R U' R' U R U2 R' U R U' R'",
+              "moves": ["R", "U'", "R'", "U", "R", "U2", "R'", "U", "R", "U'", "R'"],
+              "move_count": 11
+            },
+            {
+              "id": "f2l_40",
+              "group": "Both in Slot",
+              "name": "F2L 40: Corner Twisted (White Right), Edge Flipped",
+              "cube_orientation": "yellow-top",
+              "condition": "Both pieces are trapped in FR: corner has White facing Right and edge is flipped.",
+              "algorithm": "F' U F U F' U F U' R U R'",
+              "moves": ["F'", "U", "F", "U", "F'", "U", "F", "U'", "R", "U", "R'"],
+              "move_count": 11
+            },
+            {
+              "id": "f2l_41",
+              "group": "Both in Slot",
+              "name": "F2L 41: Corner Twisted (White Front), Edge Flipped",
+              "cube_orientation": "yellow-top",
+              "condition": "Both pieces are trapped in FR: corner has White facing Front and edge is flipped.",
+              "algorithm": "R U' R' U' R U' R' U F' U' F",
+              "moves": ["R", "U'", "R'", "U'", "R", "U'", "R'", "U", "F'", "U'", "F"],
+              "move_count": 11
+            }
+          ]
+        }
       ]
     },
-    "pll": {
-      "name": "Permutation of the Last Layer (21 Cases)",
+    {
+      "phase_number": 3,
+      "id": "phase_3_full_oll",
+      "name": "Phase 3: Orientation of the Last Layer — Full OLL (57 Cases)",
+      "type": "Algorithmic (57 Cases)",
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top",
+      "description": "Orient all 8 top-layer pieces yellow-side up in a single look. All 57 unique canonical cases verified for zero F2L breaks.",
       "cases": [
-        { "id": "pll_aa", "name": "Aa Perm", "group": "Corner Swap", "algorithm": "x R' D2 R U R' D2 R U' R'", "moves": ["x", "R'", "D2", "R", "U", "R'", "D2", "R", "U'", "R'"] },
-        { "id": "pll_ab", "name": "Ab Perm", "group": "Corner Swap", "algorithm": "x R U' R D2 R' U R D2 R2", "moves": ["x", "R", "U'", "R", "D2", "R'", "U", "R", "D2", "R2"] },
-        { "id": "pll_e", "name": "E Perm", "group": "Corner Swap", "algorithm": "x' R U' R' D R U R' D' R U R' D R U' R' D'", "moves": ["x'", "R", "U'", "R'", "D", "R", "U", "R'", "D'", "R", "U", "R'", "D", "R", "U'", "R'", "D'"] },
-        { "id": "pll_f", "name": "F Perm", "group": "Adjacent Swap", "algorithm": "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R", "moves": ["R'", "U'", "F'", "R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'", "U'", "R", "U", "R'", "U", "R"] },
-        { "id": "pll_ga", "name": "Ga Perm", "group": "G Perms", "algorithm": "R2 U R' U R' U' R U' R2 U' D R' U R D'", "moves": ["R2", "U", "R'", "U", "R'", "U'", "R", "U'", "R2", "U'", "D", "R'", "U", "R", "D'"] },
-        { "id": "pll_gb", "name": "Gb Perm", "group": "G Perms", "algorithm": "R' U' R U D' R2 U R' U R U' R U' R2 D", "moves": ["R'", "U'", "R", "U", "D'", "R2", "U", "R'", "U", "R", "U'", "R", "U'", "R2", "D"] },
-        { "id": "pll_gc", "name": "Gc Perm", "group": "G Perms", "algorithm": "R2 U' R U' R U R' U R2 U D' R U' R' D", "moves": ["R2", "U'", "R", "U'", "R", "U", "R'", "U", "R2", "U", "D'", "R", "U'", "R'", "D"] },
-        { "id": "pll_gd", "name": "Gd Perm", "group": "G Perms", "algorithm": "R U R' U' D R2 U' R U' R' U R' U R2 D'", "moves": ["R", "U", "R'", "U'", "D", "R2", "U'", "R", "U'", "R'", "U", "R'", "U", "R2", "D'"] },
-        { "id": "pll_h", "name": "H Perm", "group": "Edges Only", "algorithm": "M2 U M2 U2 M2 U M2", "moves": ["M2", "U", "M2", "U2", "M2", "U", "M2"] },
-        { "id": "pll_ja", "name": "Ja Perm", "group": "Adjacent Swap", "algorithm": "x R2 F R F' R U2 r' U r U2", "moves": ["x", "R2", "F", "R", "F'", "R", "U2", "r'", "U", "r", "U2"] },
-        { "id": "pll_jb", "name": "Jb Perm", "group": "Adjacent Swap", "algorithm": "R U R' F' R U R' U' R' F R2 U' R'", "moves": ["R", "U", "R'", "F'", "R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'"] },
-        { "id": "pll_na", "name": "Na Perm", "group": "Diagonal Swap", "algorithm": "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'", "moves": ["R", "U", "R'", "U", "R", "U", "R'", "F'", "R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'", "U2", "R", "U'", "R'"] },
-        { "id": "pll_nb", "name": "Nb Perm", "group": "Diagonal Swap", "algorithm": "R' U R U' R' F' U' F R U R' F R' F' R U' R", "moves": ["R'", "U", "R", "U'", "R'", "F'", "U'", "F", "R", "U", "R'", "F", "R'", "F'", "R", "U'", "R"] },
-        { "id": "pll_ra", "name": "Ra Perm", "group": "Adjacent Swap", "algorithm": "R U R' F' R U2 R' U2 R' F R U R U2 R'", "moves": ["R", "U", "R'", "F'", "R", "U2", "R'", "U2", "R'", "F", "R", "U", "R", "U2", "R'"] },
-        { "id": "pll_rb", "name": "Rb Perm", "group": "Adjacent Swap", "algorithm": "R' U2 R U2 R' F R U R' U' R' F' R2", "moves": ["R'", "U2", "R", "U2", "R'", "F", "R", "U", "R'", "U'", "R'", "F'", "R2"] },
-        { "id": "pll_t", "name": "T Perm", "group": "Adjacent Swap", "algorithm": "R U R' U' R' F R2 U' R' U' R U R' F'", "moves": ["R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'", "U'", "R", "U", "R'", "F'"] },
-        { "id": "pll_ua", "name": "Ua Perm", "group": "Edges Only", "algorithm": "R U' R U R U R U' R' U' R2", "moves": ["R", "U'", "R", "U", "R", "U", "R", "U'", "R'", "U'", "R2"] },
-        { "id": "pll_ub", "name": "Ub Perm", "group": "Edges Only", "algorithm": "R2 U R U R' U' R' U' R' U R'", "moves": ["R2", "U", "R", "U", "R'", "U'", "R'", "U'", "R'", "U", "R'"] },
-        { "id": "pll_v", "name": "V Perm", "group": "Diagonal Swap", "algorithm": "R' U R' U' R D' R' D R' U D' R2 U' R2 D R2", "moves": ["R'", "U", "R'", "U'", "R", "D'", "R'", "D", "R'", "U", "D'", "R2", "U'", "R2", "D", "R2"] },
-        { "id": "pll_y", "name": "Y Perm", "group": "Diagonal Swap", "algorithm": "F R U' R' U' R U R' F' R U R' U' R' F R F'", "moves": ["F", "R", "U'", "R'", "U'", "R", "U", "R'", "F'", "R", "U", "R'", "U'", "R'", "F", "R", "F'"] },
-        { "id": "pll_z", "name": "Z Perm", "group": "Edges Only", "algorithm": "M' U M2 U M2 U M' U2 M2", "moves": ["M'", "U", "M2", "U", "M2", "U", "M'", "U2", "M2"] }
+        { "id": "oll_01", "group": "Dot", "name": "OLL 01: Runway", "cube_orientation": "yellow-top", "condition": "0 edges, 0 corners oriented; 3-sticker bars on Left and Right.", "algorithm": "R U2 R2 F R F' U2 R' F R F'", "moves": ["R", "U2", "R2", "F", "R", "F'", "U2", "R'", "F", "R", "F'"], "move_count": 11 },
+        { "id": "oll_02", "group": "Dot", "name": "OLL 02: Zamboni", "cube_orientation": "yellow-top", "condition": "0 edges, 0 corners oriented; 3-sticker bar on Left, headlights on Front and Back.", "algorithm": "r U r' U2 r U2 R' U2 R U' r'", "moves": ["r", "U", "r'", "U2", "r", "U2", "R'", "U2", "R", "U'", "r'"], "move_count": 11 },
+        { "id": "oll_03", "group": "Dot", "name": "OLL 03: Anti-Mouse", "cube_orientation": "yellow-top", "condition": "0 edges, 1 corner oriented (Back-Right); remaining corners twist counter-clockwise.", "algorithm": "r' R2 U R' U r U2 r' U M'", "moves": ["r'", "R2", "U", "R'", "U", "r", "U2", "r'", "U", "M'"], "move_count": 10 },
+        { "id": "oll_04", "group": "Dot", "name": "OLL 04: Mouse", "cube_orientation": "yellow-top", "condition": "0 edges, 1 corner oriented (Front-Right); remaining corners twist clockwise.", "algorithm": "M U' r U2 r' U' R U' R' M'", "moves": ["M", "U'", "r", "U2", "r'", "U'", "R", "U'", "R'", "M'"], "move_count": 10 },
+        { "id": "oll_05", "group": "Square", "name": "OLL 05: Right Square", "cube_orientation": "yellow-top", "condition": "2x2 yellow square in Front-Right; 2 adjacent edges + 1 corner oriented.", "algorithm": "l' U2 L U L' U l", "moves": ["l'", "U2", "L", "U", "L'", "U", "l"], "move_count": 7 },
+        { "id": "oll_06", "group": "Square", "name": "OLL 06: Left Square", "cube_orientation": "yellow-top", "condition": "2x2 yellow square in Back-Right; mirror of Right Square.", "algorithm": "r U2 R' U' R U' r'", "moves": ["r", "U2", "R'", "U'", "R", "U'", "r'"], "move_count": 7 },
+        { "id": "oll_07", "group": "Small Lightning", "name": "OLL 07: Wide Sune", "cube_orientation": "yellow-top", "condition": "Small lightning bolt pointing Front-Left; fast wide Sune trigger.", "algorithm": "r U R' U R U2 r'", "moves": ["r", "U", "R'", "U", "R", "U2", "r'"], "move_count": 7 },
+        { "id": "oll_08", "group": "Small Lightning", "name": "OLL 08: Left Wide Sune", "cube_orientation": "yellow-top", "condition": "Small lightning bolt pointing Front-Right; left-hand wide Sune.", "algorithm": "l' U' L U' L' U2 l", "moves": ["l'", "U'", "L", "U'", "L'", "U2", "l"], "move_count": 7 },
+        { "id": "oll_09", "group": "Fish", "name": "OLL 09: Kite", "cube_orientation": "yellow-top", "condition": "Fish shape with 2 adjacent edges + 1 corner oriented; yellow sticker on Front-Right.", "algorithm": "R U R' U' R' F R2 U R' U' F'", "moves": ["R", "U", "R'", "U'", "R'", "F", "R2", "U", "R'", "U'", "F'"], "move_count": 11 },
+        { "id": "oll_10", "group": "Fish", "name": "OLL 10: Anti-Kite", "cube_orientation": "yellow-top", "condition": "Mirror fish shape; 2 adjacent edges + 1 corner oriented.", "algorithm": "R U R' U R' F R F' R U2 R'", "moves": ["R", "U", "R'", "U", "R'", "F", "R", "F'", "R", "U2", "R'"], "move_count": 11 },
+        { "id": "oll_11", "group": "Small Lightning", "name": "OLL 11: Downstairs", "cube_orientation": "yellow-top", "condition": "Small lightning shape with corner bar on Front; wide-R sledge combo.", "algorithm": "r U R' U R' F R F' R U2 r'", "moves": ["r", "U", "R'", "U", "R'", "F", "R", "F'", "R", "U2", "r'"], "move_count": 11 },
+        { "id": "oll_12", "group": "Small Lightning", "name": "OLL 12: Upstairs", "cube_orientation": "yellow-top", "condition": "Mirror of Downstairs lightning bolt.", "algorithm": "M' R' U' R U' R' U2 R U' R r'", "moves": ["M'", "R'", "U'", "R", "U'", "R'", "U2", "R", "U'", "R", "r'"], "move_count": 11 },
+        { "id": "oll_13", "group": "Knight Move", "name": "OLL 13: Gun", "cube_orientation": "yellow-top", "condition": "Knight-move L-shape with 3-sticker bar on Front.", "algorithm": "F U R U' R2 F' R U R U' R'", "moves": ["F", "U", "R", "U'", "R2", "F'", "R", "U", "R", "U'", "R'"], "move_count": 11 },
+        { "id": "oll_14", "group": "Knight Move", "name": "OLL 14: Anti-Gun", "cube_orientation": "yellow-top", "condition": "Mirror knight-move shape with 3-sticker bar on Front.", "algorithm": "R' F R U R' F' R F U' F'", "moves": ["R'", "F", "R", "U", "R'", "F'", "R", "F", "U'", "F'"], "move_count": 10 },
+        { "id": "oll_15", "group": "Knight Move", "name": "OLL 15: Squeegee", "cube_orientation": "yellow-top", "condition": "Knight-move shape with no 3-sticker bar; left wide trigger.", "algorithm": "l' U' l L' U' L U l' U l", "moves": ["l'", "U'", "l", "L'", "U'", "L", "U", "l'", "U", "l"], "move_count": 10 },
+        { "id": "oll_16", "group": "Knight Move", "name": "OLL 16: Anti-Squeegee", "cube_orientation": "yellow-top", "condition": "Mirror knight-move shape with no 3-sticker bar; right wide trigger.", "algorithm": "r U r' R U R' U' r U' r'", "moves": ["r", "U", "r'", "R", "U", "R'", "U'", "r", "U'", "r'"], "move_count": 10 },
+        { "id": "oll_17", "group": "Dot", "name": "OLL 17: Slash", "cube_orientation": "yellow-top", "condition": "0 edges, 2 diagonal corners oriented forming a diagonal slash across top.", "algorithm": "F R' F' R2 r' U R U' R' U' M'", "moves": ["F", "R'", "F'", "R2", "r'", "U", "R", "U'", "R'", "U'", "M'"], "move_count": 11 },
+        { "id": "oll_18", "group": "Dot", "name": "OLL 18: Crown", "cube_orientation": "yellow-top", "condition": "0 edges, 2 adjacent corners oriented at Back; 3-sticker bar on Front.", "algorithm": "r U R' U R U2 r2 U' R U' R' U2 r", "moves": ["r", "U", "R'", "U", "R", "U2", "r2", "U'", "R", "U'", "R'", "U2", "r"], "move_count": 13 },
+        { "id": "oll_19", "group": "Dot", "name": "OLL 19: Bunny", "cube_orientation": "yellow-top", "condition": "0 edges, 2 adjacent corners oriented at Back; front corners point Left and Right.", "algorithm": "r' R U R U R' U' M' R' F R F'", "moves": ["r'", "R", "U", "R", "U", "R'", "U'", "M'", "R'", "F", "R", "F'"], "move_count": 12 },
+        { "id": "oll_20", "group": "Dot", "name": "OLL 20: Checkered (X)", "cube_orientation": "yellow-top", "condition": "0 edges, all 4 corners oriented forming a symmetric X pattern.", "algorithm": "r U R' U' M2 U R U' R' U' M'", "moves": ["r", "U", "R'", "U'", "M2", "U", "R", "U'", "R'", "U'", "M'"], "move_count": 11 },
+        { "id": "oll_21", "group": "OCLL (Cross)", "name": "OLL 21: H (Double Headlights)", "cube_orientation": "yellow-top", "condition": "Cross solved, 0 corners oriented; headlights on Front and Back. Fast 2-gen R/U version.", "algorithm": "R U2 R' U' R U R' U' R U' R'", "moves": ["R", "U2", "R'", "U'", "R", "U", "R'", "U'", "R", "U'", "R'"], "move_count": 11 },
+        { "id": "oll_22", "group": "OCLL (Cross)", "name": "OLL 22: Pi (Wheel)", "cube_orientation": "yellow-top", "condition": "Cross solved, 0 corners oriented; headlights on Left, two stickers pointing Front and Back on Right.", "algorithm": "R U2 R2 U' R2 U' R2 U2 R", "moves": ["R", "U2", "R2", "U'", "R2", "U'", "R2", "U2", "R"], "move_count": 9 },
+        { "id": "oll_23", "group": "OCLL (Cross)", "name": "OLL 23: Headlights (U)", "cube_orientation": "yellow-top", "condition": "Cross solved, 2 adjacent corners oriented at Back; headlights face Front.", "algorithm": "R2 D R' U2 R D' R' U2 R'", "moves": ["R2", "D", "R'", "U2", "R", "D'", "R'", "U2", "R'"], "move_count": 9 },
+        { "id": "oll_24", "group": "OCLL (Cross)", "name": "OLL 24: Chameleon (T)", "cube_orientation": "yellow-top", "condition": "Cross solved, 2 adjacent corners oriented on Right; Left corners face Front and Back.", "algorithm": "r U R' U' r' F R F'", "moves": ["r", "U", "R'", "U'", "r'", "F", "R", "F'"], "move_count": 8 },
+        { "id": "oll_25", "group": "OCLL (Cross)", "name": "OLL 25: Bowtie (L)", "cube_orientation": "yellow-top", "condition": "Cross solved, 2 diagonal corners oriented; hold with unoriented Front-Left sticker facing Front.", "algorithm": "F' r U R' U' r' F R", "moves": ["F'", "r", "U", "R'", "U'", "r'", "F", "R"], "move_count": 8 },
+        { "id": "oll_26", "group": "OCLL (Cross)", "name": "OLL 26: Anti-Sune", "cube_orientation": "yellow-top", "condition": "Cross solved, 1 corner oriented (Back-Right); Front-Right corner yellow sticker faces Right.", "algorithm": "R U2 R' U' R U' R'", "moves": ["R", "U2", "R'", "U'", "R", "U'", "R'"], "move_count": 7 },
+        { "id": "oll_27", "group": "OCLL (Cross)", "name": "OLL 27: Sune", "cube_orientation": "yellow-top", "condition": "Cross solved, 1 corner oriented (Front-Left); Front-Right corner yellow sticker faces Front.", "algorithm": "R U R' U R U2 R'", "moves": ["R", "U", "R'", "U", "R", "U2", "R'"], "move_count": 7 },
+        { "id": "oll_28", "group": "All Corners Oriented", "name": "OLL 28: Stealth (Arrow)", "cube_orientation": "yellow-top", "condition": "All 4 corners oriented; 2 adjacent edges unoriented at Front and Right.", "algorithm": "r U R' U' r' R U R U' R'", "moves": ["r", "U", "R'", "U'", "r'", "R", "U", "R", "U'", "R'"], "move_count": 10 },
+        { "id": "oll_29", "group": "Awkward", "name": "OLL 29: Spotted Chameleon", "cube_orientation": "yellow-top", "condition": "Awkward shape with 2 adjacent edges + 2 corners oriented; headlights on Back.", "algorithm": "R U R' U' R U' R' F' U' F R U R'", "moves": ["R", "U", "R'", "U'", "R", "U'", "R'", "F'", "U'", "F", "R", "U", "R'"], "move_count": 13 },
+        { "id": "oll_30", "group": "Awkward", "name": "OLL 30: Anti-Spotted Chameleon", "cube_orientation": "yellow-top", "condition": "Mirror awkward shape with headlights on Back.", "algorithm": "F R' F R2 U' R' U' R U R' F2", "moves": ["F", "R'", "F", "R2", "U'", "R'", "U'", "R", "U", "R'", "F2"], "move_count": 11 },
+        { "id": "oll_31", "group": "P-Shape", "name": "OLL 31: Couch", "cube_orientation": "yellow-top", "condition": "P-shape on Right with 2-sticker bar on Front; no 3-sticker bar.", "algorithm": "R' U' F U R U' R' F' R", "moves": ["R'", "U'", "F", "U", "R", "U'", "R'", "F'", "R"], "move_count": 9 },
+        { "id": "oll_32", "group": "P-Shape", "name": "OLL 32: Anti-Couch", "cube_orientation": "yellow-top", "condition": "Mirror P-shape on Left with 2-sticker bar on Front; no 3-sticker bar.", "algorithm": "L U F' U' L' U L F L'", "moves": ["L", "U", "F'", "U'", "L'", "U", "L", "F", "L'"], "move_count": 9 },
+        { "id": "oll_33", "group": "T-Shape", "name": "OLL 33: Key (T1)", "cube_orientation": "yellow-top", "condition": "T-shape pointing Right; 2-sticker bars on Front and Back (sexy + sledgehammer).", "algorithm": "R U R' U' R' F R F'", "moves": ["R", "U", "R'", "U'", "R'", "F", "R", "F'"], "move_count": 8 },
+        { "id": "oll_34", "group": "C-Shape", "name": "OLL 34: City (C1)", "cube_orientation": "yellow-top", "condition": "C-shape opening Forward; headlights on Back, single stickers on Left and Right.", "algorithm": "R U R2 U' R' F R U R U' F'", "moves": ["R", "U", "R2", "U'", "R'", "F", "R", "U", "R", "U'", "F'"], "move_count": 11 },
+        { "id": "oll_35", "group": "Fish", "name": "OLL 35: Fish Salad", "cube_orientation": "yellow-top", "condition": "Fish shape with 2 diagonal corners + 2 adjacent edges oriented; 2-sticker blocks on Back and Right.", "algorithm": "R U2 R2 F R F' R U2 R'", "moves": ["R", "U2", "R2", "F", "R", "F'", "R", "U2", "R'"], "move_count": 9 },
+        { "id": "oll_36", "group": "W-Shape", "name": "OLL 36: Sea-Mew (W1)", "cube_orientation": "yellow-top", "condition": "W-shape stair pattern opening to Front-Right; left-hand trigger + sledge.", "algorithm": "L' U' L U' L' U L U L F' L' F", "moves": ["L'", "U'", "L", "U'", "L'", "U", "L", "U", "L", "F'", "L'", "F"], "move_count": 12 },
+        { "id": "oll_37", "group": "Fish", "name": "OLL 37: Mounted Fish", "cube_orientation": "yellow-top", "condition": "Fish shape with 2x2-like corner diagonal; ultra-fast sledge + reverse sexy.", "algorithm": "F R' F' R U R U' R'", "moves": ["F", "R'", "F'", "R", "U", "R", "U'", "R'"], "move_count": 8 },
+        { "id": "oll_38", "group": "W-Shape", "name": "OLL 38: Mario (W2)", "cube_orientation": "yellow-top", "condition": "Mirror W-shape stair pattern opening to Front-Left; right-hand trigger + sledge.", "algorithm": "R U R' U R U' R' U' R' F R F'", "moves": ["R", "U", "R'", "U", "R", "U'", "R'", "U'", "R'", "F", "R", "F'"], "move_count": 12 },
+        { "id": "oll_39", "group": "Big Lightning", "name": "OLL 39: Fung", "cube_orientation": "yellow-top", "condition": "Large lightning bolt with 3-sticker bar on Front; left-hand F' trigger.", "algorithm": "L F' L' U' L U F U' L'", "moves": ["L", "F'", "L'", "U'", "L", "U", "F", "U'", "L'"], "move_count": 9 },
+        { "id": "oll_40", "group": "Big Lightning", "name": "OLL 40: Anti-Fung", "cube_orientation": "yellow-top", "condition": "Mirror large lightning bolt with 3-sticker bar on Front; right-hand F trigger.", "algorithm": "R' F R U R' U' F' U R", "moves": ["R'", "F", "R", "U", "R'", "U'", "F'", "U", "R"], "move_count": 9 },
+        { "id": "oll_41", "group": "Awkward", "name": "OLL 41: Dalmatian", "cube_orientation": "yellow-top", "condition": "Awkward shape with headlights on Back; Sune followed directly by F (R U R' U') F'.", "algorithm": "R U R' U R U2 R' F R U R' U' F'", "moves": ["R", "U", "R'", "U", "R", "U2", "R'", "F", "R", "U", "R'", "U'", "F'"], "move_count": 13 },
+        { "id": "oll_42", "group": "Awkward", "name": "OLL 42: Anti-Dalmatian", "cube_orientation": "yellow-top", "condition": "Mirror awkward shape with headlights on Front; Back-Sune + F (R U R' U') F'.", "algorithm": "R' U' R U' R' U2 R F R U R' U' F'", "moves": ["R'", "U'", "R", "U'", "R'", "U2", "R", "F", "R", "U", "R'", "U'", "F'"], "move_count": 13 },
+        { "id": "oll_43", "group": "P-Shape", "name": "OLL 43: Anti-P", "cube_orientation": "yellow-top", "condition": "P-shape with a 3-sticker yellow bar on Right; 6-move wide f' trigger.", "algorithm": "f' L' U' L U f", "moves": ["f'", "L'", "U'", "L", "U", "f"], "move_count": 6 },
+        { "id": "oll_44", "group": "P-Shape", "name": "OLL 44: P", "cube_orientation": "yellow-top", "condition": "P-shape with a 3-sticker yellow bar on Left; 6-move wide f trigger.", "algorithm": "f R U R' U' f'", "moves": ["f", "R", "U", "R'", "U'", "f'"], "move_count": 6 },
+        { "id": "oll_45", "group": "T-Shape", "name": "OLL 45: Suit Up (T2)", "cube_orientation": "yellow-top", "condition": "T-shape pointing Right with a 3-sticker yellow bar on Left; classic F R U R' U' F'.", "algorithm": "F R U R' U' F'", "moves": ["F", "R", "U", "R'", "U'", "F'"], "move_count": 6 },
+        { "id": "oll_46", "group": "C-Shape", "name": "OLL 46: Seein' Headlights (C2)", "cube_orientation": "yellow-top", "condition": "C-shape opening Right with a 3-sticker yellow bar on Left.", "algorithm": "R' U' R' F R F' U R", "moves": ["R'", "U'", "R'", "F", "R", "F'", "U", "R"], "move_count": 8 },
+        { "id": "oll_47", "group": "Small L", "name": "OLL 47: Anti-Breakneck", "cube_orientation": "yellow-top", "condition": "Small L (2 adjacent edges, 0 corners); 2-sticker headlights on Right, double left sexy.", "algorithm": "F' L' U' L U L' U' L U F", "moves": ["F'", "L'", "U'", "L", "U", "L'", "U'", "L", "U", "F"], "move_count": 10 },
+        { "id": "oll_48", "group": "Small L", "name": "OLL 48: Breakneck", "cube_orientation": "yellow-top", "condition": "Small L (2 adjacent edges, 0 corners); headlights on Left, double right sexy.", "algorithm": "F R U R' U' R U R' U' F'", "moves": ["F", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "F'"], "move_count": 10 },
+        { "id": "oll_49", "group": "Small L", "name": "OLL 49: Right Back Squeezy", "cube_orientation": "yellow-top", "condition": "Small L with 3-sticker bar on Left and headlights on Right; fast r/U trigger.", "algorithm": "r U' r2 U r2 U r2 U' r", "moves": ["r", "U'", "r2", "U", "r2", "U", "r2", "U'", "r"], "move_count": 9 },
+        { "id": "oll_50", "group": "Small L", "name": "OLL 50: Right Front Squeezy", "cube_orientation": "yellow-top", "condition": "Mirror Small L with 3-sticker bar on Left; inverse r/U trigger.", "algorithm": "r' U r2 U' r2 U' r2 U r'", "moves": ["r'", "U", "r2", "U'", "r2", "U'", "r2", "U", "r'"], "move_count": 9 },
+        { "id": "oll_51", "group": "Line (I-Shape)", "name": "OLL 51: Bottlecap", "cube_orientation": "yellow-top", "condition": "Horizontal line (0 corners); headlights on Right, 2-sticker bars on Front and Back.", "algorithm": "f R U R' U' R U R' U' f'", "moves": ["f", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "f'"], "move_count": 10 },
+        { "id": "oll_52", "group": "Line (I-Shape)", "name": "OLL 52: Rice Cooker", "cube_orientation": "yellow-top", "condition": "Vertical line (0 corners); 3-sticker bar on Left, single stickers on Front and Back.", "algorithm": "R U R' U R U' B U' B' R'", "moves": ["R", "U", "R'", "U", "R", "U'", "B", "U'", "B'", "R'"], "move_count": 10 },
+        { "id": "oll_53", "group": "Small L", "name": "OLL 53: Frying Pan", "cube_orientation": "yellow-top", "condition": "Small L with 3-sticker bar on Front and headlights on Back; left wide 2-gen.", "algorithm": "l' U2 L U L' U' L U L' U l", "moves": ["l'", "U2", "L", "U", "L'", "U'", "L", "U", "L'", "U", "l"], "move_count": 11 },
+        { "id": "oll_54", "group": "Small L", "name": "OLL 54: Anti-Frying Pan", "cube_orientation": "yellow-top", "condition": "Mirror Small L with 3-sticker bar on Back and headlights on Front; right wide 2-gen.", "algorithm": "r U2 R' U' R U R' U' R U' r'", "moves": ["r", "U2", "R'", "U'", "R", "U", "R'", "U'", "R", "U'", "r'"], "move_count": 11 },
+        { "id": "oll_55", "group": "Line (I-Shape)", "name": "OLL 55: Highway", "cube_orientation": "yellow-top", "condition": "Vertical line (0 corners) with 3-sticker bars on BOTH Left and Right.", "algorithm": "R' F R U R U' R2 F' R2 U' R' U R U R'", "moves": ["R'", "F", "R", "U", "R", "U'", "R2", "F'", "R2", "U'", "R'", "U", "R", "U", "R'"], "move_count": 15 },
+        { "id": "oll_56", "group": "Line (I-Shape)", "name": "OLL 56: Streetlights", "cube_orientation": "yellow-top", "condition": "Horizontal line (0 corners) with headlights on BOTH Left and Right.", "algorithm": "r' U' r U' R' U R U' R' U R r' U r", "moves": ["r'", "U'", "r", "U'", "R'", "U", "R", "U'", "R'", "U", "R", "r'", "U", "r"], "move_count": 14 },
+        { "id": "oll_57", "group": "All Corners Oriented", "name": "OLL 57: Mummy (H-Shape)", "cube_orientation": "yellow-top", "condition": "All 4 corners oriented; 2 opposite edges unoriented at Front and Back.", "algorithm": "R U R' U' M' U R U' r'", "moves": ["R", "U", "R'", "U'", "M'", "U", "R", "U'", "r'"], "move_count": 9 }
+      ]
+    },
+    {
+      "phase_number": 4,
+      "id": "phase_4_full_pll",
+      "name": "Phase 4: Permutation of the Last Layer — Full PLL (21 Cases)",
+      "type": "Algorithmic (21 Cases)",
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top",
+      "description": "Permute all remaining top-layer corners and edges in 1 look to finish the cube. All 21 cases are rotation-balanced so Yellow stays on top.",
+      "cases": [
+        { "id": "pll_aa", "group": "Corner Swap", "name": "Aa Perm", "cube_orientation": "yellow-top", "condition": "2x2 solved block at Front-Left; headlights on Back. Cycles 3 corners clockwise.", "algorithm": "x R' U R' D2 R U' R' D2 R2 x'", "moves": ["x", "R'", "U", "R'", "D2", "R", "U'", "R'", "D2", "R2", "x'"], "move_count": 11 },
+        { "id": "pll_ab", "group": "Corner Swap", "name": "Ab Perm", "cube_orientation": "yellow-top", "condition": "2x2 solved block at Front-Left; headlights on Right. Cycles 3 corners counter-clockwise.", "algorithm": "x R2 D2 R U R' D2 R U' R x'", "moves": ["x", "R2", "D2", "R", "U", "R'", "D2", "R", "U'", "R", "x'"], "move_count": 11 },
+        { "id": "pll_e", "group": "Corner Swap", "name": "E Perm", "cube_orientation": "yellow-top", "condition": "No headlights or blocks; edges solved. Swaps Front-Left with Back-Left and Front-Right with Back-Right corners.", "algorithm": "x' R U' R' D R U R' D' R U R' D R U' R' D' x", "moves": ["x'", "R", "U'", "R'", "D", "R", "U", "R'", "D'", "R", "U", "R'", "D", "R", "U'", "R'", "D'", "x"], "move_count": 18 },
+        { "id": "pll_ua", "group": "Edges Only", "name": "Ua Perm", "cube_orientation": "yellow-top", "condition": "All 4 corners solved, solid 3-sticker bar at Back; remaining 3 edges cycle counter-clockwise (F -> R -> L).", "algorithm": "R U' R U R U R U' R' U' R2", "moves": ["R", "U'", "R", "U", "R", "U", "R", "U'", "R'", "U'", "R2"], "move_count": 11 },
+        { "id": "pll_ub", "group": "Edges Only", "name": "Ub Perm", "cube_orientation": "yellow-top", "condition": "All 4 corners solved, solid 3-sticker bar at Back; remaining 3 edges cycle clockwise (F -> L -> R).", "algorithm": "R2 U R U R' U' R' U' R' U R'", "moves": ["R2", "U", "R", "U", "R'", "U'", "R'", "U'", "R'", "U", "R'"], "move_count": 11 },
+        { "id": "pll_h", "group": "Edges Only", "name": "H Perm", "cube_orientation": "yellow-top", "condition": "All 4 corners solved (headlights on all 4 sides); opposite edges swap (F <-> B and L <-> R).", "algorithm": "M2 U M2 U2 M2 U M2", "moves": ["M2", "U", "M2", "U2", "M2", "U", "M2"], "move_count": 7 },
+        { "id": "pll_z", "group": "Edges Only", "name": "Z Perm", "cube_orientation": "yellow-top", "condition": "All 4 corners solved (headlights on all 4 sides); adjacent edges swap in pairs.", "algorithm": "M' U M2 U M2 U M' U2 M2", "moves": ["M'", "U", "M2", "U", "M2", "U", "M'", "U2", "M2"], "move_count": 9 },
+        { "id": "pll_t", "group": "Adjacent Swap", "name": "T Perm", "cube_orientation": "yellow-top", "condition": "Headlights on Left with 2x1 blocks on Front-Left and Back-Right. Swaps Right corners and L/R edges.", "algorithm": "R U R' U' R' F R2 U' R' U' R U R' F'", "moves": ["R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'", "U'", "R", "U", "R'", "F'"], "move_count": 14 },
+        { "id": "pll_f", "group": "Adjacent Swap", "name": "F Perm", "cube_orientation": "yellow-top", "condition": "Single solid 3-sticker bar on Left and NO other 2x1 blocks. Setup + modified T-Perm.", "algorithm": "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R", "moves": ["R'", "U'", "F'", "R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'", "U'", "R", "U", "R'", "U", "R"], "move_count": 18 },
+        { "id": "pll_ja", "group": "Adjacent Swap", "name": "Ja Perm", "cube_orientation": "yellow-top", "condition": "Solid 3-sticker bar on Left; 2x1 blocks sit on the LEFT side of Front, Right, and Back faces.", "algorithm": "x R2 F R F' R U2 r' U r U2 x'", "moves": ["x", "R2", "F", "R", "F'", "R", "U2", "r'", "U", "r", "U2", "x'"], "move_count": 12 },
+        { "id": "pll_jb", "group": "Adjacent Swap", "name": "Jb Perm", "cube_orientation": "yellow-top", "condition": "Solid 3-sticker bar on Left; 2x1 blocks sit on the RIGHT side of Front, Right, and Back faces.", "algorithm": "R U R' F' R U R' U' R' F R2 U' R'", "moves": ["R", "U", "R'", "F'", "R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'"], "move_count": 13 },
+        { "id": "pll_ra", "group": "Adjacent Swap", "name": "Ra Perm", "cube_orientation": "yellow-top", "condition": "Headlights on Left with a single 2x1 block at Front-Left (adjacent to headlights).", "algorithm": "R U' R' U' R U R D R' U' R D' R' U2 R'", "moves": ["R", "U'", "R'", "U'", "R", "U", "R", "D", "R'", "U'", "R", "D'", "R'", "U2", "R'"], "move_count": 15 },
+        { "id": "pll_rb", "group": "Adjacent Swap", "name": "Rb Perm", "cube_orientation": "yellow-top", "condition": "Headlights on Front with a single 2x1 block at Left-Front (mirror of Ra Perm).", "algorithm": "R' U2 R U2 R' F R U R' U' R' F' R2", "moves": ["R'", "U2", "R", "U2", "R'", "F", "R", "U", "R'", "U'", "R'", "F'", "R2"], "move_count": 13 },
+        { "id": "pll_y", "group": "Diagonal Swap", "name": "Y Perm", "cube_orientation": "yellow-top", "condition": "No headlights; two 2x1 blocks forming an open corner at Front-Left and Right-Back.", "algorithm": "F R U' R' U' R U R' F' R U R' U' R' F R F'", "moves": ["F", "R", "U'", "R'", "U'", "R", "U", "R'", "F'", "R", "U", "R'", "U'", "R'", "F", "R", "F'"], "move_count": 17 },
+        { "id": "pll_v", "group": "Diagonal Swap", "name": "V Perm", "cube_orientation": "yellow-top", "condition": "No headlights; single 2x2 solved block at Front-Left with diagonal corners swapped.", "algorithm": "R' U R' U' R D' R' D R' U D' R2 U' R2 D R2", "moves": ["R'", "U", "R'", "U'", "R", "D'", "R'", "D", "R'", "U", "D'", "R2", "U'", "R2", "D", "R2"], "move_count": 16 },
+        { "id": "pll_na", "group": "Diagonal Swap", "name": "Na Perm", "cube_orientation": "yellow-top", "condition": "No headlights; 2x1 blocks on the RIGHT side of all 4 faces. Setup + Jb Perm.", "algorithm": "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'", "moves": ["R", "U", "R'", "U", "R", "U", "R'", "F'", "R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'", "U2", "R", "U'", "R'"], "move_count": 21 },
+        { "id": "pll_nb", "group": "Diagonal Swap", "name": "Nb Perm", "cube_orientation": "yellow-top", "condition": "No headlights; 2x1 blocks on the LEFT side of all 4 faces (mirror of Na Perm).", "algorithm": "R' U R U' R' F' U' F R U R' F R' F' R U' R", "moves": ["R'", "U", "R", "U'", "R'", "F'", "U'", "F", "R", "U", "R'", "F", "R'", "F'", "R", "U'", "R"], "move_count": 17 },
+        { "id": "pll_ga", "group": "G Perms", "name": "Ga Perm", "cube_orientation": "yellow-top", "condition": "Headlights on Left; single 2x1 block sits at Front-Right.", "algorithm": "R2 U R' U R' U' R U' R2 U' D R' U R D'", "moves": ["R2", "U", "R'", "U", "R'", "U'", "R", "U'", "R2", "U'", "D", "R'", "U", "R", "D'"], "move_count": 15 },
+        { "id": "pll_gb", "group": "G Perms", "name": "Gb Perm", "cube_orientation": "yellow-top", "condition": "Headlights on Left; single 2x1 block sits at Right-Back.", "algorithm": "R' U' R U D' R2 U R' U R U' R U' R2 D", "moves": ["R'", "U'", "R", "U", "D'", "R2", "U", "R'", "U", "R", "U'", "R", "U'", "R2", "D"], "move_count": 15 },
+        { "id": "pll_gc", "group": "G Perms", "name": "Gc Perm", "cube_orientation": "yellow-top", "condition": "Headlights on Left; single 2x1 block sits at Back-Right.", "algorithm": "R2 U' R U' R U R' U R2 U D' R U' R' D", "moves": ["R2", "U'", "R", "U'", "R", "U", "R'", "U", "R2", "U", "D'", "R", "U'", "R'", "D"], "move_count": 15 },
+        { "id": "pll_gd", "group": "G Perms", "name": "Gd Perm", "cube_orientation": "yellow-top", "condition": "Headlights on Left; single 2x1 block sits at Right-Front.", "algorithm": "R U R' U' D R2 U' R U' R' U R' U R2 D'", "moves": ["R", "U", "R'", "U'", "D", "R2", "U'", "R", "U'", "R'", "U", "R'", "U", "R2", "D'"], "move_count": 15 }
       ]
     }
+  ],
+  "example_solve": {
+    "id": "full-cfop-example-solve",
+    "title": "Full CFOP Master Example Solve (4-Phase Walkthrough)",
+    "cube_orientation": "yellow-top",
+    "scramble_strategy": "z2_plus_inverse_of_all_phases",
+    "total_moves": 46,
+    "phases": [
+      {
+        "phase_number": 1,
+        "title": "Phase 1: 6-Move Bottom Cross",
+        "orientation_label": "Yellow on top • White on bottom",
+        "explanation": "Solve all 4 white cross edges directly on the bottom face in 6 moves without rotating the cube, positioning directly for back-slot F2L.",
+        "tip": "Plan all 6 cross moves in inspection so your eyes can immediately lock onto the Back-Left F2L pair.",
+        "moves": "D R' F D' L2 D"
+      },
+      {
+        "phase_number": 2,
+        "title": "Phase 2: 4-Slot Rotationless F2L",
+        "orientation_label": "Yellow on top • White on bottom",
+        "explanation": "Solve the back slots first (Back-Left: U' L U L', Back-Right: U R' U' R) to open visibility in front, then finish Front-Left (U' L' U L) and Front-Right (F2L 17: R U2 R' U' R U R') with zero cube rotations.",
+        "tip": "Solving back F2L slots first eliminates blind spots so front pairs stay in clear view for smooth lookahead.",
+        "moves": "U' L U L' U R' U' R U' L' U L R U2 R' U' R U R'"
+      },
+      {
+        "phase_number": 3,
+        "title": "Phase 3: 1-Look OLL (OLL 37 — Mounted Fish)",
+        "orientation_label": "Yellow on top",
+        "explanation": "Instead of building the yellow cross first, recognize the Mounted Fish pattern immediately and orient every top yellow sticker in a single 8-move trigger.",
+        "tip": "OLL 37 combines a fast Sledgehammer (F R' F' R) directly into a Reverse Sexy (U R U' R').",
+        "moves": "F R' F' R U R U' R'"
+      },
+      {
+        "phase_number": 4,
+        "title": "Phase 4: 1-Look PLL (Jb Perm)",
+        "orientation_label": "Yellow on top",
+        "explanation": "Spot the solid 3-sticker bar on the Left with 2x1 blocks on the right side of each face. Execute Jb Perm in one fluid 13-move sequence to finish the cube.",
+        "tip": "Always distinguish Ja vs Jb by checking which side the 2x1 blocks lean when the solid bar is on the Left.",
+        "moves": "R U R' F' R U R' U' R' F R2 U' R'"
+      }
+    ]
   }
 }

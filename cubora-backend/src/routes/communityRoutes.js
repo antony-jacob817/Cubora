@@ -14,12 +14,17 @@ const {
   toggleCommentLike,
   searchUsers,
   getPBsLeaderboard,
-  getActiveChallenge
+  getActiveChallenge,
+  getWcaRecords
 } = require('../controllers/communityController');
 const { protect } = require('../middleware/auth');
+const { communityWriteLimiter } = require('../middleware/rateLimiters');
 
 // All community routes require authentication
 router.use(protect);
+
+router.route('/wca-records')
+  .get(getWcaRecords);
 
 router.route('/challenge/active')
   .get(getActiveChallenge);
@@ -32,14 +37,14 @@ router.route('/users/search')
 
 router.route('/')
   .get(getPosts)
-  .post(createPost);
+  .post(communityWriteLimiter, createPost);
 
 router.route('/:id')
-  .put(editPost)
-  .delete(deletePost);
+  .put(communityWriteLimiter, editPost)
+  .delete(communityWriteLimiter, deletePost);
 
 router.route('/:id/like')
-  .put(toggleLike);
+  .put(communityWriteLimiter, toggleLike);
 
 router.route('/:postId/likers')
   .get(getPostLikers);
@@ -47,13 +52,13 @@ router.route('/:postId/likers')
 // Comment routes
 router.route('/:postId/comments')
   .get(getComments)
-  .post(createComment);
+  .post(communityWriteLimiter, createComment);
 
 router.route('/comments/:id')
-  .put(editComment)
-  .delete(deleteComment);
+  .put(communityWriteLimiter, editComment)
+  .delete(communityWriteLimiter, deleteComment);
 
 router.route('/comments/:id/like')
-  .put(toggleCommentLike);
+  .put(communityWriteLimiter, toggleCommentLike);
 
 module.exports = router;

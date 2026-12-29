@@ -1,6 +1,129 @@
+const mongoose = require('mongoose');
 const SolveHistory = require('../models/SolveHistory');
 const Achievement = require('../models/Achievement');
+
+const MAX_SOLVE_TIME_MS = 3_600_000;
+const VALID_PENALTIES = new Set(['None', '+2', 'DNF']);
+
+function normalizePenalty(raw) {
+  if (raw === undefined || raw === null || raw === '' || raw === 'NONE' || raw === 'None') return 'None';
+  if (raw === '+2' || raw === 'DNF') return raw;
+  return null;
+}
 const { evaluateAchievements } = require('./achievementsController');
+const { getPublicError } = require('../utils/safeError');
+const { createNotification } = require('./notificationController');
+
+function formatPbSec(ms) {
+  const sec = ms / 1000;
+  if (sec >= 60) {
+    const mins = Math.floor(sec / 60);
+    const rem = (sec % 60).toFixed(2).padStart(5, '0');
+    return `${mins}:${rem}`;
+  }
+  return `${sec.toFixed(2)}s`;
+}
+
+function calcRollingAoN(times, n) {
+  if (times.length < n) return null;
+  const recent = times.slice(-n);
+  const sorted = [...recent].sort((a, b) => a - b);
+  const trimCount = Math.max(1, Math.ceil(n * 0.05));
+  const trimmed = sorted.slice(trimCount, -trimCount);
+  if (trimmed.length === 0) return null;
+  return trimmed.reduce((a, b) => a + b, 0) / trimmed.length;
+}
+
+function calcBestAoN(times, n) {
+  if (times.length < n) return null;
+  let best = Infinity;
+  for (let i = n; i <= times.length; i++) {
+    const avg = calcRollingAoN(times.slice(0, i), n);
+    if (avg !== null && avg < best) best = avg;
+  }
+  return best === Infinity ? null : best;
+}
+
+async function evaluatePersonalBestNotification(userId, solve) {
+  if (!solve || solve.isManual || solve.verificationStatus === 'flagged' || solve.penalty === 'DNF') {
+    return null;
+  }
+
+  const priorSolves = await SolveHistory.find({
+    user: userId,
+    method: solve.method,
+    sessionId: solve.sessionId,
+    isDeleted: false,
+    isManual: { $ne: true },
+    verificationStatus: { $ne: 'flagged' },
+    penalty: { $ne: 'DNF' },
+    _id: { $ne: solve._id }
+  })
+    .sort({ date: 1 })
+    .select('timeMs penalty')
+    .lean();
+
+  const priorTimes = priorSolves.map((s) => s.timeMs + (s.penalty === '+2' ? 2000 : 0));
+  const newEffMs = solve.timeMs + (solve.penalty === '+2' ? 2000 : 0);
+  const allTimes = [...priorTimes, newEffMs];
+
+  // Skip starter solves 1–4 so new users aren't spammed with PB alerts
+  if (allTimes.length < 5) return null;
+
+  const broken = [];
+  const priorBestSingle = Math.min(...priorTimes);
+  if (newEffMs < priorBestSingle) {
+    broken.push({
+      label: 'Single',
+      value: newEffMs,
+      delta: priorBestSingle - newEffMs
+    });
+  }
+
+  const priorBestAo5 = calcBestAoN(priorTimes, 5);
+  const currentAo5 = calcRollingAoN(allTimes, 5);
+  if (priorBestAo5 !== null && currentAo5 !== null && currentAo5 < priorBestAo5) {
+    broken.push({
+      label: 'Ao5',
+      value: currentAo5,
+      delta: priorBestAo5 - currentAo5
+    });
+  }
+
+  const priorBestAo12 = calcBestAoN(priorTimes, 12);
+  const currentAo12 = calcRollingAoN(allTimes, 12);
+  if (priorBestAo12 !== null && currentAo12 !== null && currentAo12 < priorBestAo12) {
+    broken.push({
+      label: 'Ao12',
+      value: currentAo12,
+      delta: priorBestAo12 - currentAo12
+    });
+  }
+
+  if (broken.length === 0) return null;
+
+  let content = '';
+  if (broken.length === 1) {
+    const b = broken[0];
+    content = `New ${solve.method || '3×3'} ${b.label} PB: ${formatPbSec(b.value)} (-${formatPbSec(b.delta)})`;
+  } else if (broken.length === 2) {
+    content = `New ${broken[0].label} (${formatPbSec(broken[0].value)}) & ${broken[1].label} (${formatPbSec(broken[1].value)}) PBs`;
+  } else {
+    content = `New Single (${formatPbSec(broken[0].value)}), Ao5 (${formatPbSec(broken[1].value)}) & Ao12 (${formatPbSec(broken[2].value)}) PBs`;
+  }
+
+  return createNotification({
+    recipient: userId,
+    type: 'pb',
+    title: 'New Personal Best',
+    content,
+    dedupeKey: `pb:${solve._id}`,
+    route: '/practice',
+    solve: solve._id,
+    solveId: solve._id,
+    unread: true
+  });
+}
 
 // @desc    Save a new solve record
 // @route   POST /api/solves
@@ -9,9 +132,24 @@ exports.saveSolve = async (req, res) => {
   try {
     const { timeMs, scramble, method, penalty, phaseSplits, sessionId, comments, isManual } = req.body;
 
-    if (!timeMs || !scramble) {
-      return res.status(400).json({ success: false, error: 'Please provide timeMs and scramble' });
+    if (
+      typeof timeMs !== 'number' ||
+      !Number.isFinite(timeMs) ||
+      timeMs < 0 ||
+      timeMs > MAX_SOLVE_TIME_MS ||
+      typeof scramble !== 'string' ||
+      !scramble.trim()
+    ) {
+      return res.status(400).json({ success: false, error: 'Please provide valid finite timeMs and scramble' });
     }
+    const cleanPenalty = normalizePenalty(penalty);
+    if (!cleanPenalty) {
+      return res.status(400).json({ success: false, error: 'Invalid penalty value.' });
+    }
+    const cleanScramble = scramble.trim().slice(0, 300);
+    const cleanComments = typeof comments === 'string' ? comments.slice(0, 500) : '';
+    const cleanSessionId = typeof sessionId === 'string' && sessionId.trim() ? sessionId.trim().slice(0, 100) : 'main';
+    const cleanTimeMs = Math.round(timeMs);
 
     const isManualSolve = Boolean(isManual);
     const hasPhaseSplits = Boolean(phaseSplits && typeof phaseSplits === 'object' && Object.keys(phaseSplits).length > 0);
@@ -45,7 +183,7 @@ exports.saveSolve = async (req, res) => {
         }
 
         // Anti-Cheat Check: If timeMs is less than 35% of historical rolling average, flag it
-        if (rollingAvg && timeMs < 0.35 * rollingAvg) {
+        if (rollingAvg && cleanTimeMs < 0.35 * rollingAvg) {
           verificationStatus = 'flagged';
         }
       }
@@ -57,25 +195,33 @@ exports.saveSolve = async (req, res) => {
 
     const solve = await SolveHistory.create({
       user: req.user.id,
-      sessionId: sessionId || 'main',
-      timeMs,
-      scramble,
+      sessionId: cleanSessionId,
+      timeMs: cleanTimeMs,
+      scramble: cleanScramble,
       method: method || 'CFOP',
-      penalty: penalty || 'None',
-      comments: comments || '',
+      penalty: cleanPenalty,
+      comments: cleanComments,
       isManual: isManualSolve,
       phaseSplits: phaseSplits || {},
       verificationStatus
     });
 
-    // Check & trigger achievements automatically
+    // Check & trigger PB notification (batched, linked to solveId for clean deletion)
     let newUnlocks = [];
     let newNotifications = [];
+    try {
+      const pbNotif = await evaluatePersonalBestNotification(req.user.id, solve);
+      if (pbNotif) newNotifications.push(pbNotif);
+    } catch (pbErr) {
+      console.error('Non-blocking PB evaluation error:', pbErr.message);
+    }
+
+    // Check & trigger achievements automatically
     try {
       const achRes = await evaluateAchievements(req.user.id, solve);
       if (achRes && achRes.newNotifications) {
         newUnlocks = achRes.newUnlocks || [];
-        newNotifications = achRes.newNotifications || [];
+        newNotifications = [...newNotifications, ...(achRes.newNotifications || [])];
       } else if (Array.isArray(achRes)) {
         newUnlocks = achRes;
       }
@@ -99,7 +245,7 @@ exports.saveSolve = async (req, res) => {
       newNotifications
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -177,6 +323,9 @@ async function evaluateChallengeProgress(userId, solve) {
 // @access  Private
 exports.updateSolve = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const { penalty, comments, sessionId } = req.body;
     let solve = await SolveHistory.findOne({ _id: req.params.id, user: req.user.id });
 
@@ -184,14 +333,24 @@ exports.updateSolve = async (req, res) => {
       return res.status(404).json({ success: false, error: 'Solve record not found' });
     }
 
-    if (penalty !== undefined) solve.penalty = penalty;
-    if (comments !== undefined) solve.comments = comments;
-    if (sessionId !== undefined) solve.sessionId = sessionId;
+    if (penalty !== undefined) {
+      const cleanPenalty = normalizePenalty(penalty);
+      if (!cleanPenalty || !VALID_PENALTIES.has(cleanPenalty)) {
+        return res.status(400).json({ success: false, error: 'Invalid penalty value.' });
+      }
+      solve.penalty = cleanPenalty;
+    }
+    if (comments !== undefined) {
+      solve.comments = typeof comments === 'string' ? comments.slice(0, 500) : '';
+    }
+    if (sessionId !== undefined && typeof sessionId === 'string' && sessionId.trim()) {
+      solve.sessionId = sessionId.trim().slice(0, 100);
+    }
 
     await solve.save();
     res.status(200).json({ success: true, data: solve });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -200,7 +359,9 @@ exports.updateSolve = async (req, res) => {
 // @access  Private
 exports.getSolves = async (req, res) => {
   try {
-    const sessionId = req.query.sessionId || 'main';
+    const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId.trim().slice(0, 100) : 'main';
+    const rawLimit = Number(req.query.limit);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(2000, Math.floor(rawLimit)) : 1000;
     const query = { user: req.user.id };
     if (sessionId !== 'all') {
       query.sessionId = sessionId;
@@ -209,10 +370,10 @@ exports.getSolves = async (req, res) => {
     // We send ALL solves (even soft-deleted ones) to the frontend.
     // The frontend React code will filter out `isDeleted` for charts/tables,
     // but keep them for building the Annual Activity Heatmap.
-    const solves = await SolveHistory.find(query).sort({ date: -1 });
+    const solves = await SolveHistory.find(query).sort({ date: -1 }).limit(limit);
     res.status(200).json({ success: true, count: solves.length, data: solves });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -221,6 +382,9 @@ exports.getSolves = async (req, res) => {
 // @access  Private
 exports.deleteSolve = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const solve = await SolveHistory.findOne({ _id: req.params.id, user: req.user.id });
 
     if (!solve) {
@@ -231,23 +395,25 @@ exports.deleteSolve = async (req, res) => {
     solve.isDeleted = true;
     await solve.save();
     
-    // Purge corresponding notifications linked to this solve
+    // Purge corresponding notifications linked to this solve (fixed $and query)
     const Notification = require('../models/Notification');
     const userId = req.user._id || req.user.id;
     await Notification.deleteMany({
-      $or: [{ solve: req.params.id }, { solveId: req.params.id }],
-      $or: [{ recipient: userId }, { user: userId }]
+      $and: [
+        { $or: [{ solve: solve._id }, { solveId: solve._id }] },
+        { $or: [{ recipient: userId }, { user: userId }] }
+      ]
     });
 
-    // Recalculate/revert user achievements
-    const { recalculateUserAchievements } = require('./achievementsController');
-    if (typeof recalculateUserAchievements === 'function') {
-      await recalculateUserAchievements(userId);
+    // Re-sync and prune any unearned solve-based Achievement documents
+    const { pruneUnearnedAchievements } = require('./achievementsController');
+    if (typeof pruneUnearnedAchievements === 'function') {
+      await pruneUnearnedAchievements(userId);
     }
 
     res.status(200).json({ success: true, data: {} });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -377,6 +543,6 @@ exports.getSolveStats = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };

@@ -1,64 +1,39 @@
+const mongoose = require('mongoose');
 const Notification = require('../models/Notification');
-const CommunityPost = require('../models/CommunityPost');
+
+// Late-bound socket emitter so CLI scripts and non-socket contexts never fail
+function emitLiveNotification(userId, doc) {
+  if (!userId || !doc) return;
+  try {
+    const mp = require('../services/multiplayerSocket');
+    if (mp && typeof mp.emitToUser === 'function') {
+      mp.emitToUser(String(userId), 'notification:new', {
+        _id: String(doc._id),
+        type: doc.type,
+        title: doc.title,
+        content: doc.content,
+        route: doc.route || null,
+        post: doc.post ? String(doc.post) : undefined,
+        comment: doc.comment ? String(doc.comment) : undefined,
+        unread: doc.unread !== false,
+        createdAt: doc.createdAt || new Date().toISOString()
+      });
+    }
+  } catch {
+    // Non-blocking: socket may not be initialized in standalone scripts
+  }
+}
 
 exports.getNotifications = async (req, res, next) => {
   try {
-    // Dynamically check and generate streak warnings if needed
-    try {
-      const SolveHistory = require('../models/SolveHistory');
-      const solves = await SolveHistory.find({ user: req.user.id, isDeleted: false }).sort({ date: 1 });
-      const uniqueDays = new Set(solves.map(s => new Date(s.date).toDateString()));
-      const todayStr = new Date().toDateString();
-      const solvedToday = uniqueDays.has(todayStr);
-
-      if (!solvedToday) {
-        // Calculate current streak
-        let currentStreak = 0;
-        const today = new Date();
-        for (let i = 0; i < 365; i++) {
-          const checkDate = new Date();
-          checkDate.setDate(today.getDate() - i);
-          if (uniqueDays.has(checkDate.toDateString())) {
-            currentStreak++;
-          } else if (i > 0) {
-            break;
-          }
-        }
-
-        const startOfToday = new Date();
-        startOfToday.setHours(0, 0, 0, 0);
-
-        const existingStreakNotification = await Notification.findOne({
-          recipient: req.user.id,
-          type: 'streak',
-          createdAt: { $gte: startOfToday }
-        });
-
-        if (!existingStreakNotification) {
-          const title = currentStreak > 0 ? 'CONSISTENCY GRIND!' : 'START YOUR GRIND!';
-          const streakText = currentStreak > 0 
-            ? `Don't lose your Consistency Grind! Complete one verified solve in the next 3 hours to keep your ${currentStreak}-day streak alive.`
-            : `Start your Consistency Grind! Complete your first verified solve today to begin your streak.`;
-
-          await Notification.create({
-            recipient: req.user.id,
-            type: 'streak',
-            title,
-            content: streakText,
-            unread: true
-          });
-        }
-      }
-    } catch (streakErr) {
-      console.error('Failed to run dynamic streak warning check:', streakErr);
-    }
-
     const userId = req.user._id || req.user.id;
+    // Daily streak warnings are strictly client-side ephemeral items in Navbar.tsx
     const notifications = await Notification.find({
       $or: [{ recipient: userId }, { user: userId }]
     })
       .populate('sender', 'username name avatar')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .limit(50);
 
     res.status(200).json({
       success: true,
@@ -71,6 +46,9 @@ exports.getNotifications = async (req, res, next) => {
 
 exports.markRead = async (req, res, next) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const userId = req.user._id || req.user.id;
     const notification = await Notification.findOne({
       _id: req.params.id,
@@ -113,34 +91,61 @@ exports.markAllRead = async (req, res, next) => {
   }
 };
 
-// Helper function to create/update notifications (for internal use by other controllers)
-exports.createNotification = async ({ recipient, user, sender, type, title, content, post, comment, solve, solveId, unread = true }) => {
+// Helper for internal use by controllers/services with DB-level dedupeKey safety + live push
+exports.createNotification = async ({
+  recipient,
+  user,
+  sender,
+  type,
+  title,
+  content,
+  dedupeKey,
+  route,
+  post,
+  comment,
+  solve,
+  solveId,
+  unread = true
+}) => {
   try {
     const targetUser = recipient || user;
-    // Check if recipient is the same as sender (don't notify oneself)
-    if (targetUser && sender && targetUser.toString() === sender.toString()) {
+    if (!targetUser) return null;
+
+    // Never notify a user about their own social action
+    if (sender && targetUser.toString() === sender.toString()) {
       return null;
     }
 
-
-
-    // Default: create a new notification
-    const notification = await Notification.create({
+    const payload = {
       recipient: targetUser,
       user: targetUser,
-      sender,
       type,
       title,
       content,
-      post,
-      comment,
-      solve: solve || solveId,
-      solveId: solveId || solve,
       unread
-    });
+    };
+
+    if (sender) payload.sender = sender;
+    if (typeof dedupeKey === 'string' && dedupeKey.trim()) payload.dedupeKey = dedupeKey.trim();
+    if (typeof route === 'string' && route.trim()) payload.route = route.trim();
+    if (post) payload.post = post;
+    if (comment) payload.comment = comment;
+    if (solve || solveId) {
+      payload.solve = solve || solveId;
+      payload.solveId = solveId || solve;
+    }
+
+    const notification = await Notification.create(payload);
+    emitLiveNotification(targetUser, notification);
     return notification;
   } catch (err) {
-    console.error('Failed to create notification in MongoDB database:', err);
-    throw err;
+    if (err && err.code === 11000) {
+      // Duplicate dedupeKey: silently ignore at DB constraint layer
+      return null;
+    }
+    console.error('Failed to create notification in MongoDB database:', err.message);
+    return null;
   }
 };
+
+exports.emitLiveNotification = emitLiveNotification;

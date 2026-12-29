@@ -47,7 +47,7 @@ export default function SolverShowcase() {
   }, [stepsToUse, isAlreadySolved]);
 
   return (
-    <PageTransition className="w-full h-auto lg:h-[calc(100vh-100px)] lg:min-h-0 min-h-screen flex flex-col lg:flex-row gap-4 lg:gap-6 pb-12 sm:pb-6">
+    <PageTransition className="w-full h-auto lg:h-[calc(100dvh-100px)] lg:min-h-0 min-h-[calc(100dvh-5rem)] mobile-landscape:h-[calc(100dvh-3.5rem)] mobile-landscape:min-h-0 flex flex-col mobile-landscape:flex-row lg:flex-row gap-4 lg:gap-6 pb-8 sm:pb-6 mobile-landscape:pb-2">
       
       <div className="flex-1 flex flex-col min-w-0">
         
@@ -70,7 +70,7 @@ export default function SolverShowcase() {
           </div>
         </div>
 
-        <div className="w-full min-h-[420px] sm:min-h-[480px] lg:min-h-0 lg:flex-1 glass-panel relative overflow-hidden flex flex-col">
+        <div className="w-full min-h-[280px] max-h-[42dvh] sm:min-h-[420px] sm:max-h-none lg:min-h-0 lg:flex-1 mobile-landscape:max-h-none mobile-landscape:flex-1 glass-panel relative overflow-hidden flex flex-col">
           
           <div className="flex-1 w-full relative touch-none bg-[#0B0F19]/5 overflow-hidden">
             
@@ -79,7 +79,7 @@ export default function SolverShowcase() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.8 }}
-                className="absolute top-0 left-1/2 w-[120vw] h-full -translate-x-1/2"
+                className="absolute inset-0 w-full h-full"
               >
                 <CubeViewer 
                   className="w-full h-full"
@@ -118,8 +118,10 @@ export default function SolverShowcase() {
       </div>
 
       <div className="w-full lg:w-96 flex flex-col gap-4 sm:gap-6">
-        <div className="glass-panel p-4 sm:p-6 border-secondary/30 relative overflow-hidden group">
-          <div className="absolute inset-0 bg-gradient-to-br from-secondary/10 to-transparent opacity-50" />
+        <div className="glass-panel p-4 sm:p-6 border-secondary/30 relative overflow-visible group">
+          <div className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden" aria-hidden="true">
+            <div className="absolute inset-0 bg-gradient-to-br from-secondary/10 to-transparent opacity-50" />
+          </div>
           <div className="relative z-10">
             <div className="flex items-center gap-2 mb-3 sm:mb-4">
               <Sparkles className="w-4 h-4 text-secondary" />

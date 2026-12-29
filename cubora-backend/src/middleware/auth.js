@@ -13,11 +13,19 @@ const protect = async (req, res, next) => {
   }
 
   try {
-    // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    // Attach user to request object
-    req.user = await User.findById(decoded.id);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      return res.status(401).json({ success: false, error: 'Account not found or session expired' });
+    }
+    if (user.suspended) {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_SUSPENDED',
+        error: 'This account has been suspended.'
+      });
+    }
+    req.user = user;
     next();
   } catch (err) {
     return res.status(401).json({ success: false, error: 'Token validation failed. Not authorized.' });

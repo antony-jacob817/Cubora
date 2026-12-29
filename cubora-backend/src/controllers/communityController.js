@@ -1,8 +1,11 @@
+const mongoose = require('mongoose');
 const CommunityPost = require('../models/CommunityPost');
 const Comment = require('../models/Comment');
 const Notification = require('../models/Notification');
 const Challenge = require('../models/Challenge');
+const SolveHistory = require('../models/SolveHistory');
 const { WEEKLY_CHALLENGE_POOL } = require('../utils/challengePool');
+const { getPublicError } = require('../utils/safeError');
 const { createNotification } = require('./notificationController');
 
 // Helper to determine post category for dynamic notification formatting
@@ -27,11 +30,26 @@ function getTimeAgo(date) {
   return new Date(date).toLocaleDateString();
 }
 
+function pickPublicWca(author) {
+  const verified = Boolean(author && author.wcaVerified);
+  return {
+    wcaId: verified && author.wcaId ? author.wcaId : null,
+    wcaVerified: verified,
+    wcaStats:
+      verified && author.wcaStats
+        ? {
+            threeByThreeSingleMs: author.wcaStats.threeByThreeSingleMs ?? null,
+            threeByThreeAvgMs: author.wcaStats.threeByThreeAvgMs ?? null
+          }
+        : null
+  };
+}
+
 // Transform post helper
 function transformPost(post, userId) {
   const p = post.toObject();
   const authorName = p.author?.name || 'Anonymous';
-  const authorUsername = p.author?.username || p.author?.email?.split('@')[0] || authorName;
+  const authorUsername = p.author?.username || 'cuber';
   const authorAvatar = p.author?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(authorName)}`;
   
   return {
@@ -42,6 +60,7 @@ function transformPost(post, userId) {
       handle: `@${authorUsername.toLowerCase().replace(/\s+/g, '_')}`,
       avatar: authorAvatar,
       equippedBadges: p.author?.equippedBadges || [null, null, null],
+      ...pickPublicWca(p.author),
     },
     isLikedByMe: p.likedBy?.some(id => id.toString() === userId) || false,
     timeAgo: getTimeAgo(p.createdAt),
@@ -52,7 +71,7 @@ function transformPost(post, userId) {
 function transformComment(comment, userId) {
   const c = comment.toObject();
   const authorName = c.author?.name || 'Anonymous';
-  const authorUsername = c.author?.username || c.author?.email?.split('@')[0] || authorName;
+  const authorUsername = c.author?.username || 'cuber';
   const authorAvatar = c.author?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(authorName)}`;
   
   return {
@@ -63,6 +82,7 @@ function transformComment(comment, userId) {
       handle: `@${authorUsername.toLowerCase().replace(/\s+/g, '_')}`,
       avatar: authorAvatar,
       equippedBadges: c.author?.equippedBadges || [null, null, null],
+      ...pickPublicWca(c.author),
     },
     isLikedByMe: c.likedBy?.some(id => id.toString() === userId) || false,
     timeAgo: getTimeAgo(c.createdAt),
@@ -74,8 +94,10 @@ function transformComment(comment, userId) {
 // @access  Private
 exports.getPosts = async (req, res) => {
   try {
-    const { limit = 10, filter = 'all', cursor } = req.query;
-    const limitNum = parseInt(limit);
+    const rawLimit = Number(req.query.limit);
+    const limitNum = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(50, Math.floor(rawLimit)) : 10;
+    const filter = typeof req.query.filter === 'string' ? req.query.filter.trim() : 'all';
+    const cursor = typeof req.query.cursor === 'string' ? req.query.cursor.trim() : '';
 
     // Build filter query
     let query = {};
@@ -83,11 +105,14 @@ exports.getPosts = async (req, res) => {
       query.isPB = true;
     } else if (['cfop', 'roux', 'zz', 'beginner', 'simplified cfop', 'other'].includes(filter.toLowerCase())) {
       query['solveData.method'] = new RegExp(`^${filter}$`, 'i');
-    } else if (filter !== 'all') {
+    } else if (filter !== 'all' && ['solve', 'algorithm', 'discussion'].includes(filter)) {
       query.type = filter;
     }
 
     if (cursor) {
+      if (!mongoose.Types.ObjectId.isValid(cursor)) {
+        return res.status(400).json({ success: false, error: 'Invalid cursor ID.' });
+      }
       const cursorPost = await CommunityPost.findById(cursor);
       if (cursorPost) {
         query.createdAt = { $lt: cursorPost.createdAt };
@@ -95,7 +120,7 @@ exports.getPosts = async (req, res) => {
     }
 
     const posts = await CommunityPost.find(query)
-      .populate('author', 'name email username avatar equippedBadges')
+      .populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats')
       .sort({ createdAt: -1 })
       .limit(limitNum + 1);
 
@@ -103,14 +128,20 @@ exports.getPosts = async (req, res) => {
     const resultPosts = hasMore ? posts.slice(0, limitNum) : posts;
     const nextCursor = resultPosts.length > 0 ? resultPosts[resultPosts.length - 1]._id : null;
 
-    // Transform and inject comment count dynamically
-    const transformed = await Promise.all(resultPosts.map(async (post) => {
-      const transformedPost = transformPost(post, req.user.id);
-      const commentCount = await Comment.countDocuments({ post: post._id });
-      return {
-        ...transformedPost,
-        commentCount,
-      };
+    // Batch comment counts in a single aggregation (no N+1 loop)
+    const postIds = resultPosts.map((p) => p._id);
+    const commentCounts =
+      postIds.length > 0
+        ? await Comment.aggregate([
+            { $match: { post: { $in: postIds } } },
+            { $group: { _id: '$post', count: { $sum: 1 } } }
+          ])
+        : [];
+    const commentCountMap = new Map(commentCounts.map((c) => [String(c._id), c.count]));
+
+    const transformed = resultPosts.map((post) => ({
+      ...transformPost(post, req.user.id),
+      commentCount: commentCountMap.get(String(post._id)) || 0,
     }));
 
     res.status(200).json({ 
@@ -122,7 +153,7 @@ exports.getPosts = async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -131,34 +162,87 @@ exports.getPosts = async (req, res) => {
 // @access  Private
 exports.createPost = async (req, res) => {
   try {
-    const { content, type, solveData, isPB } = req.body;
+    const { content, type, solveData } = req.body;
 
-    if (!content || !content.trim()) {
+    if (!content || typeof content !== 'string' || !content.trim()) {
       return res.status(400).json({ success: false, error: 'Post content is required.' });
     }
+    const cleanContent = content.trim().slice(0, 2000);
+    const allowedTypes = ['solve', 'algorithm', 'discussion'];
+    const postType = allowedTypes.includes(type) ? type : 'discussion';
 
-    let processedSolveData = solveData ? { ...solveData } : {};
-    if (solveData && (type === 'solve' || isPB || solveData.time || solveData.verificationStatus)) {
-      if (!processedSolveData.verificationStatus) {
-        if (processedSolveData.isManual === true) {
-          processedSolveData.verificationStatus = 'unverified';
-        } else if (processedSolveData.phaseSplits && typeof processedSolveData.phaseSplits === 'object' && Object.keys(processedSolveData.phaseSplits).length > 0) {
-          processedSolveData.verificationStatus = 'verified_phase';
+    // Strict allowlist — never trust client-supplied verificationStatus or isPB
+    let processedSolveData = {};
+    let serverIsPB = false;
+
+    if (solveData && typeof solveData === 'object' && !Array.isArray(solveData)) {
+      if (typeof solveData.alg === 'string') processedSolveData.alg = solveData.alg.trim().slice(0, 300);
+      if (typeof solveData.algType === 'string') processedSolveData.algType = solveData.algType.trim().slice(0, 60);
+      if (typeof solveData.method === 'string') processedSolveData.method = solveData.method.trim().slice(0, 40);
+      if (typeof solveData.scramble === 'string') processedSolveData.scramble = solveData.scramble.trim().slice(0, 300);
+      if (typeof solveData.time === 'string' || typeof solveData.time === 'number') {
+        processedSolveData.time = String(solveData.time).trim().slice(0, 20);
+      }
+
+      const candidateSolveId = solveData.solveId;
+      if (candidateSolveId && mongoose.Types.ObjectId.isValid(candidateSolveId)) {
+        const ownedSolve = await SolveHistory.findOne({
+          _id: candidateSolveId,
+          user: req.user.id,
+          isDeleted: false
+        }).lean();
+
+        if (ownedSolve && ownedSolve.penalty !== 'DNF' && ownedSolve.verificationStatus !== 'flagged') {
+          const effMs = ownedSolve.timeMs + (ownedSolve.penalty === '+2' ? 2000 : 0);
+          processedSolveData.time = (effMs / 1000).toFixed(3);
+          processedSolveData.scramble = ownedSolve.scramble;
+          processedSolveData.method = ownedSolve.method || processedSolveData.method || 'CFOP';
+          processedSolveData.isManual = Boolean(ownedSolve.isManual);
+          if (ownedSolve.phaseSplits && typeof ownedSolve.phaseSplits === 'object') {
+            processedSolveData.phaseSplits = ownedSolve.phaseSplits;
+          }
+          processedSolveData.verificationStatus = ownedSolve.isManual
+            ? 'unverified'
+            : ownedSolve.phaseSplits && Object.keys(ownedSolve.phaseSplits).length > 0
+              ? 'verified_phase'
+              : 'verified_session';
+
+          // Compute isPB server-side against user's fastest valid non-manual solve
+          if (!ownedSolve.isManual) {
+            const validSolves = await SolveHistory.find({
+              user: req.user.id,
+              isDeleted: false,
+              penalty: { $ne: 'DNF' },
+              isManual: { $ne: true },
+              verificationStatus: { $ne: 'flagged' }
+            })
+              .select('timeMs penalty')
+              .lean();
+            const bestMs = validSolves.reduce(
+              (min, s) => Math.min(min, s.timeMs + (s.penalty === '+2' ? 2000 : 0)),
+              Infinity
+            );
+            serverIsPB = validSolves.length > 0 && effMs <= bestMs;
+          }
         } else {
-          processedSolveData.verificationStatus = 'verified_session';
+          processedSolveData.verificationStatus = 'unverified';
+          processedSolveData.isManual = true;
         }
+      } else {
+        processedSolveData.verificationStatus = 'unverified';
+        processedSolveData.isManual = true;
       }
     }
 
     const post = await CommunityPost.create({
       author: req.user.id,
-      content: content.trim(),
-      type: type || 'discussion',
+      content: cleanContent,
+      type: postType,
       solveData: processedSolveData,
-      isPB: !!isPB,
+      isPB: serverIsPB,
     });
 
-    await post.populate('author', 'name email username avatar equippedBadges');
+    await post.populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
     const response = {
       ...transformPost(post, req.user.id),
@@ -167,7 +251,7 @@ exports.createPost = async (req, res) => {
 
     res.status(201).json({ success: true, data: response });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -176,8 +260,11 @@ exports.createPost = async (req, res) => {
 // @access  Private
 exports.editPost = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const { content } = req.body;
-    if (!content || !content.trim()) {
+    if (!content || typeof content !== 'string' || !content.trim()) {
       return res.status(400).json({ success: false, error: 'Content is required.' });
     }
 
@@ -190,9 +277,9 @@ exports.editPost = async (req, res) => {
       return res.status(401).json({ success: false, error: 'Not authorized to edit this post.' });
     }
 
-    post.content = content.trim();
+    post.content = content.trim().slice(0, 2000);
     await post.save();
-    await post.populate('author', 'name email username avatar equippedBadges');
+    await post.populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
     const commentCount = await Comment.countDocuments({ post: post._id });
     const response = {
@@ -202,7 +289,7 @@ exports.editPost = async (req, res) => {
 
     res.status(200).json({ success: true, data: response });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -211,6 +298,9 @@ exports.editPost = async (req, res) => {
 // @access  Private
 exports.deletePost = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const post = await CommunityPost.findById(req.params.id);
     if (!post) {
       return res.status(404).json({ success: false, error: 'Post not found.' });
@@ -227,7 +317,7 @@ exports.deletePost = async (req, res) => {
 
     res.status(200).json({ success: true, message: 'Post, comments, and associated notifications deleted.' });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -236,6 +326,9 @@ exports.deletePost = async (req, res) => {
 // @access  Private
 exports.toggleLike = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const post = await CommunityPost.findById(req.params.id);
 
     if (!post) {
@@ -314,10 +407,13 @@ exports.toggleLike = async (req, res) => {
         } else {
           await Notification.create({
             recipient: post.author,
+            user: post.author,
             sender: userId,
             type: 'like',
             title: 'New Likes',
             content,
+            dedupeKey: `like:${post._id}`,
+            route: '/community',
             post: post._id
           });
         }
@@ -332,7 +428,7 @@ exports.toggleLike = async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -341,14 +437,17 @@ exports.toggleLike = async (req, res) => {
 // @access  Private
 exports.getComments = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.postId)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const comments = await Comment.find({ post: req.params.postId })
-      .populate('author', 'name email username avatar equippedBadges')
+      .populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats')
       .sort({ createdAt: 1 });
 
     const transformed = comments.map(c => transformComment(c, req.user.id));
     res.status(200).json({ success: true, data: transformed });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -357,21 +456,36 @@ exports.getComments = async (req, res) => {
 // @access  Private
 exports.createComment = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.postId)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const { content, parentId } = req.body;
-    if (!content || !content.trim()) {
+    if (!content || typeof content !== 'string' || !content.trim()) {
       return res.status(400).json({ success: false, error: 'Comment content cannot be empty.' });
     }
+    const cleanContent = content.trim().slice(0, 1000);
 
     const post = await CommunityPost.findById(req.params.postId);
     if (!post) {
       return res.status(404).json({ success: false, error: 'Post not found.' });
     }
 
+    let parentComment = null;
+    if (parentId) {
+      if (!mongoose.Types.ObjectId.isValid(parentId)) {
+        return res.status(400).json({ success: false, error: 'Invalid parent comment ID.' });
+      }
+      parentComment = await Comment.findById(parentId);
+      if (!parentComment || parentComment.post.toString() !== post._id.toString()) {
+        return res.status(400).json({ success: false, error: 'Parent comment does not belong to this post.' });
+      }
+    }
+
     const comment = await Comment.create({
       post: req.params.postId,
       author: req.user.id,
-      content: content.trim(),
-      parentId: parentId || null,
+      content: cleanContent,
+      parentId: parentComment ? parentComment._id : null,
     });
 
     const category = getPostCategory(post);
@@ -380,11 +494,15 @@ exports.createComment = async (req, res) => {
     const mentionRegex = /@([a-zA-Z0-9_.-]+)/g;
     let match;
     const mentionedUsernames = [];
-    while ((match = mentionRegex.exec(content)) !== null) {
+    while ((match = mentionRegex.exec(cleanContent)) !== null) {
       mentionedUsernames.push(match[1].toLowerCase());
     }
 
     const notifiedUserIds = new Set();
+
+    const trimmedSnippet = cleanContent.length > 80
+      ? `${cleanContent.slice(0, 77)}...`
+      : cleanContent;
 
     // Notify mentioned users
     if (mentionedUsernames.length > 0) {
@@ -397,8 +515,10 @@ exports.createComment = async (req, res) => {
             recipient: u._id,
             sender: req.user.id,
             type: 'mention',
-            title: 'MENTIONED IN COMMENT',
-            content: `@${req.user.username || req.user.name} mentioned you in a comment: '${content}'`,
+            title: 'Mentioned in Comment',
+            content: `@${req.user.username || req.user.name} mentioned you in a comment: '${trimmedSnippet}'`,
+            dedupeKey: `mention:${comment._id}`,
+            route: '/community',
             post: post._id,
             comment: comment._id
           });
@@ -415,32 +535,35 @@ exports.createComment = async (req, res) => {
           sender: req.user.id,
           type: 'reply',
           title: 'Reply on Post',
-          content: `${req.user.name} replied to your ${category} post.`,
+          content: `${req.user.name} replied to your ${category} post: '${trimmedSnippet}'`,
+          dedupeKey: `reply:${comment._id}`,
+          route: '/community',
           post: post._id,
           comment: comment._id
         });
       }
     } else {
-      // Direct reply to comment
-      const parentComment = await Comment.findById(parentId);
+      // Direct reply to comment (already validated as belonging to this post)
       if (parentComment && parentComment.author.toString() !== req.user.id.toString() && !notifiedUserIds.has(parentComment.author.toString())) {
         await createNotification({
           recipient: parentComment.author,
           sender: req.user.id,
           type: 'reply',
           title: 'Reply to Comment',
-          content: `${req.user.name} replied to your comment.`,
+          content: `${req.user.name} replied to your comment: '${trimmedSnippet}'`,
+          dedupeKey: `reply:${comment._id}`,
+          route: '/community',
           post: post._id,
           comment: comment._id
         });
       }
     }
 
-    await comment.populate('author', 'name email username avatar equippedBadges');
+    await comment.populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
     res.status(201).json({ success: true, data: transformComment(comment, req.user.id) });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -449,6 +572,9 @@ exports.createComment = async (req, res) => {
 // @access  Private
 exports.toggleCommentLike = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const comment = await Comment.findById(req.params.id);
     if (!comment) {
       return res.status(404).json({ success: false, error: 'Comment not found.' });
@@ -475,7 +601,7 @@ exports.toggleCommentLike = async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -484,8 +610,11 @@ exports.toggleCommentLike = async (req, res) => {
 // @access  Private
 exports.editComment = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const { content } = req.body;
-    if (!content || !content.trim()) {
+    if (!content || typeof content !== 'string' || !content.trim()) {
       return res.status(400).json({ success: false, error: 'Content is required.' });
     }
 
@@ -498,13 +627,13 @@ exports.editComment = async (req, res) => {
       return res.status(401).json({ success: false, error: 'Not authorized to edit this comment.' });
     }
 
-    comment.content = content.trim();
+    comment.content = content.trim().slice(0, 1000);
     await comment.save();
-    await comment.populate('author', 'name email username avatar equippedBadges');
+    await comment.populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
     res.status(200).json({ success: true, data: transformComment(comment, req.user.id) });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -524,6 +653,9 @@ async function deleteCommentAndDescendants(commentId, deletedIds = []) {
 // @access  Private
 exports.deleteComment = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const comment = await Comment.findById(req.params.id);
     if (!comment) {
       return res.status(404).json({ success: false, error: 'Comment not found.' });
@@ -542,7 +674,7 @@ exports.deleteComment = async (req, res) => {
 
     res.status(200).json({ success: true, message: 'Comment, associated replies, and notifications deleted.' });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -551,27 +683,26 @@ exports.deleteComment = async (req, res) => {
 // @access  Private
 exports.searchUsers = async (req, res) => {
   try {
-    const { query = '' } = req.query;
+    const rawQuery = typeof req.query.query === 'string' ? req.query.query.trim().slice(0, 100) : '';
     const User = require('../models/User');
 
     let filterQuery = {};
-    if (query && query.trim()) {
-      const q = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (rawQuery) {
+      const q = rawQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filterQuery = {
         $or: [
           { username: { $regex: `^${q}`, $options: 'i' } },
-          { name: { $regex: `^${q}`, $options: 'i' } },
-          { email: { $regex: `^${q}`, $options: 'i' } }
+          { name: { $regex: `^${q}`, $options: 'i' } }
         ]
       };
     }
 
     const users = await User.find(filterQuery)
       .limit(8)
-      .select('name username avatar email');
+      .select('name username avatar');
 
     const formatted = users.map(u => {
-      const handle = u.username || u.email.split('@')[0];
+      const handle = u.username || 'cuber';
       return {
         _id: u._id,
         name: u.name,
@@ -582,7 +713,7 @@ exports.searchUsers = async (req, res) => {
 
     res.status(200).json({ success: true, data: formatted });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -591,8 +722,11 @@ exports.searchUsers = async (req, res) => {
 // @access  Private
 exports.getPostLikers = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.postId)) {
+      return res.status(400).json({ success: false, error: 'Invalid ID' });
+    }
     const post = await CommunityPost.findById(req.params.postId)
-      .populate('likedBy', 'name username avatar email');
+      .populate('likedBy', 'name username avatar');
 
     if (!post) {
       return res.status(404).json({ success: false, error: 'Post not found.' });
@@ -600,7 +734,7 @@ exports.getPostLikers = async (req, res) => {
 
     const likers = (post.likedBy || []).map(u => {
       const authorName = u.name || 'Cubora User';
-      const handle = `@${(u.username || u.email?.split('@')[0] || authorName).toLowerCase().replace(/\s+/g, '_')}`;
+      const handle = `@${(u.username || 'cuber').toLowerCase().replace(/\s+/g, '_')}`;
       return {
         _id: u._id,
         name: authorName,
@@ -611,7 +745,7 @@ exports.getPostLikers = async (req, res) => {
 
     res.status(200).json({ success: true, data: likers });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -620,15 +754,28 @@ exports.getPostLikers = async (req, res) => {
 // @access  Private
 exports.getPBsLeaderboard = async (req, res) => {
   try {
+    const { getAdminEmails } = require('../utils/adminConfig');
+    const adminEmails = getAdminEmails();
+    const User = require('../models/User');
+    const adminUserIds =
+      adminEmails.length > 0
+        ? new Set(
+            (await User.find({ email: { $in: adminEmails } }).select('_id').lean()).map((u) =>
+              String(u._id)
+            )
+          )
+        : new Set();
+
     const posts = await CommunityPost.find({ 
       isPB: true, 
       'solveData.isManual': { $ne: true } 
-    }).populate('author', 'name username email avatar equippedBadges');
+    }).populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
     const communityMap = new Map();
 
     posts.forEach(p => {
       if (!p.solveData || !p.solveData.time) return;
+      if (p.author && typeof p.author === 'object' && adminUserIds.has(String(p.author._id))) return;
 
       // Extract raw solve time in seconds
       const rawSecs = typeof p.solveData.time === 'number' 
@@ -643,7 +790,7 @@ exports.getPBsLeaderboard = async (req, res) => {
       if (p.author && typeof p.author === 'object') {
         authorId = p.author._id ? p.author._id.toString() : p.author.id || 'unknown';
         authorName = p.author.name || p.author.username || 'Cubora Solver';
-        const rawHandle = p.author.username || p.author.email?.split('@')[0] || authorName;
+        const rawHandle = p.author.username || 'cuber';
         authorHandle = `@${rawHandle.toLowerCase().replace(/\s+/g, '_')}`;
         authorAvatar = p.author.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(authorName)}`;
       } else {
@@ -653,23 +800,15 @@ exports.getPBsLeaderboard = async (req, res) => {
         authorAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(authorId)}`;
       }
 
-      // Determine verification status
-      let status = p.solveData.verificationStatus;
-      if (!status || status === 'unverified') {
-        if (p.solveData.isManual === true) {
-          return; // Skip manual solves
-        }
-        if (p.solveData.phaseSplits && typeof p.solveData.phaseSplits === 'object' && Object.keys(p.solveData.phaseSplits).length > 0) {
-          status = 'verified_phase';
-        } else {
-          status = 'verified_session';
-        }
+      // Determine verification status (strictly require server-stamped verified status)
+      const status = p.solveData.verificationStatus;
+      if (status !== 'verified_phase' && status !== 'verified_session') {
+        return;
       }
-
-      if (status === 'flagged') return; // Exclude anti-cheat flagged entries
 
       const existing = communityMap.get(authorId);
       if (!existing || rawSecs < existing.rawTime) {
+        const wcaInfo = p.author && typeof p.author === 'object' ? pickPublicWca(p.author) : { wcaId: null, wcaVerified: false, wcaStats: null };
         communityMap.set(authorId, {
           id: authorId,
           name: authorName,
@@ -678,7 +817,8 @@ exports.getPBsLeaderboard = async (req, res) => {
           time: `${rawSecs.toFixed(2)}s`,
           rawTime: rawSecs,
           method: p.solveData.method || 'CFOP',
-          verificationStatus: status
+          verificationStatus: status,
+          ...wcaInfo
         });
       }
     });
@@ -689,7 +829,7 @@ exports.getPBsLeaderboard = async (req, res) => {
 
     res.status(200).json({ success: true, data: leaderboard });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -706,7 +846,7 @@ exports.getActiveChallenge = async (req, res) => {
     const poolIndex = (weekNumber - 1) % 53;
 
     let challenge = await Challenge.findOne({ weekNumber, year })
-      .populate('participants.user', 'name username email avatar');
+      .populate('participants.user', 'name username avatar');
 
     if (!challenge) {
       const template = WEEKLY_CHALLENGE_POOL[poolIndex] || WEEKLY_CHALLENGE_POOL[0];
@@ -723,11 +863,11 @@ exports.getActiveChallenge = async (req, res) => {
           phaseSplitRequired: template.phaseSplitRequired
         });
         challenge = await Challenge.findById(challenge._id)
-          .populate('participants.user', 'name username email avatar');
+          .populate('participants.user', 'name username avatar');
       } catch (cErr) {
         if (cErr.code === 11000) {
           challenge = await Challenge.findOne({ weekNumber, year })
-            .populate('participants.user', 'name username email avatar');
+            .populate('participants.user', 'name username avatar');
         } else {
           throw cErr;
         }
@@ -740,7 +880,7 @@ exports.getActiveChallenge = async (req, res) => {
       .map(p => {
         const u = p.user;
         const authorName = u.name || u.username || 'Cubora Solver';
-        const handle = `@${(u.username || u.email?.split('@')[0] || authorName).toLowerCase().replace(/\s+/g, '_')}`;
+        const handle = `@${(u.username || 'cuber').toLowerCase().replace(/\s+/g, '_')}`;
         const avatar = u.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(authorName)}`;
         return {
           _id: u._id,
@@ -780,8 +920,360 @@ exports.getActiveChallenge = async (req, res) => {
       }
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
+};
+
+// --- WCA WORLD RECORDS CACHED PROXY ---
+const WCA_EVENT_LABELS = {
+  '333': '3×3×3 Cube',
+  '222': '2×2×2 Cube',
+  '444': '4×4×4 Cube',
+  '555': '5×5×5 Cube',
+  '666': '6×6×6 Cube',
+  '777': '7×7×7 Cube',
+  '333oh': '3×3×3 One-Handed',
+  '333bf': '3×3×3 Blindfolded',
+  pyram: 'Pyraminx',
+  minx: 'Megaminx',
+  skewb: 'Skewb',
+  sq1: 'Square-1',
+  clock: 'Clock'
+};
+
+const WCA_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const WCA_PARTIAL_CACHE_TTL_MS = 60 * 1000; // 1 minute retry window if ranking mirror fails
+const WCA_PERSON_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const WCA_FETCH_TIMEOUT_MS = 10000;
+const WCA_TOP_LIMIT = 5;
+const WCA_REST_API_BASE = 'https://raw.githubusercontent.com/robiningelbrecht/wca-rest-api/refs/heads/v1';
+
+const MAX_WCA_PERSON_CACHE = 1000;
+const wcaEventCache = new Map();
+const wcaPersonCache = new Map();
+let wcaGlobalRecordsCache = { data: null, expiresAt: 0 };
+
+const wcaCacheSweep = setInterval(() => {
+  const now = Date.now();
+  for (const [key, entry] of wcaPersonCache.entries()) {
+    if (!entry || entry.expiresAt <= now) wcaPersonCache.delete(key);
+  }
+}, 60 * 60 * 1000);
+if (typeof wcaCacheSweep.unref === 'function') wcaCacheSweep.unref();
+
+function setWcaPersonCache(key, value) {
+  while (wcaPersonCache.size >= MAX_WCA_PERSON_CACHE) {
+    const oldest = wcaPersonCache.keys().next().value;
+    if (oldest === undefined) break;
+    wcaPersonCache.delete(oldest);
+  }
+  wcaPersonCache.set(key, value);
+}
+
+// Minimal verified fallback snapshot if upstream APIs are completely unreachable on cold start
+const FALLBACK_WCA_SNAPSHOT = {
+  '333': {
+    singleRecords: [
+      { rank: 1, personId: '2023ZAJD01', name: 'Teodor Zajder', country: 'PL', best: 305, time: '3.05s', category: 'Single WR', competition: 'Official WCA World Record', isWorldRecord: true },
+      { rank: 2, personId: '2012PARK03', name: 'Max Park', country: 'US', best: 313, time: '3.13s', category: 'Single', competition: 'Pride in Long Beach 2023', isWorldRecord: false },
+      { rank: 3, personId: '2019WANG01', name: 'Yiheng Wang (王艺衡)', country: 'CN', best: 347, time: '3.47s', category: 'Single', competition: 'WCA Official Ranking', isWorldRecord: false }
+    ],
+    averageRecords: [
+      { rank: 1, personId: '2019WANG01', name: 'Yiheng Wang (王艺衡)', country: 'CN', best: 390, time: '3.90s', category: 'Ao5 WR', competition: 'Official WCA World Record', isWorldRecord: true },
+      { rank: 2, personId: '2023GENG02', name: 'Xuanyi Geng (耿萱一)', country: 'CN', best: 432, time: '4.32s', category: 'Ao5', competition: 'WCA Official Ranking', isWorldRecord: false }
+    ]
+  }
+};
+
+function formatWcaCentiseconds(cs) {
+  if (!Number.isFinite(cs) || cs <= 0) return '--';
+  const totalCs = Math.round(cs);
+  const mins = Math.floor(totalCs / 6000);
+  const remCs = totalCs % 6000;
+  const secs = Math.floor(remCs / 100);
+  const hundredths = String(remCs % 100).padStart(2, '0');
+  if (mins > 0) {
+    return `${mins}:${String(secs).padStart(2, '0')}.${hundredths}`;
+  }
+  return `${secs}.${hundredths}s`;
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = WCA_FETCH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json', 'User-Agent': 'Cubora-App/1.0' }
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} for ${url}`);
+    }
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchOfficialGlobalRecords() {
+  const now = Date.now();
+  if (wcaGlobalRecordsCache.data && wcaGlobalRecordsCache.expiresAt > now) {
+    return wcaGlobalRecordsCache.data;
+  }
+  try {
+    const data = await fetchJsonWithTimeout('https://www.worldcubeassociation.org/api/v0/records');
+    if (data && data.world_records) {
+      wcaGlobalRecordsCache = { data: data.world_records, expiresAt: now + WCA_CACHE_TTL_MS };
+      return data.world_records;
+    }
+  } catch (err) {
+    console.warn('WCA official records fetch failed:', err.message);
+  }
+  return wcaGlobalRecordsCache.data || null;
+}
+
+async function resolveWcaPerson(personId) {
+  if (!personId || typeof personId !== 'string') {
+    return { name: 'Unknown Cuber', country: '' };
+  }
+  const now = Date.now();
+  const cached = wcaPersonCache.get(personId);
+  if (cached && cached.expiresAt > now) {
+    return cached;
+  }
+
+  // Primary: fast GitHub raw CDN mirror (v1 branch)
+  try {
+    const data = await fetchJsonWithTimeout(
+      `${WCA_REST_API_BASE}/persons/${encodeURIComponent(personId)}.json`,
+      6000
+    );
+    if (data && data.name) {
+      const profile = {
+        name: data.name,
+        country: data.country || data.countryIso2 || '',
+        expiresAt: now + WCA_PERSON_TTL_MS
+      };
+      setWcaPersonCache(personId, profile);
+      return profile;
+    }
+  } catch (_) {
+    // Fall through to official WCA API
+  }
+
+  // Secondary: official WCA API v0
+  try {
+    const data = await fetchJsonWithTimeout(
+      `https://www.worldcubeassociation.org/api/v0/persons/${encodeURIComponent(personId)}`,
+      5500
+    );
+    const person = data && data.person;
+    if (person && person.name) {
+      const profile = {
+        name: person.name,
+        country: person.country_iso2 || '',
+        expiresAt: now + WCA_PERSON_TTL_MS
+      };
+      setWcaPersonCache(personId, profile);
+      return profile;
+    }
+  } catch (_) {
+    // Leave fallback below
+  }
+
+  return cached || { name: personId, country: '' };
+}
+
+function normalizeRankItems(rawData) {
+  const arr = Array.isArray(rawData)
+    ? rawData
+    : Array.isArray(rawData?.items)
+      ? rawData.items
+      : [];
+  return arr
+    .filter(item => item && item.personId && Number.isFinite(Number(item.best ?? item.value)) && Number(item.best ?? item.value) > 0)
+    .slice(0, WCA_TOP_LIMIT);
+}
+
+async function buildEventRecordList(eventId, kind, officialWrCs) {
+  const categoryLabel = kind === 'single' ? 'Single' : 'Average';
+  const wrLabel = kind === 'single' ? 'Single WR' : 'Average WR';
+  const url = `${WCA_REST_API_BASE}/rank/world/${kind}/${encodeURIComponent(eventId)}.json`;
+
+  let rawItems = [];
+  let fetchedRankList = false;
+  try {
+    const raw = await fetchJsonWithTimeout(url);
+    rawItems = normalizeRankItems(raw);
+    fetchedRankList = rawItems.length > 0;
+  } catch (err) {
+    console.warn(`WCA ${kind} ranking fetch failed for ${eventId}:`, err.message);
+  }
+
+  // Resolve top cubers' profiles in parallel with cache reuse
+  const uniqueIds = Array.from(new Set(rawItems.map(i => i.personId)));
+  const resolvedMap = new Map();
+  if (uniqueIds.length > 0) {
+    const settled = await Promise.allSettled(uniqueIds.map(id => resolveWcaPerson(id)));
+    settled.forEach((result, idx) => {
+      const id = uniqueIds[idx];
+      resolvedMap.set(
+        id,
+        result.status === 'fulfilled' ? result.value : { name: id, country: '' }
+      );
+    });
+  }
+
+  const list = rawItems.map((item, idx) => {
+    const best = Number(item.best ?? item.value);
+    const person = resolvedMap.get(item.personId) || { name: item.personId, country: '' };
+    const isWr = Number.isFinite(officialWrCs) && officialWrCs > 0 ? best <= officialWrCs : idx === 0;
+    const rankNum = Number(item.rank?.world) > 0 ? Number(item.rank.world) : idx + 1;
+    return {
+      rank: rankNum,
+      personId: item.personId,
+      name: person.name,
+      country: person.country || '',
+      best,
+      time: formatWcaCentiseconds(best),
+      category: isWr ? wrLabel : categoryLabel,
+      competition: isWr ? 'Official WCA World Record' : `World #${rankNum} Ranking`,
+      isWorldRecord: isWr
+    };
+  });
+
+  // Guarantee #1 WR accuracy from official WCA /api/v0/records endpoint
+  if (Number.isFinite(officialWrCs) && officialWrCs > 0) {
+    if (list.length === 0 || officialWrCs < list[0].best) {
+      list.unshift({
+        rank: 1,
+        personId: 'WCA-WR',
+        name: 'Current WCA World Record',
+        country: '',
+        best: officialWrCs,
+        time: formatWcaCentiseconds(officialWrCs),
+        category: wrLabel,
+        competition: 'Official WCA Records API',
+        isWorldRecord: true
+      });
+    } else if (list[0].best === officialWrCs && !list[0].isWorldRecord) {
+      list[0].isWorldRecord = true;
+      list[0].category = wrLabel;
+      list[0].competition = 'Official WCA World Record';
+    }
+  }
+
+  const finalList = list.slice(0, WCA_TOP_LIMIT).map((entry, idx) => ({
+    ...entry,
+    rank: idx === 0 && entry.isWorldRecord ? 1 : entry.rank || idx + 1
+  }));
+
+  return { records: finalList, fetchedRankList };
+}
+
+function shapeWcaResponse(payload, type) {
+  return {
+    success: true,
+    event: payload.event,
+    eventLabel: payload.eventLabel,
+    singleRecords: type === 'average' ? [] : payload.singleRecords,
+    averageRecords: type === 'single' ? [] : payload.averageRecords,
+    updatedAt: payload.updatedAt,
+    source: payload.source
+  };
+}
+
+// @desc    Get cached live WCA World Records (Single & Average Top 15) for a WCA event
+// @route   GET /api/community/wca-records?event=333&type=all|single|average
+// @access  Private
+exports.getWcaRecords = async (req, res) => {
+  try {
+    const rawEvent = String(req.query.event || '333').trim().toLowerCase();
+    const rawType = String(req.query.type || 'all').trim().toLowerCase();
+
+    if (!Object.prototype.hasOwnProperty.call(WCA_EVENT_LABELS, rawEvent)) {
+      return res.status(400).json({
+        success: false,
+        error: `Unsupported WCA event "${rawEvent}". Supported: ${Object.keys(WCA_EVENT_LABELS).join(', ')}`
+      });
+    }
+
+    const type = rawType === 'single' || rawType === 'average' ? rawType : 'all';
+    const now = Date.now();
+    const cached = wcaEventCache.get(rawEvent);
+
+    if (cached && cached.expiresAt > now) {
+      return res.status(200).json(shapeWcaResponse({ ...cached.data, source: 'cache' }, type));
+    }
+
+    const worldRecords = await fetchOfficialGlobalRecords();
+    const eventWr = worldRecords ? worldRecords[rawEvent] : null;
+    const singleWrCs = eventWr?.single ? Number(eventWr.single) : null;
+    const averageWrCs = eventWr?.average ? Number(eventWr.average) : null;
+
+    const [singleRes, averageRes] = await Promise.all([
+      buildEventRecordList(rawEvent, 'single', singleWrCs),
+      buildEventRecordList(rawEvent, 'average', averageWrCs)
+    ]);
+
+    const hasLiveData = singleRes.records.length > 0 || averageRes.records.length > 0;
+
+    if (hasLiveData) {
+      const hasFullRankList = singleRes.fetchedRankList || averageRes.fetchedRankList;
+      const payload = {
+        event: rawEvent,
+        eventLabel: WCA_EVENT_LABELS[rawEvent],
+        singleRecords: singleRes.records,
+        averageRecords: averageRes.records,
+        updatedAt: new Date().toISOString(),
+        source: hasFullRankList ? 'live' : 'wca-records-only'
+      };
+      wcaEventCache.set(rawEvent, {
+        data: payload,
+        expiresAt: now + (hasFullRankList ? WCA_CACHE_TTL_MS : WCA_PARTIAL_CACHE_TTL_MS)
+      });
+      return res.status(200).json(shapeWcaResponse(payload, type));
+    }
+
+    // Fallback 1: stale cache
+    if (cached && cached.data) {
+      return res.status(200).json(shapeWcaResponse({ ...cached.data, source: 'stale-cache' }, type));
+    }
+
+    // Fallback 2: minimal verified snapshot
+    const fallback = FALLBACK_WCA_SNAPSHOT[rawEvent];
+    if (fallback) {
+      return res.status(200).json(shapeWcaResponse({
+        event: rawEvent,
+        eventLabel: WCA_EVENT_LABELS[rawEvent],
+        singleRecords: fallback.singleRecords,
+        averageRecords: fallback.averageRecords,
+        updatedAt: new Date().toISOString(),
+        source: 'fallback'
+      }, type));
+    }
+
+    return res.status(502).json({
+      success: false,
+      error: `Unable to fetch live WCA records for ${WCA_EVENT_LABELS[rawEvent]} right now.`
+    });
+  } catch (error) {
+    console.error('getWcaRecords error:', error);
+    return res.status(500).json({ success: false, error: getPublicError(error) });
+  }
+};
+
+// Lightweight read helper so multiplayer anti-cheat reuses the existing 6-hour WCA cache
+exports.getCached3x3SingleWrMs = function getCached3x3SingleWrMs() {
+  const fromGlobal = Number(wcaGlobalRecordsCache.data?.['333']?.single);
+  if (Number.isFinite(fromGlobal) && fromGlobal > 0) {
+    return Math.round(fromGlobal * 10);
+  }
+  const fromEvent = Number(wcaEventCache.get('333')?.data?.singleRecords?.[0]?.best);
+  if (Number.isFinite(fromEvent) && fromEvent > 0) {
+    return Math.round(fromEvent * 10);
+  }
+  return 2510;
 };
 
 

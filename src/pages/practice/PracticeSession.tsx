@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Timer as TimerIcon, Trophy, Activity, Target, ChevronDown, ChevronLeft, Timeline, ChevronRight, TimerOff,  Trash2, Check, MessageSquare, Volume2, VolumeX, Plus, Maximize2, Minimize2, Zap, Award, Crown, Edit2, Pencil, PencilOff, X } from 'lucide-react';
@@ -6,6 +6,7 @@ import { PageTransition } from '@/components/animations/PageTransition';
 import { useTimer } from '@/hooks/useTimer';
 import { generateScramble, formatTime } from '@/utils/cubing';
 import { useAuth } from '@/context/AuthContext';
+import { API_BASE_URL } from '@/utils/api';
 import { clsx } from 'clsx';
 import { Button } from '@/components/ui/Button';
 import confetti from 'canvas-confetti';
@@ -244,11 +245,32 @@ export default function PracticeSession() {
         localStorage.setItem('cubora_voice_alerts', String(isVoiceEnabled));
     }, [isVoiceEnabled]);
 
+    const timerDisplayRef = useRef<HTMLDivElement>(null);
+
+    const handleDirectTimerTick = useCallback((elapsedMs: number) => {
+        if (timerDisplayRef.current) {
+            timerDisplayRef.current.textContent = formatTime(elapsedMs);
+        }
+    }, []);
+
+    const handleDirectInspectionTick = useCallback((display: string | number) => {
+        if (timerDisplayRef.current) {
+            timerDisplayRef.current.textContent = String(display);
+        }
+    }, []);
+
     const { 
         state, time, setTime, inspectionTime, penalty: autoPenalty = 'None', 
         resetTimer, triggerPressStart, triggerPressEnd, 
         activePhaseIndex, splits 
-    } = useTimer(true, isVoiceEnabled, isPhaseMode, activePhasesArray.length); 
+    } = useTimer(
+        true,
+        isVoiceEnabled,
+        isPhaseMode,
+        activePhasesArray.length,
+        handleDirectTimerTick,
+        handleDirectInspectionTick
+    ); 
 
     const timerRef = useRef<HTMLDivElement>(null);
     const confettiCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -312,7 +334,7 @@ export default function PracticeSession() {
         setManualTimeInput('');
 
         try {
-            const res = await fetch('http://localhost:5000/api/solves', {
+            const res = await fetch(`${API_BASE_URL}/solves`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
                 body: JSON.stringify({
@@ -456,7 +478,6 @@ export default function PracticeSession() {
 
     const [isSessionDropdownOpen, setIsSessionDropdownOpen] = useState(false);
     const sessionDropdownRef = useRef<HTMLDivElement>(null);
-    const scramblePreviewRef = useRef<HTMLDivElement>(null);
 
     const [selectedSolveId, setSelectedSolveId] = useState<string | null>(null);
     const [activeCommentSolveId, setActiveCommentSolveId] = useState<string | null>(null);
@@ -472,7 +493,6 @@ export default function PracticeSession() {
         const handleClickOutside = (event: MouseEvent | TouchEvent) => {
             if (methodDropdownRef.current && !methodDropdownRef.current.contains(event.target as Node)) setIsMethodDropdownOpen(false);
             if (sessionDropdownRef.current && !sessionDropdownRef.current.contains(event.target as Node)) setIsSessionDropdownOpen(false);
-            if (scramblePreviewRef.current && !scramblePreviewRef.current.contains(event.target as Node)) setShowScramblePreview(false);
         };
         document.addEventListener('mousedown', handleClickOutside);
         document.addEventListener('touchstart', handleClickOutside);
@@ -513,7 +533,7 @@ export default function PracticeSession() {
 
     const fetchGlobalPb = async () => {
         try {
-            const response = await fetch(`http://localhost:5000/api/solves?sessionId=all`, {
+            const response = await fetch(`${API_BASE_URL}/solves?sessionId=all`, {
                 headers: getAuthHeaders(),
             });
             const data = await response.json();
@@ -533,7 +553,7 @@ export default function PracticeSession() {
 
         const fetchSolves = async () => {
             try {
-                const response = await fetch(`http://localhost:5000/api/solves?sessionId=${encodeURIComponent(currentSession)}`, {
+                const response = await fetch(`${API_BASE_URL}/solves?sessionId=${encodeURIComponent(currentSession)}`, {
                     headers: getAuthHeaders(),
                 });
                 const data = await response.json();
@@ -616,7 +636,7 @@ export default function PracticeSession() {
                 });
             }
 
-            fetch('http://localhost:5000/api/solves', {
+            fetch(`${API_BASE_URL}/solves`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
                 body: JSON.stringify({
@@ -650,11 +670,20 @@ export default function PracticeSession() {
         }
         prevStateRef.current = state;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [state]); 
+    }, [state]);
+
+    // Auto-hide mobile radial menu FAB while timer is inspecting, arming, or running
+    useEffect(() => {
+        const active = ['PRE_INSPECTION_HOLD', 'INSPECTION', 'READY_WAIT', 'READY', 'RUNNING'].includes(state);
+        window.dispatchEvent(new CustomEvent('cubora_timer_active', { detail: { active } }));
+        return () => {
+            window.dispatchEvent(new CustomEvent('cubora_timer_active', { detail: { active: false } }));
+        };
+    }, [state]);
 
     const handleUpdatePenalty = async (id: string, newPenalty: 'None' | '+2' | 'DNF') => {
         try {
-            const response = await fetch(`http://localhost:5000/api/solves/${id}`, {
+            const response = await fetch(`${API_BASE_URL}/solves/${id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
                 body: JSON.stringify({ penalty: newPenalty }),
@@ -671,7 +700,7 @@ export default function PracticeSession() {
 
     const handleUpdateComment = async (id: string, newComment: string) => {
         try {
-            const response = await fetch(`http://localhost:5000/api/solves/${id}`, {
+            const response = await fetch(`${API_BASE_URL}/solves/${id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
                 body: JSON.stringify({ comments: newComment }),
@@ -687,7 +716,7 @@ export default function PracticeSession() {
 
     const performDeleteSolve = async (id: string) => {
         try {
-            const response = await fetch(`http://localhost:5000/api/solves/${id}`, {
+            const response = await fetch(`${API_BASE_URL}/solves/${id}`, {
                 method: 'DELETE',
                 headers: getAuthHeaders(),
             });
@@ -793,7 +822,7 @@ export default function PracticeSession() {
 
                 if (trimmedName !== oldSessionName) {
                     try {
-                        const response = await fetch(`http://localhost:5000/api/solves?sessionId=${encodeURIComponent(oldSessionName)}`, {
+                        const response = await fetch(`${API_BASE_URL}/solves?sessionId=${encodeURIComponent(oldSessionName)}`, {
                             headers: getAuthHeaders(),
                         });
                         const result = await response.json();
@@ -801,7 +830,7 @@ export default function PracticeSession() {
                         if (result.success && Array.isArray(result.data)) {
                             await Promise.all(result.data.map((s: any) => {
                                 const solveId = s._id || s.id || '';
-                                return fetch(`http://localhost:5000/api/solves/${solveId}`, {
+                                return fetch(`${API_BASE_URL}/solves/${solveId}`, {
                                     method: 'PUT',
                                     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
                                     body: JSON.stringify({ sessionId: trimmedName }),
@@ -827,7 +856,7 @@ export default function PracticeSession() {
             confirmText: 'Delete',
             onConfirm: async () => {
                 try {
-                    const response = await fetch(`http://localhost:5000/api/solves?sessionId=${encodeURIComponent(sessionName)}`, {
+                    const response = await fetch(`${API_BASE_URL}/solves?sessionId=${encodeURIComponent(sessionName)}`, {
                         headers: getAuthHeaders(),
                     });
                     const result = await response.json();
@@ -835,7 +864,7 @@ export default function PracticeSession() {
                     if (result.success && Array.isArray(result.data)) {
                         await Promise.all(result.data.map((s: any) => {
                             const solveId = s._id || s.id || '';
-                            return fetch(`http://localhost:5000/api/solves/${solveId}`, {
+                            return fetch(`${API_BASE_URL}/solves/${solveId}`, {
                                 method: 'DELETE',
                                 headers: getAuthHeaders(),
                             });
@@ -880,49 +909,62 @@ export default function PracticeSession() {
         return times.reduce((a, b) => a + b, 0) / 3;
     };
 
-    const timesMs = solves.filter(s => s.penalty !== 'DNF').map(s => s.timeMs + (s.penalty === '+2' ? 2000 : 0));
-    const bestSolveTime = timesMs.length > 0 ? Math.min(...timesMs) : null;
-    const worstSolveTime = timesMs.length > 0 ? Math.max(...timesMs) : null;
-    
-    let bestMo3: number | 'DNF' | null = null;
-    for (let i = 0; i <= solves.length - 3; i++) {
-        const val = calculateMo3(solves.slice(i, i + 3));
-        if (val !== null && val !== 'DNF') {
-            if (bestMo3 === null || bestMo3 === 'DNF' || val < bestMo3) bestMo3 = val;
-        } else if (val === 'DNF' && bestMo3 === null) bestMo3 = 'DNF';
-    }
+    const { timesMs, bestSolveTime, worstSolveTime, bestMo3, bestAo5, bestAo12, bestAo50, bestAo100 } = useMemo(() => {
+        const validTimesMs = solves.filter(s => s.penalty !== 'DNF').map(s => s.timeMs + (s.penalty === '+2' ? 2000 : 0));
+        const bSolve = validTimesMs.length > 0 ? Math.min(...validTimesMs) : null;
+        const wSolve = validTimesMs.length > 0 ? Math.max(...validTimesMs) : null;
 
-    let bestAo5: number | 'DNF' | null = null;
-    for (let i = 0; i <= solves.length - 5; i++) {
-        const val = calculateAoN(solves.slice(i, i + 5), 5);
-        if (val !== null && val !== 'DNF') {
-            if (bestAo5 === null || bestAo5 === 'DNF' || val < bestAo5) bestAo5 = val;
-        } else if (val === 'DNF' && bestAo5 === null) bestAo5 = 'DNF';
-    }
+        let bMo3: number | 'DNF' | null = null;
+        for (let i = 0; i <= solves.length - 3; i++) {
+            const val = calculateMo3(solves.slice(i, i + 3));
+            if (val !== null && val !== 'DNF') {
+                if (bMo3 === null || bMo3 === 'DNF' || val < bMo3) bMo3 = val;
+            } else if (val === 'DNF' && bMo3 === null) bMo3 = 'DNF';
+        }
 
-    let bestAo12: number | 'DNF' | null = null;
-    for (let i = 0; i <= solves.length - 12; i++) {
-        const val = calculateAoN(solves.slice(i, i + 12), 12);
-        if (val !== null && val !== 'DNF') {
-            if (bestAo12 === null || bestAo12 === 'DNF' || val < bestAo12) bestAo12 = val;
-        } else if (val === 'DNF' && bestAo12 === null) bestAo12 = 'DNF';
-    }
+        let bAo5: number | 'DNF' | null = null;
+        for (let i = 0; i <= solves.length - 5; i++) {
+            const val = calculateAoN(solves.slice(i, i + 5), 5);
+            if (val !== null && val !== 'DNF') {
+                if (bAo5 === null || bAo5 === 'DNF' || val < bAo5) bAo5 = val;
+            } else if (val === 'DNF' && bAo5 === null) bAo5 = 'DNF';
+        }
 
-    let bestAo50: number | 'DNF' | null = null;
-    for (let i = 0; i <= solves.length - 50; i++) {
-        const val = calculateAoN(solves.slice(i, i + 50), 50);
-        if (val !== null && val !== 'DNF') {
-            if (bestAo50 === null || bestAo50 === 'DNF' || val < bestAo50) bestAo50 = val;
-        } else if (val === 'DNF' && bestAo50 === null) bestAo50 = 'DNF';
-    }
+        let bAo12: number | 'DNF' | null = null;
+        for (let i = 0; i <= solves.length - 12; i++) {
+            const val = calculateAoN(solves.slice(i, i + 12), 12);
+            if (val !== null && val !== 'DNF') {
+                if (bAo12 === null || bAo12 === 'DNF' || val < bAo12) bAo12 = val;
+            } else if (val === 'DNF' && bAo12 === null) bAo12 = 'DNF';
+        }
 
-    let bestAo100: number | 'DNF' | null = null;
-    for (let i = 0; i <= solves.length - 100; i++) {
-        const val = calculateAoN(solves.slice(i, i + 100), 100);
-        if (val !== null && val !== 'DNF') {
-            if (bestAo100 === null || bestAo100 === 'DNF' || val < bestAo100) bestAo100 = val;
-        } else if (val === 'DNF' && bestAo100 === null) bestAo100 = 'DNF';
-    }
+        let bAo50: number | 'DNF' | null = null;
+        for (let i = 0; i <= solves.length - 50; i++) {
+            const val = calculateAoN(solves.slice(i, i + 50), 50);
+            if (val !== null && val !== 'DNF') {
+                if (bAo50 === null || bAo50 === 'DNF' || val < bAo50) bAo50 = val;
+            } else if (val === 'DNF' && bAo50 === null) bAo50 = 'DNF';
+        }
+
+        let bAo100: number | 'DNF' | null = null;
+        for (let i = 0; i <= solves.length - 100; i++) {
+            const val = calculateAoN(solves.slice(i, i + 100), 100);
+            if (val !== null && val !== 'DNF') {
+                if (bAo100 === null || bAo100 === 'DNF' || val < bAo100) bAo100 = val;
+            } else if (val === 'DNF' && bAo100 === null) bAo100 = 'DNF';
+        }
+
+        return {
+            timesMs: validTimesMs,
+            bestSolveTime: bSolve,
+            worstSolveTime: wSolve,
+            bestMo3: bMo3,
+            bestAo5: bAo5,
+            bestAo12: bAo12,
+            bestAo50: bAo50,
+            bestAo100: bAo100,
+        };
+    }, [solves]);
 
     const renderStatValue = (val: number | 'DNF' | null) => {
         if (val === null || val === Infinity) return '--';
@@ -1002,41 +1044,83 @@ export default function PracticeSession() {
     const renderStats = (containerClass: string, cardClass: string = "p-3") => (
         <div className={clsx("w-full", containerClass)}>
             <div className={clsx("glass-panel flex flex-col justify-center text-center lg:text-left transition-all duration-300", cardClass)}>
-                <span className="text-[8px] xs:text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-0.5 sm:gap-1.5 mb-1 truncate w-full">
-                    <Trophy className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#FFC107] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>Single</span>
+                <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-1 sm:gap-1.5 mb-1 truncate w-full">
+                    <Trophy className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FFC107] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>Single</span>
                 </span>
-                <span className="font-display font-bold text-[10px] xs:text-xs sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(globalPb)}</span>
+                <span className="font-display font-bold text-sm sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(globalPb)}</span>
             </div>
             <div className={clsx("glass-panel flex flex-col justify-center text-center lg:text-left transition-all duration-300", cardClass)}>
-                <span className="text-[8px] xs:text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-0.5 sm:gap-1.5 mb-1 truncate w-full">
-                    <Activity className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#00E5FF] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>mo3</span>
+                <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-1 sm:gap-1.5 mb-1 truncate w-full">
+                    <Activity className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#00E5FF] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>mo3</span>
                 </span>
-                <span className="font-display font-bold text-[10px] xs:text-xs sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(bestMo3)}</span>
+                <span className="font-display font-bold text-sm sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(bestMo3)}</span>
             </div>
             <div className={clsx("glass-panel flex flex-col justify-center text-center lg:text-left transition-all duration-300", cardClass)}>
-                <span className="text-[8px] xs:text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-0.5 sm:gap-1.5 mb-1 truncate w-full">
-                    <Zap className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#FF6B6B] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>ao5</span>
+                <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-1 sm:gap-1.5 mb-1 truncate w-full">
+                    <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FF6B6B] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>ao5</span>
                 </span>
-                <span className="font-display font-bold text-[10px] xs:text-xs sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(bestAo5)}</span>
+                <span className="font-display font-bold text-sm sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(bestAo5)}</span>
             </div>
             <div className={clsx("glass-panel flex flex-col justify-center text-center lg:text-left transition-all duration-300", cardClass)}>
-                <span className="text-[8px] xs:text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-0.5 sm:gap-1.5 mb-1 truncate w-full">
-                    <Target className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#DA70D6] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>ao12</span>
+                <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-1 sm:gap-1.5 mb-1 truncate w-full">
+                    <Target className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#DA70D6] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>ao12</span>
                 </span>
-                <span className="font-display font-bold text-[10px] xs:text-xs sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(bestAo12)}</span>
+                <span className="font-display font-bold text-sm sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(bestAo12)}</span>
             </div>
             <div className={clsx("glass-panel flex flex-col justify-center text-center lg:text-left transition-all duration-300", cardClass)}>
-                <span className="text-[8px] xs:text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-0.5 sm:gap-1.5 mb-1 truncate w-full">
-                    <Award className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#10B981] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>ao50</span>
+                <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-1 sm:gap-1.5 mb-1 truncate w-full">
+                    <Award className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#10B981] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>ao50</span>
                 </span>
-                <span className="font-display font-bold text-[10px] xs:text-xs sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(bestAo50)}</span>
+                <span className="font-display font-bold text-sm sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(bestAo50)}</span>
             </div>
             <div className={clsx("glass-panel flex flex-col justify-center text-center lg:text-left transition-all duration-300", cardClass)}>
-                <span className="text-[8px] xs:text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-0.5 sm:gap-1.5 mb-1 truncate w-full">
-                    <Crown className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#E2E8F0] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>ao100</span>
+                <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase flex items-center justify-center lg:justify-start gap-1 sm:gap-1.5 mb-1 truncate w-full">
+                    <Crown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#E2E8F0] shrink-0" /> <span className="truncate"><span className="hidden sm:inline">Best </span>ao100</span>
                 </span>
-                <span className="font-display font-bold text-[10px] xs:text-xs sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(bestAo100)}</span>
+                <span className="font-display font-bold text-sm sm:text-xl lg:text-2xl text-slate-900 dark:text-white leading-tight mt-0.5 sm:mt-1 truncate w-full text-center lg:text-left">{renderStatValue(bestAo100)}</span>
             </div>
+        </div>
+    );
+
+    const renderScramblePreviewCard = (wrapperClass = "") => (
+        <div className={clsx("glass-panel rounded-2xl overflow-hidden w-full shrink-0", wrapperClass)}>
+            <button
+                type="button"
+                onClick={() => setShowScramblePreview(prev => !prev)}
+                aria-expanded={showScramblePreview}
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-100/50 dark:hover:bg-white/[0.03] transition-colors cursor-pointer select-none min-h-[42px]"
+            >
+                <span className="inline-flex items-center gap-2">
+                    <RubiksCubeIcon className="w-4 h-4 text-primary shrink-0" />
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-slate-700 dark:text-gray-200">
+                        Scramble Preview
+                    </span>
+                </span>
+                <ChevronDown
+                    className={clsx(
+                        "w-4 h-4 text-slate-500 dark:text-gray-400 transition-transform duration-200 shrink-0",
+                        showScramblePreview && "rotate-180"
+                    )}
+                />
+            </button>
+
+            <AnimatePresence initial={false}>
+                {showScramblePreview && scramble && (
+                    <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                    >
+                        <div className="px-4 pb-3 pt-2 border-t border-slate-200/60 dark:border-white/5 flex items-center justify-center">
+                            <div className="p-2 rounded-xl bg-slate-100/60 dark:bg-white/[0.02] border border-slate-200/50 dark:border-white/5 shadow-inner">
+                                <ScramblePreview scramble={scramble} />
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 
@@ -1044,7 +1128,7 @@ export default function PracticeSession() {
     const resolvedModalColor = newSessionColor === 'theme' ? getThemeAccentColor(accent) : newSessionColor;
 
     return (
-        <PageTransition className="practice-session-root w-full h-auto lg:h-full lg:min-h-0 min-h-screen flex flex-col lg:flex-row gap-5 sm:gap-6 pb-6 px-1 sm:px-0 text-left">
+        <PageTransition className="practice-session-root w-full h-auto lg:h-full lg:min-h-0 min-h-[calc(100dvh-5rem)] mobile-landscape:h-[calc(100dvh-2.75rem)] mobile-landscape:min-h-0 mobile-landscape:overflow-hidden flex flex-col mobile-landscape:flex-row lg:flex-row gap-4 sm:gap-6 pb-6 mobile-landscape:pb-2 px-1 sm:px-0 text-left">
             <div className="flex-1 flex flex-col min-w-0 w-full lg:h-full">
                 <div className="glass-panel p-4 sm:p-5 flex flex-col items-center gap-4 mb-4 sm:mb-5 relative overflow-visible w-full shrink-0 select-none z-30">
                     <div className="flex items-center justify-center gap-4 sm:gap-6 w-full select-none shrink-0 border-b border-slate-200/40 dark:border-white/5 pb-3">
@@ -1070,42 +1154,10 @@ export default function PracticeSession() {
                             {scrambleIndex === scrambleQueue.length - 1 ? <Plus className="w-3.5 h-3.5 shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
                         </button>
                     </div>
-                    <div className="flex items-center justify-center gap-3 w-full px-2 sm:px-4">
-                        <div className="flex items-center justify-center gap-3 max-w-full">
-                            <p className="font-display font-bold text-lg sm:text-xl md:text-2xl lg:text-3xl text-slate-900 dark:text-white tracking-wider leading-relaxed break-words text-center select-text select-all">
-                                {scramble}
-                            </p>
-                            <div className="relative shrink-0" ref={scramblePreviewRef}>
-                                <button
-                                    onClick={() => setShowScramblePreview(!showScramblePreview)}
-                                    className={clsx(
-                                        "w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl border transition-all shadow-sm focus:outline-none cursor-pointer",
-                                        showScramblePreview ? "border-zinc-600 bg-primary/10 text-primary shadow-[0_0_15px_var(--accent-glow)]" : "border-slate-200 dark:border-white/10 bg-slate-50 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 text-slate-500 hover:text-slate-950 dark:text-gray-400 dark:hover:text-white"
-                                    )}
-                                >
-                                    <RubiksCubeIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                                </button>
-                                <AnimatePresence>
-                                    {showScramblePreview && scramble && (
-                                        <motion.div
-                                            initial={{ opacity: 0, scale: 0.9, y: -10 }}
-                                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                                            exit={{ opacity: 0, scale: 0.9, y: -10 }}
-                                            transition={{ duration: 0.15, ease: "easeOut" }}
-                                            className="absolute top-full right-0 mt-3 z-50 p-4 rounded-2xl bg-white/45 dark:bg-[#1C1E22]/65 backdrop-blur-md border border-slate-200 dark:border-white/10 shadow-2xl origin-top-right min-w-[200px] scramble-preview-tooltip"
-                                        >
-                                            <div className="absolute -top-1.5 right-3.5 w-3 h-3 rotate-45 bg-white dark:bg-[#1C1E22] border-t border-l border-slate-200/80 dark:border-white/10" />
-                                            <div className="relative z-10 flex flex-col items-center gap-2">
-                                                <span className="text-[9px] font-bold text-slate-450 dark:text-gray-500 uppercase tracking-widest leading-none">Scramble Preview</span>
-                                                <div className="p-2 rounded-xl bg-slate-100/50 dark:bg-white/[0.02] border border-slate-200/50 dark:border-white/5 shadow-inner">
-                                                    <ScramblePreview scramble={scramble} />
-                                                </div>
-                                            </div>
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </div>
-                        </div>
+                    <div className="flex items-center justify-center w-full px-2 sm:px-4">
+                        <p className="font-display font-bold text-lg sm:text-xl md:text-2xl lg:text-3xl text-slate-900 dark:text-white tracking-wider leading-relaxed break-words text-center select-text select-all max-w-full">
+                            {scramble}
+                        </p>
                     </div>
                 </div>
 
@@ -1114,9 +1166,9 @@ export default function PracticeSession() {
                     onPointerDown={handlePointerDown}
                     onPointerUp={handlePointerUp}
                     className={clsx(
-                        "flex-grow flex flex-col items-center justify-center relative cursor-default select-none w-full transition-all duration-300",
+                        "flex-grow flex flex-col items-center justify-center relative cursor-default select-none w-full overflow-hidden transition-all duration-300",
                         !isManualMode && "touch-none", // Allow touch scrolling when typing on mobile
-                        isFullscreen ? "bg-[#090A0C] border-none rounded-none h-screen w-screen z-[999] justify-center items-center" : "glass-panel min-h-[300px] sm:min-h-[400px] lg:h-[500px] lg:min-h-0"
+                        isFullscreen ? "bg-[#090A0C] border-none rounded-none h-screen w-screen z-[999] justify-center items-center px-6 sm:px-10" : "glass-panel @container px-4 sm:px-8 min-h-[300px] sm:min-h-[400px] lg:h-[500px] lg:min-h-0"
                     )}
                 >
                     <AnimatePresence>
@@ -1124,10 +1176,10 @@ export default function PracticeSession() {
                             <motion.div 
                                 initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ duration: 0.15, ease: "easeOut" }}
                                 onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
-                                className="absolute top-4 left-4 sm:top-6 sm:left-6 z-20 flex flex-col gap-2"
+                                className="absolute top-4 left-4 sm:top-6 sm:left-6 z-20 flex flex-row lg:flex-col items-center lg:items-start gap-1.5 sm:gap-2 flex-nowrap"
                             >
-                                {/* ROW 1: Volume & Manual Mode side-by-side */}
-                                <div className="flex items-center gap-2">
+                                {/* Volume & Manual Mode */}
+                                <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap">
                                     <button
                                         onClick={() => setIsVoiceEnabled(!isVoiceEnabled)}
                                         className="glass-panel w-9 h-9 sm:w-[44px] sm:h-[44px] flex items-center justify-center rounded-xl sm:rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1C1E22] text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-all shadow-sm focus:outline-none backdrop-blur-md"
@@ -1149,7 +1201,7 @@ export default function PracticeSession() {
                                     </button>
                                 </div>
 
-                                {/* ROW 2: Fullscreen */}
+                                {/* Fullscreen */}
                                 <button
                                     onClick={toggleFullscreen}
                                     className="glass-panel w-9 h-9 sm:w-[44px] sm:h-[44px] flex items-center justify-center rounded-xl sm:rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#1C1E22] text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white transition-all shadow-sm focus:outline-none backdrop-blur-md"
@@ -1227,14 +1279,14 @@ export default function PracticeSession() {
                                 initial={{ opacity: 0, scale: 0.9, y: 10 }} 
                                 animate={{ opacity: 1, scale: 1, y: 0 }} 
                                 exit={{ opacity: 0, scale: 0.9, y: 10 }} 
-                                className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 z-20 flex flex-col items-center gap-1 sm:gap-1.5"
+                                className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 z-20 flex flex-row sm:flex-col items-center gap-1.5"
                                 onPointerDown={(e) => e.stopPropagation()}
                             >
                                 <button 
                                     onClick={() => setIsPhaseMode(!isPhaseMode)}
                                     title="Toggle Phase Tracking"
                                     className={clsx(
-                                        "glass-panel w-9 h-9 sm:w-[44px] sm:h-[44px] flex items-center justify-center rounded-xl sm:rounded-2xl border transition-all duration-300 shadow-sm focus:outline-none backdrop-blur-md group",
+                                        "glass-panel h-8 px-2.5 sm:px-0 sm:w-[44px] sm:h-[44px] flex items-center justify-center gap-1.5 rounded-full sm:rounded-2xl border transition-all duration-300 shadow-sm focus:outline-none backdrop-blur-md group whitespace-nowrap",
                                         isPhaseMode 
                                             ? "bg-primary/10 border-primary/40 text-primary shadow-[0_0_15px_rgba(59,130,246,0.3)]" 
                                             : "bg-slate-50 dark:bg-[#1C1E22] border-slate-200 dark:border-white/10 text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white"
@@ -1242,13 +1294,19 @@ export default function PracticeSession() {
                                 >
                                     <Timeline 
                                         className={clsx(
-                                            "w-4 h-4 sm:w-5 sm:h-5 transition-all duration-300", 
+                                            "w-3.5 h-3.5 sm:w-5 sm:h-5 shrink-0 transition-all duration-300", 
                                             isPhaseMode && "scale-110 animate-pulse drop-shadow-[0_0_8px_currentColor]"
                                         )} 
-                                    /> 
+                                    />
+                                    <span className={clsx(
+                                        "sm:hidden text-[10px] font-bold uppercase tracking-wider leading-none",
+                                        isPhaseMode ? "text-primary" : "text-slate-500 dark:text-gray-400"
+                                    )}>
+                                        {isPhaseMode ? "Phase On" : "No Phase"}
+                                    </span>
                                 </button>
                                 <span className={clsx(
-                                    "text-[8px] sm:text-[9px] font-bold uppercase tracking-widest select-none transition-colors duration-300 whitespace-pre-line text-center block", 
+                                    "hidden sm:block text-[9px] font-bold uppercase tracking-widest select-none transition-colors duration-300 whitespace-pre-line text-center", 
                                     isPhaseMode ? "text-primary drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]" : "text-slate-400 dark:text-gray-500"
                                 )}>
                                     {isPhaseMode ? "Phase\nTracking" : "No Phase\nTracking"}
@@ -1259,7 +1317,7 @@ export default function PracticeSession() {
 
                     <AnimatePresence>
                         {(state === 'PRE_INSPECTION' || state === 'STOPPED') && !isManualMode && (
-                            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute bottom-4 sm:bottom-6 inset-x-0 mx-auto flex justify-center text-slate-500 dark:text-gray-400 text-xs sm:text-sm font-medium whitespace-nowrap z-10 pointer-events-none">
+                            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute bottom-14 sm:bottom-6 inset-x-0 mx-auto flex justify-center text-slate-500 dark:text-gray-400 text-xs sm:text-sm font-medium whitespace-nowrap z-10 pointer-events-none">
                                 <span className="hidden sm:inline">Hold space to start</span>
                                 <span className="inline sm:hidden">Touch and hold to start</span>
                             </motion.div>
@@ -1324,7 +1382,14 @@ export default function PracticeSession() {
                         ) : (
                             <>
                                 <motion.div
-                                    className={clsx("font-display font-bold tabular-nums tracking-tighter transition-colors duration-200 leading-none", getTimerColor(), state === 'INSPECTION' ? 'text-[8rem] sm:text-[12rem] lg:text-[16rem]' : 'text-[5rem] sm:text-[7rem] lg:text-[14rem]')}
+                                    ref={timerDisplayRef}
+                                    className={clsx(
+                                        "font-mono font-bold tabular-nums tracking-tight transition-colors duration-200 leading-none select-none max-w-full text-center",
+                                        getTimerColor(),
+                                        state === 'INSPECTION'
+                                            ? 'text-[clamp(4.25rem,11vw,8.5rem)] xl:text-[clamp(5rem,10vw,9.5rem)]'
+                                            : 'text-[clamp(2.75rem,6.5vw,5.25rem)] xl:text-[clamp(3.25rem,5.5vw,5.75rem)]'
+                                    )}
                                     style={{ fontVariantNumeric: 'tabular-nums' }}
                                 >
                                     {state === 'INSPECTION' ? inspectionTime : state === 'PRE_INSPECTION_HOLD' ? '0' : formatTime(getDisplayTime())}
@@ -1337,12 +1402,15 @@ export default function PracticeSession() {
                     <canvas ref={confettiCanvasRef} className="pointer-events-none absolute inset-0 w-full h-full z-[9999]" />
                 </div>
 
-                {renderStats("grid grid-cols-6 gap-1 sm:gap-2 mt-4 lg:hidden w-full px-0.5 py-0.5", "p-1 sm:p-2 min-w-0 w-full glass-flat")}
+                {renderScramblePreviewCard("lg:hidden mt-4")}
+                {renderStats("grid grid-cols-3 gap-2 mt-3 lg:hidden w-full px-0.5 py-0.5", "p-2.5 sm:p-2 min-w-0 w-full glass-flat")}
             </div>
 
-            <div className="w-full lg:w-96 flex flex-col gap-5 sm:gap-6 shrink-0 lg:h-full">
+            <div className="w-full lg:w-96 flex flex-col gap-3 sm:gap-4 shrink-0 lg:h-full lg:min-h-0">
+                {renderScramblePreviewCard("hidden lg:block")}
                 {renderStats("hidden lg:grid grid-cols-3 gap-3 shrink-0", "p-2.5")}
-                <div className="glass-panel p-0 flex-1 flex flex-col overflow-hidden min-h-[280px] lg:h-[500px] lg:min-h-0 w-full text-left">
+
+                <div className="glass-panel p-0 flex-1 flex flex-col overflow-hidden min-h-[260px] lg:min-h-0 w-full text-left">
                     <div className="flex justify-between items-center min-h-[56px] px-4 py-2.5 gap-3 border-b border-slate-200 dark:border-white/5 bg-slate-50/50 dark:bg-white/[0.01] w-full shrink-0 select-none">
                         <div className="flex items-center gap-2">
                             <div className="relative flex items-center session-dropdown-container" ref={sessionDropdownRef}>
@@ -1397,7 +1465,7 @@ export default function PracticeSession() {
                                 })() : '--'}
                             </span>
                             <span className="text-[10px] font-mono font-bold text-slate-400 dark:text-gray-500 bg-slate-100 dark:bg-white/[0.04] px-2 py-0.5 rounded-full border border-slate-200/50 dark:border-white/5">
-                                {solves.length} {solves.length === 1 ? 'solve' : 'solves'}
+                                {solves.length}
                             </span>
                         </div>
                     </div>

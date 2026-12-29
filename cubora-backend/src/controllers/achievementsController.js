@@ -3,6 +3,7 @@ const SolveHistory = require('../models/SolveHistory');
 const CubeScan = require('../models/CubeScan');
 const User = require('../models/User');
 const mongoose = require('mongoose');
+const { getPublicError } = require('../utils/safeError');
 
 // BADGE METADATA GROUPS & TIERS
 const BADGE_GROUPS = [
@@ -128,14 +129,16 @@ const BADGE_GROUPS = [
   }
 ];
 
-// FLATTENED LIST FOR ROUTE MAPPINGS
+const TIER_RANK = { Bronze: 1, Silver: 2, Gold: 3, Emerald: 4, Diamond: 5, Ruby: 6 };
+
 const ALL_BADGES = [];
-BADGE_GROUPS.forEach(g => {
-  g.tiers.forEach(tier => {
+BADGE_GROUPS.forEach((g) => {
+  g.tiers.forEach((tier) => {
     ALL_BADGES.push({
       id: `${g.group}-${tier.name.toLowerCase()}`,
       title: `${g.title} (${tier.name})`,
-      description: `${g.description} Requires: ${tier.label || (tier.target + ' Solves')}.`,
+      trackName: g.title,
+      description: `${g.description} Requires: ${tier.label || tier.target + ' Solves'}.`,
       icon: g.icon,
       category: g.category,
       group: g.group,
@@ -145,184 +148,216 @@ BADGE_GROUPS.forEach(g => {
   });
 });
 
+function badgeQualifies(badge, metrics) {
+  switch (badge.group) {
+    case 'solves-marathon': return metrics.totalSolves >= badge.target;
+    case 'speed-frontier': return metrics.bestTimeSec !== null && metrics.bestTimeSec <= badge.target;
+    case 'consistency-grind': return metrics.currentStreak >= badge.target;
+    case 'fingertrick-maestro': return metrics.bestTps >= badge.target;
+    case 'session-marathoner': return metrics.maxSessionSolves >= badge.target;
+    case 'flawless-execution': return metrics.maxCleanStreak >= badge.target;
+    case 'visionary-scanner': return metrics.totalScans >= badge.target;
+    case 'gladiator-arena': return metrics.totalWins >= badge.target;
+    default: return false;
+  }
+}
+
+async function computeUserBadgeMetrics(userId, solve = null, outlierRatio = 0.20) {
+  const user = await User.findById(userId);
+  if (!user) return null;
+
+  const solves = await SolveHistory.find({
+    user: userId,
+    isDeleted: false,
+    verificationStatus: { $ne: 'flagged' },
+    isManual: { $ne: true }
+  }).sort({ date: 1 });
+
+  const nonCheatSolves = solves.filter((s) => s.penalty !== 'DNF');
+
+  let rollingAvg = 0;
+  if (nonCheatSolves.length > 0) {
+    const previousSolves = solve
+      ? nonCheatSolves.filter((s) => s._id.toString() !== solve._id.toString())
+      : nonCheatSolves;
+    const recentSolves = (previousSolves.length > 0 ? previousSolves : nonCheatSolves).slice(-20);
+    const sum = recentSolves.reduce((acc, s) => acc + s.timeMs + (s.penalty === '+2' ? 2000 : 0), 0);
+    rollingAvg = sum / recentSolves.length;
+  }
+
+  // Strict Anti-Cheat Gate when evaluating a newly submitted solve
+  const isAnomalousSolve = Boolean(
+    solve &&
+      (solve.verificationStatus === 'flagged' ||
+        solve.isManual === true ||
+        (rollingAvg > 0 && solve.timeMs < 0.20 * rollingAvg))
+  );
+
+  const validSpeedSolves = nonCheatSolves.filter(
+    (s) => !(rollingAvg > 0 && s.timeMs < outlierRatio * rollingAvg)
+  );
+  const validTimes = validSpeedSolves.map((s) => s.timeMs + (s.penalty === '+2' ? 2000 : 0));
+
+  const bestTimeMs = validTimes.length > 0 ? Math.min(...validTimes) : null;
+  const bestTimeSec = bestTimeMs ? parseFloat((bestTimeMs / 1000).toFixed(3)) : null;
+  const bestTps = bestTimeMs ? parseFloat((50 / (bestTimeMs / 1000)).toFixed(2)) : 0;
+
+  const sessionCounts = await SolveHistory.aggregate([
+    {
+      $match: {
+        user: new mongoose.Types.ObjectId(String(userId)),
+        isDeleted: false,
+        verificationStatus: { $ne: 'flagged' },
+        isManual: { $ne: true }
+      }
+    },
+    { $group: { _id: '$sessionId', count: { $sum: 1 } } }
+  ]);
+  const maxSessionSolves = sessionCounts.length > 0 ? Math.max(...sessionCounts.map((s) => s.count)) : 0;
+
+  let maxCleanStreak = 0;
+  let currentCleanStreak = 0;
+  for (const s of solves) {
+    if (s.penalty === 'None') {
+      currentCleanStreak++;
+      if (currentCleanStreak > maxCleanStreak) maxCleanStreak = currentCleanStreak;
+    } else {
+      currentCleanStreak = 0;
+    }
+  }
+
+  let currentStreak = 0;
+  const uniqueDays = new Set(solves.map((s) => new Date(s.date).toDateString()));
+  const today = new Date();
+  for (let i = 0; i < 365; i++) {
+    const checkDate = new Date();
+    checkDate.setDate(today.getDate() - i);
+    if (uniqueDays.has(checkDate.toDateString())) {
+      currentStreak++;
+    } else if (i > 0) {
+      break;
+    }
+  }
+
+  const totalScans = await CubeScan.countDocuments({ user: userId });
+  const totalWins = user.multiplayerWins || 0;
+
+  return {
+    user,
+    isAnomalousSolve,
+    metrics: {
+      totalSolves: solves.length,
+      bestTimeSec,
+      bestTps,
+      maxSessionSolves,
+      maxCleanStreak,
+      currentStreak,
+      totalScans,
+      totalWins
+    }
+  };
+}
+
+// Reusable helper for migration script & evaluators
+async function computeEarnedBadges(userId, solve = null, outlierRatio = 0.20) {
+  const data = await computeUserBadgeMetrics(userId, solve, outlierRatio);
+  if (!data) return { user: null, isAnomalousSolve: false, qualifyingBadges: [], metrics: null };
+  const qualifyingBadges = ALL_BADGES.filter((b) => badgeQualifies(b, data.metrics));
+  return {
+    user: data.user,
+    isAnomalousSolve: data.isAnomalousSolve,
+    qualifyingBadges,
+    metrics: data.metrics
+  };
+}
+
+// Atomic upsert helper — returns true ONLY when a brand-new Achievement document was inserted
+async function upsertAchievementIfNew(userId, badge) {
+  try {
+    const res = await Achievement.updateOne(
+      { user: userId, badgeId: badge.id },
+      {
+        $setOnInsert: {
+          user: userId,
+          badgeId: badge.id,
+          tier: badge.tier,
+          title: badge.title,
+          category: badge.category || 'General',
+          progress: badge.target || 1,
+          unlockedAt: new Date()
+        }
+      },
+      { upsert: true }
+    );
+    return Boolean(res && res.upsertedCount > 0);
+  } catch (err) {
+    if (err && err.code === 11000) {
+      return false;
+    }
+    throw err;
+  }
+}
+
+// Keep highest tier per track when multiple tiers unlock in a single evaluation
+function collapseHighestPerTrack(items) {
+  const map = new Map();
+  for (const item of items) {
+    const existing = map.get(item.trackName);
+    if (!existing || (TIER_RANK[item.tier] || 0) > (TIER_RANK[existing.tier] || 0)) {
+      map.set(item.trackName, item);
+    }
+  }
+  return Array.from(map.values());
+}
+
 // @desc    Get all user achievements (locked & unlocked status)
 // @route   GET /api/achievements
 // @access  Private
 exports.getAchievements = async (req, res) => {
   try {
     const userId = req.user.id;
-    const user = await User.findById(userId);
-    if (!user) {
+    const data = await computeUserBadgeMetrics(userId, null, 0.50);
+    if (!data) {
       return res.status(404).json({ success: false, error: 'User not found' });
     }
 
-    const unlocked = await Achievement.find({ user: userId });
-    const unlockedIds = new Set(unlocked.map(a => a.badgeId));
+    const { metrics } = data;
+    const unlockedDocs = await Achievement.find({ user: userId }).lean();
+    const unlockedMap = new Map(unlockedDocs.map((a) => [a.badgeId, a]));
 
-    // Calculate metrics strictly from non-flagged and non-manual solves
-    const solves = await SolveHistory.find({
-      user: userId,
-      isDeleted: false,
-      verificationStatus: { $ne: 'flagged' },
-      isManual: { $ne: true }
-    }).sort({ date: 1 });
-    const totalSolves = solves.length;
-    
-    const validSolvesForAvg = solves.filter(s => s.penalty !== 'DNF');
-    let rollingAvg = 0;
-    if (validSolvesForAvg.length > 0) {
-      const recentSolves = validSolvesForAvg.slice(-20);
-      const sum = recentSolves.reduce((acc, s) => acc + s.timeMs + (s.penalty === '+2' ? 2000 : 0), 0);
-      rollingAvg = sum / recentSolves.length;
-    }
-
-    const validSolves = solves.filter(s =>
-      s.penalty !== 'DNF' && !(rollingAvg > 0 && s.timeMs < 0.50 * rollingAvg)
-    );
-    const validTimes = validSolves.map(s => s.timeMs + (s.penalty === '+2' ? 2000 : 0));
-    
-    // 1. Best Single Solve
-    const bestTimeMs = validTimes.length > 0 ? Math.min(...validTimes) : null;
-    const bestTimeSec = bestTimeMs ? parseFloat((bestTimeMs / 1000).toFixed(3)) : null;
-
-    // 2. Best TPS
-    const bestTps = bestTimeMs ? parseFloat((50 / (bestTimeMs / 1000)).toFixed(2)) : 0;
-
-    // 3. Max session solves
-    const sessionCounts = await SolveHistory.aggregate([
-      { $match: { user: new mongoose.Types.ObjectId(userId), isDeleted: false, verificationStatus: { $ne: 'flagged' }, isManual: { $ne: true } } },
-      { $group: { _id: "$sessionId", count: { $sum: 1 } } }
-    ]);
-    const maxSessionSolves = sessionCounts.length > 0 ? Math.max(...sessionCounts.map(s => s.count)) : 0;
-
-    // 4. Max clean streak
-    let maxCleanStreak = 0;
-    let currentCleanStreak = 0;
-    for (const solve of solves) {
-      if (solve.penalty === 'None') {
-        currentCleanStreak++;
-        if (currentCleanStreak > maxCleanStreak) {
-          maxCleanStreak = currentCleanStreak;
+    // Silently backfill any genuinely earned missing badge documents
+    for (const badge of ALL_BADGES) {
+      if (badgeQualifies(badge, metrics) && !unlockedMap.has(badge.id)) {
+        const inserted = await upsertAchievementIfNew(userId, badge);
+        if (inserted) {
+          unlockedMap.set(badge.id, { badgeId: badge.id, unlockedAt: new Date() });
         }
-      } else {
-        currentCleanStreak = 0;
       }
     }
 
-    // 5. Streak calculation (from history)
-    let currentStreak = 0;
-    const uniqueDays = new Set(solves.map(s => new Date(s.date).toDateString()));
-    const today = new Date();
-    for (let i = 0; i < 365; i++) {
-      const checkDate = new Date();
-      checkDate.setDate(today.getDate() - i);
-      if (uniqueDays.has(checkDate.toDateString())) {
-        currentStreak++;
-      } else if (i > 0) {
-        break;
-      }
-    }
-
-    // 6. Scans count
-    const totalScans = await CubeScan.countDocuments({ user: userId });
-
-    // 7. Arena wins
-    const totalWins = user.multiplayerWins || 0;
-
-    const achievementsList = ALL_BADGES.map(badge => {
+    const achievementsList = ALL_BADGES.map((badge) => {
       let userValue = 0;
-
       switch (badge.group) {
-        case 'solves-marathon':
-          userValue = totalSolves;
-          break;
-        case 'speed-frontier':
-          userValue = bestTimeSec ? bestTimeSec : 0;
-          break;
-        case 'consistency-grind':
-          userValue = currentStreak;
-          break;
-        case 'fingertrick-maestro':
-          userValue = bestTps;
-          break;
-        case 'session-marathoner':
-          userValue = maxSessionSolves;
-          break;
-        case 'flawless-execution':
-          userValue = maxCleanStreak;
-          break;
-        case 'visionary-scanner':
-          userValue = totalScans;
-          break;
-        case 'gladiator-arena':
-          userValue = totalWins;
-          break;
+        case 'solves-marathon': userValue = metrics.totalSolves; break;
+        case 'speed-frontier': userValue = metrics.bestTimeSec || 0; break;
+        case 'consistency-grind': userValue = metrics.currentStreak; break;
+        case 'fingertrick-maestro': userValue = metrics.bestTps; break;
+        case 'session-marathoner': userValue = metrics.maxSessionSolves; break;
+        case 'flawless-execution': userValue = metrics.maxCleanStreak; break;
+        case 'visionary-scanner': userValue = metrics.totalScans; break;
+        case 'gladiator-arena': userValue = metrics.totalWins; break;
       }
 
-      // Auto-award: check if user qualifies but hasn't been awarded yet
-      let qualifies = false;
-      switch (badge.group) {
-        case 'solves-marathon':
-          qualifies = totalSolves >= badge.target;
-          break;
-        case 'speed-frontier':
-          qualifies = bestTimeSec !== null && bestTimeSec <= badge.target;
-          break;
-        case 'consistency-grind':
-          qualifies = currentStreak >= badge.target;
-          break;
-        case 'fingertrick-maestro':
-          qualifies = bestTps >= badge.target;
-          break;
-        case 'session-marathoner':
-          qualifies = maxSessionSolves >= badge.target;
-          break;
-        case 'flawless-execution':
-          qualifies = maxCleanStreak >= badge.target;
-          break;
-        case 'visionary-scanner':
-          qualifies = totalScans >= badge.target;
-          break;
-        case 'gladiator-arena':
-          qualifies = totalWins >= badge.target;
-          break;
-      }
+      const unlockedRecord = unlockedMap.get(badge.id);
+      const isUnlocked = Boolean(unlockedRecord);
 
-      if (qualifies && !unlockedIds.has(badge.id)) {
-        // Award on-the-fly
-        Achievement.create({
-          user: userId,
-          badgeId: badge.id,
-          achievementId: badge.id,
-          title: badge.title,
-          category: badge.category || 'General',
-          progress: badge.target || 1,
-          unlockedAt: new Date()
-        }).catch(err => {
-          console.error('Failed to auto-create achievement document:', err.message);
-        });
-        unlockedIds.add(badge.id);
-      }
-
-      const isUnlocked = unlockedIds.has(badge.id);
-
-      // Calculate progress value relative to target
       let progress = 0;
-      const progressTarget = badge.target;
-
       if (badge.group === 'speed-frontier') {
-        if (isUnlocked) {
-          progress = progressTarget;
-        } else if (userValue > 0) {
-          progress = parseFloat(((progressTarget / userValue) * progressTarget).toFixed(2));
-        } else {
-          progress = 0;
-        }
+        if (isUnlocked) progress = badge.target;
+        else if (userValue > 0) progress = parseFloat(((badge.target / userValue) * badge.target).toFixed(2));
       } else {
-        progress = Math.min(userValue, progressTarget);
+        progress = Math.min(userValue, badge.target);
       }
-
-      const unlockedRecord = unlocked.find(a => a.badgeId === badge.id);
 
       return {
         id: badge.id,
@@ -333,340 +368,126 @@ exports.getAchievements = async (req, res) => {
         isUnlocked,
         unlockedAt: unlockedRecord ? unlockedRecord.unlockedAt : null,
         progress,
-        progressTarget
+        progressTarget: badge.target
       };
     });
 
     res.status(200).json({ success: true, data: achievementsList });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
-// HELPER FOR REAL-TIME ACHIEVEMENT TRIGGERS
+// REAL-TIME ACHIEVEMENT EVALUATOR — strictly notifies ONLY for badges newly inserted into MongoDB
 exports.evaluateAchievements = async (userId, solve = null) => {
   try {
-    const user = await User.findById(userId);
-    if (!user) return { newUnlocks: [], newNotifications: [] };
-
-    // Query non-flagged, non-manual solves for rolling average & stats evaluation
-    const solves = await SolveHistory.find({
-      user: userId,
-      isDeleted: false,
-      verificationStatus: { $ne: 'flagged' },
-      isManual: { $ne: true }
-    }).sort({ date: 1 });
-
-    const nonCheatSolves = solves.filter(s => s.penalty !== 'DNF');
-
-    let rollingAvg = 0;
-    if (nonCheatSolves.length > 0) {
-      const previousSolves = solve
-        ? nonCheatSolves.filter(s => s._id.toString() !== solve._id.toString())
-        : nonCheatSolves;
-      const recentSolves = (previousSolves.length > 0 ? previousSolves : nonCheatSolves).slice(-20);
-      const sum = recentSolves.reduce((acc, s) => acc + s.timeMs + (s.penalty === '+2' ? 2000 : 0), 0);
-      rollingAvg = sum / recentSolves.length;
+    const { user, isAnomalousSolve, qualifyingBadges } = await computeEarnedBadges(userId, solve, 0.20);
+    if (!user || isAnomalousSolve || qualifyingBadges.length === 0) {
+      return { newUnlocks: [], newNotifications: [] };
     }
 
-    // Strict Anti-Cheat Gate: completely return early if solve is flagged, manual, or anomalous
-    if (solve) {
-      const isFlagged = solve.verificationStatus === 'flagged';
-      const isManual = solve.isManual === true;
-      const isSuspicious = rollingAvg > 0 && solve.timeMs < 0.20 * rollingAvg;
-
-      if (isFlagged || isManual || isSuspicious) {
-        return { newUnlocks: [], newNotifications: [] };
+    const newlyInserted = [];
+    for (const badge of qualifyingBadges) {
+      const inserted = await upsertAchievementIfNew(userId, badge);
+      if (inserted) {
+        newlyInserted.push({
+          id: badge.id,
+          title: badge.title,
+          tier: badge.tier,
+          trackName: badge.trackName
+        });
       }
     }
 
-    const Notification = require('../models/Notification');
-    const unlocked = await Achievement.find({ user: userId });
-    const unlockedIds = new Set(unlocked.flatMap(a => [a.badgeId, a.achievementId].filter(Boolean)));
-    
-    const existingNotifications = await Notification.find({
-      $or: [{ recipient: userId }, { user: userId }],
-      type: 'achievement'
-    });
-    const notifiedContents = existingNotifications.map(n => n.content || '');
-    const newUnlocks = [];
-
-    const checkAndAward = async (badgeId, title) => {
-      const badge = ALL_BADGES.find(b => b.id === badgeId);
-      const isAlreadyUnlockedInDb = unlockedIds.has(badgeId);
-
-      if (!isAlreadyUnlockedInDb) {
-        try {
-          await Achievement.create({
-            user: userId,
-            badgeId: badgeId,
-            achievementId: badgeId,
-            title: title,
-            category: badge ? badge.category : 'General',
-            progress: badge ? badge.target : 1,
-            unlockedAt: new Date()
-          });
-          unlockedIds.add(badgeId);
-        } catch (aErr) {
-          console.error('Failed to create achievement document:', aErr.message);
-        }
-      }
-
-      const trackName = badge ? badge.title.split(' (')[0] : title;
-      const tierName = badge ? badge.tier : '';
-      const hasBeenNotified = notifiedContents.some(c => c.includes(trackName) && c.includes(tierName));
-
-      if (!isAlreadyUnlockedInDb || !hasBeenNotified) {
-        if (!newUnlocks.some(u => u.id === badgeId)) {
-          newUnlocks.push({
-            id: badgeId,
-            title: badge ? badge.title : title,
-            tier: tierName,
-            trackName
-          });
-        }
-      }
-    };
-
-    const totalSolves = solves.length;
-
-    const validSpeedSolves = nonCheatSolves.filter(s =>
-      !(rollingAvg > 0 && s.timeMs < 0.20 * rollingAvg)
-    );
-
-    const validTimes = validSpeedSolves.map(s => s.timeMs + (s.penalty === '+2' ? 2000 : 0));
-    
-    const bestTimeMs = validTimes.length > 0 ? Math.min(...validTimes) : null;
-    const bestTimeSec = bestTimeMs ? parseFloat((bestTimeMs / 1000).toFixed(3)) : null;
-    const bestTps = bestTimeMs ? parseFloat((50 / (bestTimeMs / 1000)).toFixed(2)) : 0;
-
-    const sessionCounts = await SolveHistory.aggregate([
-      { $match: { user: new mongoose.Types.ObjectId(userId), isDeleted: false, verificationStatus: { $ne: 'flagged' }, isManual: { $ne: true } } },
-      { $group: { _id: "$sessionId", count: { $sum: 1 } } }
-    ]);
-    const maxSessionSolves = sessionCounts.length > 0 ? Math.max(...sessionCounts.map(s => s.count)) : 0;
-
-    let maxCleanStreak = 0;
-    let currentCleanStreak = 0;
-    for (const solveItem of solves) {
-      if (solveItem.penalty === 'None') {
-        currentCleanStreak++;
-        if (currentCleanStreak > maxCleanStreak) {
-          maxCleanStreak = currentCleanStreak;
-        }
-      } else {
-        currentCleanStreak = 0;
-      }
+    if (newlyInserted.length === 0) {
+      return { newUnlocks: [], newNotifications: [] };
     }
 
-    let currentStreak = 0;
-    const uniqueDays = new Set(solves.map(s => new Date(s.date).toDateString()));
-    const today = new Date();
-    for (let i = 0; i < 365; i++) {
-      const checkDate = new Date();
-      checkDate.setDate(today.getDate() - i);
-      if (uniqueDays.has(checkDate.toDateString())) {
-        currentStreak++;
-      } else if (i > 0) {
-        break;
-      }
-    }
-
-    const totalScans = await CubeScan.countDocuments({ user: userId });
-    const totalWins = user.multiplayerWins || 0;
-
-    // Check all badges
-    for (const badge of ALL_BADGES) {
-      let qualifies = false;
-      
-      switch (badge.group) {
-        case 'solves-marathon':
-          qualifies = totalSolves >= badge.target;
-          break;
-        case 'speed-frontier':
-          qualifies = bestTimeSec !== null && bestTimeSec <= badge.target;
-          break;
-        case 'consistency-grind':
-          qualifies = currentStreak >= badge.target;
-          break;
-        case 'fingertrick-maestro':
-          qualifies = bestTps >= badge.target;
-          break;
-        case 'session-marathoner':
-          qualifies = maxSessionSolves >= badge.target;
-          break;
-        case 'flawless-execution':
-          qualifies = maxCleanStreak >= badge.target;
-          break;
-        case 'visionary-scanner':
-          qualifies = totalScans >= badge.target;
-          break;
-        case 'gladiator-arena':
-          qualifies = totalWins >= badge.target;
-          break;
-      }
-
-      if (qualifies) {
-        await checkAndAward(badge.id, badge.title);
-      }
-    }
-
-    // Filter unlockedTiers so that if a user hits multiple tiers in the same track during one solve, keep ONLY the highest tier
-    const TIER_RANK = { 'Bronze': 1, 'Silver': 2, 'Gold': 3, 'Emerald': 4, 'Diamond': 5, 'Ruby': 6 };
-    const unlockedTiersMap = new Map();
-    for (const item of newUnlocks) {
-      const existing = unlockedTiersMap.get(item.trackName);
-      if (!existing) {
-        unlockedTiersMap.set(item.trackName, item);
-      } else {
-        const existingRank = TIER_RANK[existing.tier] || 0;
-        const currentRank = TIER_RANK[item.tier] || 0;
-        if (currentRank > existingRank) {
-          unlockedTiersMap.set(item.trackName, item);
-        }
-      }
-    }
-    const unlockedTiers = Array.from(unlockedTiersMap.values());
-
+    const unlockedTiers = collapseHighestPerTrack(newlyInserted);
     const createdNotifications = [];
+    const { createNotification } = require('./notificationController');
+
     if (unlockedTiers.length === 1) {
-      const { createNotification } = require('./notificationController');
       const item = unlockedTiers[0];
       const notifDoc = await createNotification({
         recipient: userId,
-        user: userId,
         type: 'achievement',
-        title: 'TROPHY UNLOCKED!',
-        content: `You reached ${item.tier} in ${item.trackName}!`,
-        unread: true,
-        solve: solve ? solve._id : null,
-        solveId: solve ? solve._id : null,
-        createdAt: new Date()
+        title: 'Trophy Unlocked',
+        content: `Reached ${item.tier} in ${item.trackName}.`,
+        dedupeKey: `ach:${item.id}`,
+        route: '/profile',
+        solve: solve ? solve._id : undefined,
+        unread: true
       });
-      if (notifDoc) {
-        createdNotifications.push(notifDoc);
-      }
+      if (notifDoc) createdNotifications.push(notifDoc);
     } else if (unlockedTiers.length > 1) {
-      const { createNotification } = require('./notificationController');
-      const trackSummary = unlockedTiers.map(t => `${t.trackName} (${t.tier})`).join(', ');
+      const sortedIds = unlockedTiers.map((t) => t.id).sort();
+      const n = unlockedTiers.length;
+      const content =
+        n === 2
+          ? `${unlockedTiers[0].trackName} and ${unlockedTiers[1].trackName} unlocked — view in Trophy Case.`
+          : `${unlockedTiers[0].trackName}, ${unlockedTiers[1].trackName} + ${n - 2} more unlocked — view in Trophy Case.`;
+
       const notifDoc = await createNotification({
         recipient: userId,
-        user: userId,
         type: 'achievement',
-        title: `${unlockedTiers.length} TROPHIES UNLOCKED!`,
-        content: `New tiers reached: ${trackSummary}.`,
-        unread: true,
-        solve: solve ? solve._id : null,
-        solveId: solve ? solve._id : null,
-        createdAt: new Date()
+        title: `${n} Trophies Unlocked`,
+        content,
+        dedupeKey: `ach_batch:${sortedIds.join(',')}`,
+        route: '/profile',
+        solve: solve ? solve._id : undefined,
+        unread: true
       });
-      if (notifDoc) {
-        createdNotifications.push(notifDoc);
-      }
+      if (notifDoc) createdNotifications.push(notifDoc);
     }
 
-    return { newUnlocks, newNotifications: createdNotifications };
+    return { newUnlocks: newlyInserted, newNotifications: createdNotifications };
   } catch (error) {
     console.error('Error evaluating achievements:', error);
     return { newUnlocks: [], newNotifications: [] };
   }
 };
 
-// HELPER FOR RECALCULATING & REVERTING ACHIEVEMENTS ON SOLVE DELETION
-exports.recalculateUserAchievements = async (userId) => {
+// Solve-driven achievement groups that should be pruned when a solve is deleted
+const SOLVE_BASED_GROUPS = new Set([
+  'solves-marathon',
+  'speed-frontier',
+  'consistency-grind',
+  'fingertrick-maestro',
+  'session-marathoner',
+  'flawless-execution'
+]);
+
+// PRUNE UNEARNED SOLVE-BASED ACHIEVEMENTS ON SOLVE DELETION (preserves non-solve tracks)
+const pruneUnearnedAchievements = async (userId) => {
   try {
-    const user = await User.findById(userId);
-    if (!user) return;
+    const { user, qualifyingBadges } = await computeEarnedBadges(userId, null, 0.50);
+    if (!user) return 0;
 
-    const solves = await SolveHistory.find({
-      user: userId,
-      isDeleted: false,
-      verificationStatus: { $ne: 'flagged' },
-      isManual: { $ne: true }
-    }).sort({ date: 1 });
+    const qualifyingIds = new Set(qualifyingBadges.map((b) => b.id));
+    const existingAchievements = await Achievement.find({ user: userId }).lean();
+    let prunedCount = 0;
 
-    const totalSolves = solves.length;
-    const nonCheatSolves = solves.filter(s => s.penalty !== 'DNF');
-
-    let rollingAvg = 0;
-    if (nonCheatSolves.length > 0) {
-      const recentSolves = nonCheatSolves.slice(-20);
-      const sum = recentSolves.reduce((acc, s) => acc + s.timeMs + (s.penalty === '+2' ? 2000 : 0), 0);
-      rollingAvg = sum / recentSolves.length;
-    }
-
-    const validSpeedSolves = nonCheatSolves.filter(s =>
-      !(rollingAvg > 0 && s.timeMs < 0.50 * rollingAvg)
-    );
-
-    const validTimes = validSpeedSolves.map(s => s.timeMs + (s.penalty === '+2' ? 2000 : 0));
-    const bestTimeMs = validTimes.length > 0 ? Math.min(...validTimes) : null;
-    const bestTimeSec = bestTimeMs ? parseFloat((bestTimeMs / 1000).toFixed(3)) : null;
-    const bestTps = bestTimeMs ? parseFloat((50 / (bestTimeMs / 1000)).toFixed(2)) : 0;
-
-    const sessionCounts = await SolveHistory.aggregate([
-      { $match: { user: new mongoose.Types.ObjectId(userId), isDeleted: false, verificationStatus: { $ne: 'flagged' }, isManual: { $ne: true } } },
-      { $group: { _id: "$sessionId", count: { $sum: 1 } } }
-    ]);
-    const maxSessionSolves = sessionCounts.length > 0 ? Math.max(...sessionCounts.map(s => s.count)) : 0;
-
-    let maxCleanStreak = 0;
-    let currentCleanStreak = 0;
-    for (const solveItem of solves) {
-      if (solveItem.penalty === 'None') {
-        currentCleanStreak++;
-        if (currentCleanStreak > maxCleanStreak) {
-          maxCleanStreak = currentCleanStreak;
-        }
-      } else {
-        currentCleanStreak = 0;
-      }
-    }
-
-    let currentStreak = 0;
-    const uniqueDays = new Set(solves.map(s => new Date(s.date).toDateString()));
-    const today = new Date();
-    for (let i = 0; i < 365; i++) {
-      const checkDate = new Date();
-      checkDate.setDate(today.getDate() - i);
-      if (uniqueDays.has(checkDate.toDateString())) {
-        currentStreak++;
-      } else if (i > 0) {
-        break;
-      }
-    }
-
-    const totalScans = await CubeScan.countDocuments({ user: userId });
-    const totalWins = user.multiplayerWins || 0;
-
-    // Evaluate all badges against current valid solves
-    // For any achievement in DB that no longer meets its target threshold, purge it from DB
-    const existingAchievements = await Achievement.find({ user: userId });
     for (const ach of existingAchievements) {
-      const bId = ach.badgeId || ach.achievementId;
-      const badge = ALL_BADGES.find(b => b.id === bId);
-      if (!badge) continue;
+      const badge = ALL_BADGES.find((b) => b.id === ach.badgeId);
+      if (!badge || !SOLVE_BASED_GROUPS.has(badge.group)) continue;
 
-      let qualifies = false;
-      switch (badge.group) {
-        case 'solves-marathon': qualifies = totalSolves >= badge.target; break;
-        case 'speed-frontier': qualifies = bestTimeSec !== null && bestTimeSec <= badge.target; break;
-        case 'consistency-grind': qualifies = currentStreak >= badge.target; break;
-        case 'fingertrick-maestro': qualifies = bestTps >= badge.target; break;
-        case 'session-marathoner': qualifies = maxSessionSolves >= badge.target; break;
-        case 'flawless-execution': qualifies = maxCleanStreak >= badge.target; break;
-        case 'visionary-scanner': qualifies = totalScans >= badge.target; break;
-        case 'gladiator-arena': qualifies = totalWins >= badge.target; break;
-      }
-
-      if (!qualifies) {
-        await Achievement.deleteMany({
-          user: userId,
-          $or: [{ badgeId: badge.id }, { achievementId: badge.id }]
-        });
+      if (!qualifyingIds.has(badge.id)) {
+        const res = await Achievement.deleteMany({ user: userId, badgeId: badge.id });
+        prunedCount += res.deletedCount || 0;
       }
     }
+
+    return prunedCount;
   } catch (err) {
-    console.error('Error recalculating achievements on solve deletion:', err);
+    console.error('Error pruning unearned achievements:', err);
+    return 0;
   }
 };
+
+exports.pruneUnearnedAchievements = pruneUnearnedAchievements;
+exports.recalculateUserAchievements = pruneUnearnedAchievements;
+exports.ALL_BADGES = ALL_BADGES;
+exports.TIER_RANK = TIER_RANK;
+exports.computeEarnedBadges = computeEarnedBadges;
+exports.collapseHighestPerTrack = collapseHighestPerTrack;

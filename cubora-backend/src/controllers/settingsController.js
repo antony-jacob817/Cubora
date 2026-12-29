@@ -1,4 +1,5 @@
 const UserSettings = require('../models/UserSettings');
+const { getPublicError } = require('../utils/safeError');
 
 // @desc    Get user dashboard and timer settings
 // @route   GET /api/settings
@@ -21,7 +22,7 @@ exports.getSettings = async (req, res) => {
 
     res.status(200).json({ success: true, data: settings });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };
 
@@ -49,6 +50,6 @@ exports.updateSettings = async (req, res) => {
 
     res.status(200).json({ success: true, data: settings });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };

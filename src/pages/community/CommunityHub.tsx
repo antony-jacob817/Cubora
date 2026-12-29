@@ -1,45 +1,28 @@
-﻿import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
+import { API_BASE_URL } from '@/utils/api';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    MessageSquare, Heart, Share2, Trophy, Edit2, Crown,
+    MessageSquare, Heart, Share2, Trophy, Edit2,
     Flame, Star, Globe, CheckCircle2, Lock, AlertCircle,
     Clock, Award, Loader2, Target, Timer, X, Check,
-    Plus, Trash2, Brain, ChevronDown, ChevronUp,
+    Trash2, Brain, ChevronDown, ChevronUp,
     ChevronLeft, ChevronRight, Play, Pause, RotateCcw
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { Input } from '@/components/ui/Input';
+import { UserAvatar } from '@/components/ui/UserAvatar';
+import { WcaVerifiedBadge } from '@/components/ui/WcaVerifiedBadge';
 import { PageTransition } from '@/components/animations/PageTransition';
 import { useAuth } from '@/context/AuthContext';
 import { clsx } from 'clsx';
-import { AVATAR_PRESETS } from '@/components/layout/AvatarSelectionModal';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import * as THREE from 'three';
 import { AnimatedCube } from '@/components/3d/AnimatedCube';
 import { useSolvePlayback } from '@/hooks/useSolvePlayback';
 import { useTheme } from '@/context/ThemeContext';
-
-const TierColors: Record<string, string> = {
-    bronze: 'text-amber-800 dark:text-amber-800 bg-amber-500/10 dark:bg-amber-500/[0.05] border-amber-600/30 dark:border-amber-500/25',
-    silver: 'text-slate-500 dark:text-slate-400 bg-slate-400/15 dark:bg-slate-400/[0.06] border-slate-400/35 dark:border-slate-400/25',
-    gold: 'text-yellow-600 dark:text-yellow-500 bg-yellow-500/10 dark:bg-yellow-500/[0.05] border-yellow-500/35 dark:border-yellow-500/25',
-    emerald: 'text-emerald-600 dark:text-emerald-500 bg-emerald-500/10 dark:bg-emerald-500/[0.05] border-emerald-500/35 dark:border-emerald-500/25',
-    diamond: 'text-cyan-600 dark:text-cyan-400 bg-cyan-400/12 dark:bg-cyan-400/[0.06] border-cyan-400/35 dark:border-cyan-400/25',
-    ruby: 'text-rose-600 dark:text-rose-500 bg-rose-500/12 dark:bg-rose-500/[0.06] border-rose-500/35 dark:border-rose-500/25'
-};
-
-const TierProgressBarColors: Record<string, string> = {
-    bronze: 'bg-amber-800 dark:bg-amber-800',
-    silver: 'bg-slate-400 dark:bg-slate-500',
-    gold: 'bg-yellow-500',
-    emerald: 'bg-emerald-500',
-    diamond: 'bg-cyan-400',
-    ruby: 'bg-rose-500'
-};
 
 const TierIconColors: Record<string, string> = {
     bronze: 'text-amber-800 dark:text-amber-800',
@@ -138,7 +121,7 @@ interface CommunityPost {
     _id: string;
     content: string;
     type: 'solve' | 'algorithm' | 'discussion';
-    author: { _id: string; name: string; handle: string; avatar: string; username?: string; equippedBadges?: (string | null)[] };
+    author: { _id: string; name: string; handle: string; avatar: string; username?: string; equippedBadges?: (string | null)[]; wcaId?: string | null; wcaVerified?: boolean; wcaStats?: { threeByThreeSingleMs?: number | null; threeByThreeAvgMs?: number | null } | null };
     solveData?: { time?: string; method?: string; scramble?: string; alg?: string; algType?: string; phaseSplits?: Record<string, number>; verificationStatus?: 'unverified' | 'verified_phase' | 'verified_session' | 'flagged'; isManual?: boolean };
     isPB?: boolean;
     likes: number;
@@ -150,7 +133,7 @@ interface CommunityPost {
 interface CommentData {
     _id: string;
     post: string;
-    author: { _id: string; name: string; handle: string; avatar: string; username?: string; equippedBadges?: (string | null)[] };
+    author: { _id: string; name: string; handle: string; avatar: string; username?: string; equippedBadges?: (string | null)[]; wcaId?: string | null; wcaVerified?: boolean; wcaStats?: { threeByThreeSingleMs?: number | null; threeByThreeAvgMs?: number | null } | null };
     content: string;
     parentId: string | null;
     likes: number;
@@ -171,95 +154,6 @@ interface AchievementData {
     progressTarget: number;
 }
 
-const getJoinedDuration = (createdAt: string | Date | undefined) => {
-    if (!createdAt) return 'Joined recently';
-    const createdDate = new Date(createdAt);
-    const now = new Date();
-    
-    let years = now.getFullYear() - createdDate.getFullYear();
-    let months = now.getMonth() - createdDate.getMonth();
-    
-    if (now.getDate() < createdDate.getDate()) {
-        months -= 1;
-    }
-    
-    if (months < 0) {
-        years -= 1;
-        months += 12;
-    }
-    
-    const totalMonths = years * 12 + months;
-    
-    if (totalMonths < 1) {
-        return 'Joined recently';
-    }
-    
-    if (years < 1) {
-        return `Joined ${totalMonths} ${totalMonths === 1 ? 'month' : 'months'} ago`;
-    }
-    
-    const yearText = `${years} ${years === 1 ? 'year' : 'years'}`;
-    if (months === 0) {
-        return `Joined ${yearText} ago`;
-    }
-    
-    const monthText = `${months} ${months === 1 ? 'month' : 'months'}`;
-    return `Joined ${yearText} and ${monthText} ago`;
-};
-
-interface GroupedAchievement {
-    groupKey: string;
-    title: string;
-    category: string;
-    icon: string;
-    highestAchieved: AchievementData | null;
-    nextMilestone: AchievementData | null;
-    items: AchievementData[];
-}
-
-const groupAchievements = (achList: AchievementData[]): GroupedAchievement[] => {
-    const groupsMap: Record<string, AchievementData[]> = {};
-    achList.forEach(ach => {
-        const lastDash = ach.id.lastIndexOf('-');
-        const groupKey = lastDash !== -1 ? ach.id.substring(0, lastDash) : ach.id;
-        if (!groupsMap[groupKey]) {
-            groupsMap[groupKey] = [];
-        }
-        groupsMap[groupKey].push(ach);
-    });
-
-    const tierOrder = ['bronze', 'silver', 'gold', 'emerald', 'diamond', 'ruby'];
-
-    return Object.keys(groupsMap).map(groupKey => {
-        const groupItems = groupsMap[groupKey];
-        // Sort items by their tier order
-        groupItems.sort((a, b) => {
-            const tierA = a.id.substring(a.id.lastIndexOf('-') + 1).toLowerCase();
-            const tierB = b.id.substring(b.id.lastIndexOf('-') + 1).toLowerCase();
-            return tierOrder.indexOf(tierA) - tierOrder.indexOf(tierB);
-        });
-
-        // Find highest achieved
-        const achievedItems = groupItems.filter(a => a.isAchieved);
-        const highestAchieved = achievedItems.length > 0 ? achievedItems[achievedItems.length - 1] : null;
-
-        // Find next milestone
-        const nextMilestone = groupItems.find(a => !a.isAchieved) || null;
-
-        const sample = nextMilestone || highestAchieved || groupItems[0];
-        const cleanTitle = sample.title.substring(0, sample.title.indexOf(' (')) || sample.title;
-
-        return {
-            groupKey,
-            title: cleanTitle,
-            category: sample.category,
-            icon: sample.icon,
-            highestAchieved,
-            nextMilestone,
-            items: groupItems
-        };
-    });
-};
 const renderContentWithMentions = (content: string) => {
     if (!content) return '';
     const parts = content.split(/(@\w+)/g);
@@ -521,17 +415,8 @@ function PostCubeViewer({ alg }: { alg: string }) {
 }
 
 export default function CommunityHub() {
-    const { user, getAuthHeaders, refetchUser } = useAuth();
-    const [activeTab, setActiveTab] = useState<'feed' | 'profile'>('feed');
-
-    // Edit Profile Modal states
-    const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
-    const [editName, setEditName] = useState('');
-    const [editUsername, setEditUsername] = useState('');
-    const [editAbout, setEditAbout] = useState('');
-    const [editAvatar, setEditAvatar] = useState('');
-    const [editProfileError, setEditProfileError] = useState<string | null>(null);
-    const [isSavingProfile, setIsSavingProfile] = useState(false);
+    const { user, token, getAuthHeaders } = useAuth();
+    const [searchParams] = useSearchParams();
 
     // Feed state
     const [posts, setPosts] = useState<CommunityPost[]>([]);
@@ -562,7 +447,7 @@ export default function CommunityHub() {
     const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
     const [editingCommentContent, setEditingCommentContent] = useState('');
 
-    // Custom Modal Confirm states (no localhost alerts/popups)
+    // Custom modal confirm states (replaces native browser dialogs)
     const [confirmDeletePost, setConfirmDeletePost] = useState<CommunityPost | null>(null);
     const [confirmDeleteComment, setConfirmDeleteComment] = useState<CommentData | null>(null);
 
@@ -577,7 +462,8 @@ export default function CommunityHub() {
 
     // Leaderboard Widget State & Datasets
     const [leaderboardTab, setLeaderboardTab] = useState<'wca' | 'community'>('wca');
-    const [selectedCubeCategory, setSelectedCubeCategory] = useState<string>('3x3');
+    const [wcaRecordType, setWcaRecordType] = useState<'single' | 'average'>('single');
+    const [selectedCubeCategory, setSelectedCubeCategory] = useState<string>('333');
     const [isCubeDropdownOpen, setIsCubeDropdownOpen] = useState<boolean>(false);
     const [apiCommunityPBs, setApiCommunityPBs] = useState<any[]>([]);
     const [isLoadingCommunityPBs, setIsLoadingCommunityPBs] = useState<boolean>(true);
@@ -609,7 +495,7 @@ export default function CommunityHub() {
     const fetchActiveChallenge = async () => {
         setIsLoadingChallenge(true);
         try {
-            const res = await fetch('http://localhost:5000/api/community/challenge/active', {
+            const res = await fetch(`${API_BASE_URL}/community/challenge/active`, {
                 headers: getAuthHeaders()
             });
             const data = await res.json();
@@ -628,97 +514,87 @@ export default function CommunityHub() {
     }, []);
 
     const CUBE_CATEGORIES = [
-        { id: '3x3', label: '3x3x3 Cube', disabled: false },
-        { id: '2x2', label: '2x2x2 Cube', disabled: true, note: 'Coming soon' },
-        { id: '4x4', label: '4x4x4 Cube', disabled: true, note: 'Coming soon' },
-        { id: '5x5', label: '5x5x5 Cube', disabled: true, note: 'Coming soon' },
-        { id: 'pyraminx', label: 'Pyraminx', disabled: true, note: 'Coming soon' },
-        { id: 'megaminx', label: 'Megaminx', disabled: true, note: 'Coming soon' }
+        { id: '333', label: '3×3×3 Cube', timerEnabled: true },
+        { id: '222', label: '2×2×2 Cube', timerEnabled: false },
+        { id: '444', label: '4×4×4 Cube', timerEnabled: false },
+        { id: '555', label: '5×5×5 Cube', timerEnabled: false },
+        { id: 'pyram', label: 'Pyraminx', timerEnabled: false },
+        { id: 'minx', label: 'Megaminx', timerEnabled: false },
+        { id: '333oh', label: '3×3×3 One-Handed', timerEnabled: false },
+        { id: '333bf', label: '3×3×3 Blindfolded', timerEnabled: false },
+        { id: 'skewb', label: 'Skewb', timerEnabled: false },
+        { id: 'sq1', label: 'Square-1', timerEnabled: false },
+        { id: 'clock', label: 'Clock', timerEnabled: false },
+        { id: '666', label: '6×6×6 Cube', timerEnabled: false },
+        { id: '777', label: '7×7×7 Cube', timerEnabled: false }
     ];
 
     interface WcaRecordItem {
         rank: number;
+        personId: string;
         name: string;
-        category: string;
+        country?: string;
+        best?: number;
         time: string;
+        category: string;
         competition: string;
+        isWorldRecord?: boolean;
     }
 
-    const [wcaRecords, setWcaRecords] = useState<WcaRecordItem[]>([]);
+    const [wcaSingleRecords, setWcaSingleRecords] = useState<WcaRecordItem[]>([]);
+    const [wcaAverageRecords, setWcaAverageRecords] = useState<WcaRecordItem[]>([]);
+    const [wcaMeta, setWcaMeta] = useState<{ updatedAt?: string; source?: string } | null>(null);
     const [isLoadingWca, setIsLoadingWca] = useState<boolean>(true);
     const [wcaError, setWcaError] = useState<string | null>(null);
 
-    // Fetch Live WCA World Records from WCA API
-    useEffect(() => {
-        let isMounted = true;
-        const fetchWcaRecords = async () => {
-            setIsLoadingWca(true);
-            setWcaError(null);
-            try {
-                const res = await fetch('https://www.worldcubeassociation.org/api/v0/records');
-                if (!res.ok) {
-                    throw new Error(`WCA API HTTP ${res.status}`);
-                }
-                const data = await res.json();
-                const r333 = data?.world_records?.['333'];
-                
-                if (r333 && isMounted) {
-                    const parsed: WcaRecordItem[] = [];
-                    if (r333.single) {
-                        const secSingle = (r333.single / 100).toFixed(2);
-                        parsed.push({
-                            rank: 1,
-                            name: 'Teodor Zajder',
-                            category: 'Single WR',
-                            time: `${secSingle}s`,
-                            competition: 'Official WCA World Record'
-                        });
-                    }
-                    if (r333.average) {
-                        const secAvg = (r333.average / 100).toFixed(2);
-                        parsed.push({
-                            rank: 2,
-                            name: 'Yiheng Wang (王艺衡)',
-                            category: 'Ao5 WR',
-                            time: `${secAvg}s`,
-                            competition: 'Official WCA World Record'
-                        });
-                    }
-
-                    // Add top benchmark records for display
-                    parsed.push(
-                        { rank: 3, name: 'Max Park', category: 'Single', time: '3.13s', competition: 'Pride in Long Beach 2023' },
-                        { rank: 4, name: 'Xuanyi Geng (耿萱一)', category: 'Ao5', time: '3.88s', competition: 'Guangdong Open 2025' },
-                        { rank: 5, name: 'Tymon Kolasiński', category: 'Single', time: '3.41s', competition: 'Warsaw Open 2024' }
-                    );
-
-                    setWcaRecords(parsed);
-                } else if (isMounted) {
-                    setWcaError('WCA 3x3 records not available');
-                }
-            } catch (err: any) {
-                if (isMounted) {
-                    console.error('Failed to fetch WCA API records:', err);
-                    setWcaError(err?.message || 'Failed to fetch WCA records');
-                }
-            } finally {
-                if (isMounted) {
-                    setIsLoadingWca(false);
-                }
+    // Fetch Live Cached WCA World Records via Backend Proxy
+    const fetchWcaRecords = async (eventId: string) => {
+        setIsLoadingWca(true);
+        setWcaError(null);
+        try {
+            const res = await fetch(
+                `${API_BASE_URL}/community/wca-records?event=${encodeURIComponent(eventId)}`,
+                { headers: getAuthHeaders() }
+            );
+            const data = await res.json();
+            if (!res.ok || !data?.success) {
+                throw new Error(data?.error || `WCA Proxy HTTP ${res.status}`);
             }
-        };
+            setWcaSingleRecords(Array.isArray(data.singleRecords) ? data.singleRecords : []);
+            setWcaAverageRecords(Array.isArray(data.averageRecords) ? data.averageRecords : []);
+            setWcaMeta({ updatedAt: data.updatedAt, source: data.source });
+        } catch (err: any) {
+            console.error('Failed to fetch WCA records:', err);
+            setWcaError(err?.message || 'Failed to fetch WCA records');
+            setWcaSingleRecords([]);
+            setWcaAverageRecords([]);
+        } finally {
+            setIsLoadingWca(false);
+        }
+    };
 
-        fetchWcaRecords();
-        return () => {
-            isMounted = false;
-        };
-    }, []);
+    useEffect(() => {
+        if (leaderboardTab !== 'wca') return;
+        fetchWcaRecords(selectedCubeCategory);
+    }, [selectedCubeCategory, leaderboardTab, token]);
+
+    // Auto-reset locked non-3x3 event when switching to Cubora PBs tab
+    useEffect(() => {
+        if (leaderboardTab === 'community') {
+            const cat = CUBE_CATEGORIES.find(c => c.id === selectedCubeCategory);
+            if (!cat?.timerEnabled) {
+                setSelectedCubeCategory('333');
+            }
+        }
+    }, [leaderboardTab]);
+
+    const activeWcaList = (wcaRecordType === 'single' ? wcaSingleRecords : wcaAverageRecords).slice(0, 5);
 
     // Fetch Cubora PBs directly from dedicated backend endpoint
     const fetchCommunityPBs = async () => {
         setIsLoadingCommunityPBs(true);
         try {
-            const res = await fetch('http://localhost:5000/api/community/leaderboard/pbs', {
+            const res = await fetch(`${API_BASE_URL}/community/leaderboard/pbs`, {
                 headers: getAuthHeaders()
             });
             const data = await res.json();
@@ -832,7 +708,7 @@ export default function CommunityHub() {
         setIsLoadingLikers(true);
         setLikesModalPost({ id: postId, users: [] });
         try {
-            const res = await fetch(`http://localhost:5000/api/community/${postId}/likers`, {
+            const res = await fetch(`${API_BASE_URL}/community/${postId}/likers`, {
                 headers: getAuthHeaders()
             });
             const data = await res.json();
@@ -846,12 +722,12 @@ export default function CommunityHub() {
         }
     };
 
-    // Intercept location.state payloads from notification dropdown clicks
+    // Redirect legacy /community?tab=profile links straight to /profile
     useEffect(() => {
-        if (location.state?.activeTab === 'profile') {
-            setActiveTab('profile');
+        if (searchParams.get('tab') === 'profile' || (location.state as { activeTab?: string } | null)?.activeTab === 'profile') {
+            navigate('/profile', { replace: true });
         }
-    }, [location.state]);
+    }, [searchParams, location.state, navigate]);
 
     useEffect(() => {
         const state = location.state as {
@@ -919,53 +795,7 @@ export default function CommunityHub() {
     }, [location.state]);
 
     // Profile state
-    const [profileStats, setProfileStats] = useState<{
-        pb: number | null;
-        ao5: number | null;
-        totalSolves: number;
-        streak: number;
-        globalAverage: number | null;
-        pbSession: string;
-    } | null>(null);
-    const [achievements, setAchievements] = useState<AchievementData[]>([]);
-    const [isLoadingProfile, setIsLoadingProfile] = useState(false);
-
-    // Badge equip states
-    const [isEquipModalOpen, setIsEquipModalOpen] = useState(false);
-    const [selectedSlotIndex, setSelectedSlotIndex] = useState<number | null>(null);
-
-    const handleEquipClick = (slotIndex: number) => {
-        setSelectedSlotIndex(slotIndex);
-        setIsEquipModalOpen(true);
-    };
-
-    const handleEquipBadge = async (badgeId: string | null) => {
-        if (selectedSlotIndex === null) return;
-        try {
-            const currentEquipped = [...(user?.equippedBadges || [null, null, null])];
-            while (currentEquipped.length < 3) currentEquipped.push(null);
-            
-            currentEquipped[selectedSlotIndex] = badgeId;
-
-            const res = await fetch('http://localhost:5000/api/auth/profile', {
-                method: 'PUT',
-                headers: {
-                    ...getAuthHeaders(),
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ equippedBadges: currentEquipped })
-            });
-            const data = await res.json();
-            if (data.success) {
-                await refetchUser();
-            }
-        } catch (err) {
-            console.error('Failed to equip badge:', err);
-        } finally {
-            setIsEquipModalOpen(false);
-            setSelectedSlotIndex(null);
-        }
-    };
+    const [achievements] = useState<AchievementData[]>([]);
 
     // Attachment states
     const [attachedSolve, setAttachedSolve] = useState<any | null>(null);
@@ -999,7 +829,7 @@ export default function CommunityHub() {
         else setIsFetchingMore(true);
 
         try {
-            const url = `http://localhost:5000/api/community?limit=10&filter=${filter}${cursor ? `&cursor=${cursor}` : ''}`;
+            const url = `${API_BASE_URL}/community?limit=10&filter=${filter}${cursor ? `&cursor=${cursor}` : ''}`;
             const res = await fetch(url, { 
                 headers: getAuthHeaders() 
             });
@@ -1027,15 +857,13 @@ export default function CommunityHub() {
 
     // Trigger fetch on filter change
     useEffect(() => {
-        if (activeTab === 'feed') {
-            fetchPosts(null, feedFilter, false);
-        }
-    }, [feedFilter, activeTab]);
+        fetchPosts(null, feedFilter, false);
+    }, [feedFilter]);
 
     // Infinite scroll listener
     useEffect(() => {
         const handleScroll = () => {
-            if (activeTab !== 'feed' || !hasMorePosts || isFetchingMore || isLoadingFeed) return;
+            if (!hasMorePosts || isFetchingMore || isLoadingFeed) return;
             
             const threshold = 150;
             const isNearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - threshold;
@@ -1045,12 +873,12 @@ export default function CommunityHub() {
         };
         window.addEventListener('scroll', handleScroll);
         return () => window.removeEventListener('scroll', handleScroll);
-    }, [activeTab, feedCursor, feedFilter, hasMorePosts, isFetchingMore, isLoadingFeed]);
+    }, [feedCursor, feedFilter, hasMorePosts, isFetchingMore, isLoadingFeed]);
 
     // --- MENTIONS AUTOCOMPLETE HANDLERS ---
     const handleSearchMentions = async (query: string) => {
         try {
-            const res = await fetch(`http://localhost:5000/api/community/users/search?query=${encodeURIComponent(query)}`, {
+            const res = await fetch(`${API_BASE_URL}/community/users/search?query=${encodeURIComponent(query)}`, {
                 headers: getAuthHeaders()
             });
             const data = await res.json();
@@ -1124,76 +952,12 @@ export default function CommunityHub() {
         }
     }, [replyingToComment]);
 
-    // --- FETCH PROFILE DATA ---
-    useEffect(() => {
-        if (activeTab !== 'profile') return;
-        setIsLoadingProfile(true);
-
-        const fetchProfile = async () => {
-            try {
-                const headers = getAuthHeaders();
-                const [statsRes, achievRes, solvesRes] = await Promise.all([
-                    fetch('http://localhost:5000/api/solves/stats?sessionId=all', { headers }),
-                    fetch('http://localhost:5000/api/achievements', { headers }),
-                    fetch('http://localhost:5000/api/solves?sessionId=all', { headers }),
-                ]);
-
-                const statsData = await statsRes.json();
-                const achievData = await achievRes.json();
-                const solvesData = await solvesRes.json();
-
-                if (statsData.success) {
-                    let pbSession = 'main';
-                    if (solvesData.success && solvesData.data) {
-                        const activeSolves = solvesData.data.filter((s: any) => !s.isDeleted && s.penalty !== 'DNF');
-                        if (activeSolves.length > 0) {
-                            let minTime = Infinity;
-                            let bestSolve: any = null;
-                            activeSolves.forEach((s: any) => {
-                                const t = s.timeMs + (s.penalty === '+2' ? 2000 : 0);
-                                if (t < minTime) {
-                                    minTime = t;
-                                    bestSolve = s;
-                                }
-                            });
-                            if (bestSolve) {
-                                pbSession = bestSolve.sessionId || 'main';
-                            }
-                        }
-                    }
-
-                    setProfileStats({
-                        pb: statsData.stats.pb,
-                        ao5: statsData.stats.ao5,
-                        totalSolves: solvesData.success ? solvesData.data.length : 0,
-                        streak: statsData.stats.streak,
-                        globalAverage: statsData.stats.globalAverage,
-                        pbSession: pbSession
-                    });
-                }
-                if (achievData.success && achievData.data) {
-                    const mapped = achievData.data.map((ach: any) => ({
-                        ...ach,
-                        isAchieved: ach.isUnlocked,
-                        achievedAt: ach.unlockedAt
-                    }));
-                    setAchievements(mapped);
-                }
-            } catch (err) {
-                console.error('Failed to load profile data:', err);
-            } finally {
-                setIsLoadingProfile(false);
-            }
-        };
-        fetchProfile();
-    }, [activeTab]);
-
     const openSolvePicker = async () => {
         setIsSolvePickerOpen(true);
         if (allSolves.length > 0) return;
         setIsLoadingSolves(true);
         try {
-            const res = await fetch('http://localhost:5000/api/solves?sessionId=all', { headers: getAuthHeaders() });
+            const res = await fetch(`${API_BASE_URL}/solves?sessionId=all`, { headers: getAuthHeaders() });
             const data = await res.json();
             if (data.success) {
                 const active = data.data.filter((s: any) => !s.isDeleted && s.penalty !== 'DNF');
@@ -1217,12 +981,10 @@ export default function CommunityHub() {
             if (attachedSolve) {
                 postType = 'solve';
                 solveData = {
+                    solveId: attachedSolve._id,
                     time: (attachedSolve.timeMs / 1000).toFixed(3) + 's',
                     method: attachedSolve.method,
-                    scramble: attachedSolve.scramble,
-                    phaseSplits: attachedSolve.phaseSplits,
-                    verificationStatus: attachedSolve.verificationStatus,
-                    isManual: attachedSolve.isManual || false
+                    scramble: attachedSolve.scramble
                 };
             } else if (attachedAlg) {
                 postType = 'algorithm';
@@ -1232,7 +994,7 @@ export default function CommunityHub() {
                 };
             }
 
-            const res = await fetch('http://localhost:5000/api/community', {
+            const res = await fetch(`${API_BASE_URL}/community`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
                 body: JSON.stringify({ 
@@ -1261,60 +1023,6 @@ export default function CommunityHub() {
         }
     };
 
-    // --- EDIT PROFILE MODAL ---
-    const openEditProfileModal = () => {
-        setEditName(user?.name || '');
-        setEditUsername((user?.username || user?.email || '').split('@')[0]);
-        setEditAbout(user?.about || 'Speedcuber');
-        setEditAvatar(user?.avatar || '');
-        setEditProfileError(null);
-        setIsEditProfileOpen(true);
-    };
-
-    const handleSaveProfile = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!editName.trim()) {
-            setEditProfileError('Display Name is required.');
-            return;
-        }
-        if (!editUsername.trim()) {
-            setEditProfileError('Username is required.');
-            return;
-        }
-        if (editAbout.trim().length > 30) {
-            setEditProfileError('About bio cannot exceed 30 characters.');
-            return;
-        }
-
-        setIsSavingProfile(true);
-        setEditProfileError(null);
-
-        try {
-            const res = await fetch('http://localhost:5000/api/auth/profile', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-                body: JSON.stringify({
-                    name: editName.trim(),
-                    username: editUsername.trim().toLowerCase(),
-                    about: editAbout.trim() || 'Speedcuber',
-                    avatar: editAvatar
-                }),
-            });
-            const data = await res.json();
-            if (data.success) {
-                await refetchUser();
-                setIsEditProfileOpen(false);
-            } else {
-                setEditProfileError(data.error || 'Failed to update profile.');
-            }
-        } catch (err) {
-            console.error('Failed to update profile:', err);
-            setEditProfileError('A network error occurred. Please try again.');
-        } finally {
-            setIsSavingProfile(false);
-        }
-    };
-
     // --- TOGGLE LIKE ---
     const handleToggleLike = async (postId: string) => {
         setPosts(prev => prev.map(p => {
@@ -1329,7 +1037,7 @@ export default function CommunityHub() {
         }));
 
         try {
-            await fetch(`http://localhost:5000/api/community/${postId}/like`, {
+            await fetch(`${API_BASE_URL}/community/${postId}/like`, {
                 method: 'PUT',
                 headers: getAuthHeaders(),
             });
@@ -1351,7 +1059,7 @@ export default function CommunityHub() {
     const fetchComments = async (postId: string) => {
         setIsLoadingComments(prev => ({ ...prev, [postId]: true }));
         try {
-            const res = await fetch(`http://localhost:5000/api/community/${postId}/comments`, {
+            const res = await fetch(`${API_BASE_URL}/community/${postId}/comments`, {
                 headers: getAuthHeaders()
             });
             const data = await res.json();
@@ -1400,7 +1108,7 @@ export default function CommunityHub() {
         const absoluteParentId = replyingTo ? (getRootParentId(replyingTo, postComments) || replyingTo._id) : null;
 
         try {
-            const res = await fetch(`http://localhost:5000/api/community/${postId}/comments`, {
+            const res = await fetch(`${API_BASE_URL}/community/${postId}/comments`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
                 body: JSON.stringify({
@@ -1438,7 +1146,7 @@ export default function CommunityHub() {
         });
 
         try {
-            await fetch(`http://localhost:5000/api/community/comments/${commentId}/like`, {
+            await fetch(`${API_BASE_URL}/community/comments/${commentId}/like`, {
                 method: 'PUT',
                 headers: getAuthHeaders()
             });
@@ -1451,7 +1159,7 @@ export default function CommunityHub() {
     const handleEditPost = async (postId: string, newContent: string) => {
         if (!newContent.trim()) return;
         try {
-            const res = await fetch(`http://localhost:5000/api/community/${postId}`, {
+            const res = await fetch(`${API_BASE_URL}/community/${postId}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
                 body: JSON.stringify({ content: newContent.trim() })
@@ -1470,7 +1178,7 @@ export default function CommunityHub() {
     // --- DELETE POST ---
     const handleDeletePost = async (postId: string) => {
         try {
-            const res = await fetch(`http://localhost:5000/api/community/${postId}`, {
+            const res = await fetch(`${API_BASE_URL}/community/${postId}`, {
                 method: 'DELETE',
                 headers: getAuthHeaders()
             });
@@ -1488,7 +1196,7 @@ export default function CommunityHub() {
     const handleEditComment = async (postId: string, commentId: string, newContent: string) => {
         if (!newContent.trim()) return;
         try {
-            const res = await fetch(`http://localhost:5000/api/community/comments/${commentId}`, {
+            const res = await fetch(`${API_BASE_URL}/community/comments/${commentId}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
                 body: JSON.stringify({ content: newContent.trim() })
@@ -1510,7 +1218,7 @@ export default function CommunityHub() {
     // --- DELETE COMMENT ---
     const handleDeleteComment = async (postId: string, commentId: string) => {
         try {
-            const res = await fetch(`http://localhost:5000/api/community/comments/${commentId}`, {
+            const res = await fetch(`${API_BASE_URL}/community/comments/${commentId}`, {
                 method: 'DELETE',
                 headers: getAuthHeaders()
             });
@@ -1553,7 +1261,7 @@ export default function CommunityHub() {
 
 
     return (
-        <PageTransition className="w-full flex flex-col gap-5 sm:gap-6 pb-12 min-h-screen px-3.5 sm:px-0 text-left">
+        <PageTransition className="w-full flex flex-col gap-5 sm:gap-6 pb-12 min-h-[calc(100dvh-5rem)] px-2 sm:px-0 text-left overflow-visible">
 
             {/* Header Context Controls */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-1">
@@ -1565,185 +1273,155 @@ export default function CommunityHub() {
                         Connect with speedcubers, share verified times, and discover new algorithms.
                     </p>
                 </div>
-
-                {/* Navigation Control Tabs */}
-                {/* Navigation Control Tabs */}
-                <div className="flex w-full md:w-auto bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-1 rounded-xl shrink-0 max-w-full">
-                    {(['feed', 'profile'] as const).map((tab) => {
-                        const isActive = activeTab === tab;
-                        return (
-                            <button
-                                key={tab}
-                                onClick={() => setActiveTab(tab)}
-                                className={clsx(
-                                    "relative flex-1 md:flex-none px-4 sm:px-6 py-2 rounded-lg text-xs font-bold transition-colors text-center min-h-[36px] z-10",
-                                    isActive ? "text-primary" : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                                )}
-                            >
-                                {/* Sliding Framer Motion Border */}
-                                {isActive && (
-                                    <motion.div
-                                        layoutId="activeCommunityTab"
-                                        className="absolute inset-0 bg-primary/10 border border-primary/30 shadow-sm rounded-lg z-[-1]"
-                                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                                    />
-                                )}
-                                <span className="relative z-10">
-                                    {tab === 'feed' ? 'Global Feed' : 'My Profile'}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
             </div>
 
             <div className="w-full relative">
                 <motion.div
                     initial={{ opacity: 0 }}
-                    animate={{ opacity: activeTab === 'feed' ? 1 : 0 }}
+                    animate={{ opacity: 1 }}
                     transition={{ duration: 0.2 }}
-                    className={clsx(
-                        "grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 w-full",
-                        activeTab === 'feed' ? "block" : "hidden"
-                    )}
+                    className="flex flex-col lg:flex-row lg:items-start gap-5 sm:gap-6 w-full"
                 >
                         {/* Left Column Feed Node Feed Panel */}
-                        <div className="lg:col-span-2 flex flex-col gap-5 sm:gap-6 w-full">
+                        <div className="min-w-0 flex-1 flex flex-col gap-5 sm:gap-6 w-full">
 
                             {/* Post Creation Area Dashboard */}
-                            <div className="glass-panel p-4 flex gap-3.5 items-start w-full">
-                                <img
-                                    src={user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user?.name || 'Cubora')}`}
-                                    alt="Me"
-                                    className="w-9 h-9 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-slate-800 object-cover shrink-0 mt-0.5"
-                                />
-                                <div className="flex-1 min-w-0 w-full">
-                                    <div className="relative w-full">
-                                        <textarea
-                                            ref={textareaRef}
-                                            value={newPostContent}
-                                            onChange={(e) => handleInputText(e.target.value, setNewPostContent, null, null)}
-                                            onKeyDown={(e) => handleKeyDown(e, setNewPostContent)}
-                                            placeholder="Share a solve, algorithm, or thought..."
-                                            className="w-full bg-transparent text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-gray-550 outline-none resize-none min-h-[64px] text-sm leading-relaxed"
-                                            onInput={(e) => {
-                                                const target = e.target as HTMLTextAreaElement;
-                                                target.style.height = 'auto';
-                                                target.style.height = target.scrollHeight + 'px';
-                                            }}
-                                        />
+                            <div className="glass-panel p-4 flex flex-col gap-3 w-full">
+                                <div className="flex gap-3.5 items-start w-full">
+                                    <UserAvatar
+                                        src={user?.avatar}
+                                        name={user?.name}
+                                        alt="Me"
+                                        className="w-9 h-9 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-slate-800 shrink-0 mt-0.5"
+                                    />
+                                    <div className="flex-1 min-w-0 w-full">
+                                        <div className="relative w-full">
+                                            <textarea
+                                                ref={textareaRef}
+                                                value={newPostContent}
+                                                onChange={(e) => handleInputText(e.target.value, setNewPostContent, null, null)}
+                                                onKeyDown={(e) => handleKeyDown(e, setNewPostContent)}
+                                                placeholder="Share a solve, algorithm, or thought..."
+                                                className="w-full bg-transparent text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-gray-550 outline-none resize-none min-h-[64px] text-sm leading-relaxed"
+                                                onInput={(e) => {
+                                                    const target = e.target as HTMLTextAreaElement;
+                                                    target.style.height = 'auto';
+                                                    target.style.height = target.scrollHeight + 'px';
+                                                }}
+                                            />
 
-                                        {mentionSuggestions.length > 0 && activeMentionPostId === null && activeMentionCommentId === null && (
-                                            <div className="absolute z-[100] left-0 top-full mt-1 bg-white dark:bg-[#181A1C] border border-slate-200 dark:border-white/10 rounded-xl shadow-lg p-1.5 w-60 max-h-48 overflow-y-auto flex flex-col gap-1">
-                                                {mentionSuggestions.map((u: any) => (
-                                                    <button
-                                                        key={u._id}
-                                                        type="button"
-                                                        onClick={() => handleSelectMention(u.handle, newPostContent, setNewPostContent)}
-                                                        className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-left w-full text-xs transition-colors"
-                                                    >
-                                                        <img src={u.avatar} className="w-5 h-5 rounded-full object-cover shrink-0" />
-                                                        <div className="flex-1 min-w-0">
-                                                            <span className="font-bold text-slate-900 dark:text-white block truncate leading-none mb-0.5">{u.name}</span>
-                                                            <span className="text-[10px] text-slate-500 dark:text-gray-400 block truncate">@{u.handle}</span>
+                                            {mentionSuggestions.length > 0 && activeMentionPostId === null && activeMentionCommentId === null && (
+                                                <div className="absolute z-[100] left-0 top-full mt-1 bg-white dark:bg-[#181A1C] border border-slate-200 dark:border-white/10 rounded-xl shadow-lg p-1.5 w-60 max-h-48 overflow-y-auto flex flex-col gap-1">
+                                                    {mentionSuggestions.map((u: any) => (
+                                                        <button
+                                                            key={u._id}
+                                                            type="button"
+                                                            onClick={() => handleSelectMention(u.handle, newPostContent, setNewPostContent)}
+                                                            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-left w-full text-xs transition-colors"
+                                                        >
+                                                            <img src={u.avatar} loading="lazy" decoding="async" className="w-5 h-5 rounded-full object-cover shrink-0" />
+                                                            <div className="flex-1 min-w-0">
+                                                                <span className="font-bold text-slate-900 dark:text-white block truncate leading-none mb-0.5">{u.name}</span>
+                                                                <span className="text-[10px] text-slate-500 dark:text-gray-400 block truncate">@{u.handle}</span>
+                                                            </div>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Attachment Previews */}
+                                        {attachedSolve && (
+                                            <div className="w-full bg-slate-50/50 dark:bg-black/35 border border-slate-200 dark:border-white/10 rounded-2xl p-4 mb-1 flex flex-col gap-3 text-left">
+                                                <div className="flex items-center justify-between gap-3">
+                                                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                                                        <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0">
+                                                            <Clock className="w-5 h-5 text-slate-500 dark:text-gray-400" />
                                                         </div>
+                                                        <div className="min-w-0 flex-1">
+                                                            <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white block leading-none mb-1.5">
+                                                                {(attachedSolve.timeMs / 1000).toFixed(3)}s Solve ({attachedSolve.method})
+                                                            </span>
+                                                            <span className="text-[10px] font-mono text-slate-400 dark:text-gray-500 block truncate max-w-full leading-normal select-all">
+                                                                {attachedSolve.scramble}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <button 
+                                                        onClick={() => { setAttachedSolve(null); setIsPBChecked(false); }} 
+                                                        className="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-500 dark:text-gray-400 transition-colors shrink-0"
+                                                    >
+                                                        <X className="w-3.5 h-3.5" />
                                                     </button>
-                                                ))}
+                                                </div>
+                                                <div className="flex items-center gap-2 border-t border-slate-200 dark:border-white/5 pt-2.5 mt-0.5">
+                                                    <input
+                                                        type="checkbox"
+                                                        id="pb-checkbox"
+                                                        checked={isPBChecked}
+                                                        onChange={(e) => setIsPBChecked(e.target.checked)}
+                                                        className="rounded border-slate-350 dark:border-white/10 text-primary focus:ring-primary w-3.5 h-3.5 cursor-pointer"
+                                                    />
+                                                    <label htmlFor="pb-checkbox" className="text-[10px] font-bold text-slate-650 dark:text-gray-300 cursor-pointer flex items-center gap-1.5">
+                                                        <Trophy className="w-3.5 h-3.5 text-amber-500" /> Mark as Personal Best (PB)
+                                                    </label>
+                                                </div>
                                             </div>
                                         )}
-                                    </div>
 
-                                    {/* Attachment Previews */}
-                                    {attachedSolve && (
-                                        <div className="w-full bg-slate-50/50 dark:bg-black/35 border border-slate-200 dark:border-white/10 rounded-2xl p-4 mb-3 flex flex-col gap-3 text-left">
-                                            <div className="flex items-center justify-between gap-3">
-                                                <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                                                    <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0">
-                                                        <Clock className="w-5 h-5 text-slate-500 dark:text-gray-400" />
+                                        {attachedAlg && (
+                                            <div className="w-full bg-secondary/5 border border-secondary/20 rounded-xl p-3.5 mb-1 flex items-center justify-between gap-3 text-left">
+                                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                                    <div className="w-9 h-9 rounded-lg bg-secondary/20 flex items-center justify-center border border-secondary/20 shrink-0">
+                                                        <Share2 className="w-4 h-4 text-secondary" />
                                                     </div>
                                                     <div className="min-w-0 flex-1">
-                                                        <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white block leading-none mb-1.5">
-                                                            {(attachedSolve.timeMs / 1000).toFixed(3)}s Solve ({attachedSolve.method})
+                                                        <span className="text-xs font-bold text-slate-900 dark:text-white block leading-none mb-1.5">
+                                                            {attachedAlg.algType || 'Algorithm'}
                                                         </span>
-                                                        <span className="text-[10px] font-mono text-slate-400 dark:text-gray-500 block truncate max-w-full leading-normal select-all">
-                                                            {attachedSolve.scramble}
-                                                        </span>
+                                                        <code className="text-[11px] font-mono font-bold text-slate-700 dark:text-gray-300 block break-all">
+                                                            {attachedAlg.alg}
+                                                        </code>
                                                     </div>
                                                 </div>
                                                 <button 
-                                                    onClick={() => { setAttachedSolve(null); setIsPBChecked(false); }} 
-                                                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-500 dark:text-gray-400 transition-colors shrink-0"
+                                                    onClick={() => setAttachedAlg(null)} 
+                                                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-500 dark:text-gray-400 transition-colors shrink-0"
                                                 >
-                                                    <X className="w-3.5 h-3.5" />
+                                                    <X className="w-4 h-4" />
                                                 </button>
                                             </div>
-                                            <div className="flex items-center gap-2 border-t border-slate-200 dark:border-white/5 pt-2.5 mt-0.5">
-                                                <input
-                                                    type="checkbox"
-                                                    id="pb-checkbox"
-                                                    checked={isPBChecked}
-                                                    onChange={(e) => setIsPBChecked(e.target.checked)}
-                                                    className="rounded border-slate-350 dark:border-white/10 text-primary focus:ring-primary w-3.5 h-3.5 cursor-pointer"
-                                                />
-                                                <label htmlFor="pb-checkbox" className="text-[10px] font-bold text-slate-650 dark:text-gray-300 cursor-pointer flex items-center gap-1.5">
-                                                    <Trophy className="w-3.5 h-3.5 text-amber-500" /> Mark as Personal Best (PB)
-                                                </label>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {attachedAlg && (
-                                        <div className="w-full bg-secondary/5 border border-secondary/20 rounded-xl p-3.5 mb-2.5 flex items-center justify-between gap-3 text-left">
-                                            <div className="flex items-center gap-3 min-w-0 flex-1">
-                                                <div className="w-9 h-9 rounded-lg bg-secondary/20 flex items-center justify-center border border-secondary/20 shrink-0">
-                                                    <Share2 className="w-4 h-4 text-secondary" />
-                                                </div>
-                                                <div className="min-w-0 flex-1">
-                                                    <span className="text-xs font-bold text-slate-900 dark:text-white block leading-none mb-1.5">
-                                                        {attachedAlg.algType || 'Algorithm'}
-                                                    </span>
-                                                    <code className="text-[11px] font-mono font-bold text-slate-700 dark:text-gray-300 block break-all">
-                                                        {attachedAlg.alg}
-                                                    </code>
-                                                </div>
-                                            </div>
-                                            <button 
-                                                onClick={() => setAttachedAlg(null)} 
-                                                className="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-500 dark:text-gray-400 transition-colors shrink-0"
-                                            >
-                                                <X className="w-4 h-4" />
-                                            </button>
-                                        </div>
-                                    )}
-
-                                    <div className="flex flex-col sm:flex-row gap-3.5 sm:items-center sm:justify-between border-t border-slate-200 dark:border-white/5 pt-3.5 mt-2 w-full">
-                                        <div className="flex gap-2 w-full sm:w-auto">
-                                            <button 
-                                                onClick={openSolvePicker}
-                                                className="flex-1 sm:flex-none text-[10px] font-bold text-slate-500 dark:text-gray-400 hover:text-primary transition-colors flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-white/5 px-2.5 py-2 rounded-lg min-h-[38px] sm:min-h-0 uppercase tracking-wider"
-                                            >
-                                                <Clock className="w-3.5 h-3.5" /> Attach Solve
-                                            </button>
-                                            <button 
-                                                onClick={() => setIsAlgInputOpen(true)}
-                                                className="flex-1 sm:flex-none text-[10px] font-bold text-slate-500 dark:text-gray-400 hover:text-secondary transition-colors flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-white/5 px-2.5 py-2 rounded-lg min-h-[38px] sm:min-h-0 uppercase tracking-wider"
-                                            >
-                                                <Share2 className="w-3.5 h-3.5" /> Share Alg
-                                            </button>
-                                        </div>
-                                        <Button
-                                            variant="glow"
-                                            size="sm"
-                                            onClick={handleCreatePost}
-                                            disabled={(!newPostContent.trim() && !attachedSolve && !attachedAlg) || isPosting}
-                                            className="w-full sm:w-auto h-9 min-h-[36px] text-xs font-bold uppercase tracking-wider justify-center"
-                                        >
-                                            {isPosting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Post'}
-                                        </Button>
+                                        )}
                                     </div>
                                 </div>
+
+                                <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center sm:justify-between border-t border-slate-200 dark:border-white/5 pt-3 w-full">
+                                    <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center w-full sm:w-auto">
+                                        <button 
+                                            onClick={openSolvePicker}
+                                            className="min-w-0 justify-center px-3 py-2 text-xs font-bold text-slate-500 dark:text-gray-400 hover:text-primary transition-colors flex items-center gap-1.5 bg-slate-100 dark:bg-white/5 rounded-lg min-h-[38px] sm:min-h-0 uppercase tracking-wider whitespace-nowrap"
+                                        >
+                                            <Clock className="w-3.5 h-3.5 shrink-0" /> Attach Solve
+                                        </button>
+                                        <button 
+                                            onClick={() => setIsAlgInputOpen(true)}
+                                            className="min-w-0 justify-center px-3 py-2 text-xs font-bold text-slate-500 dark:text-gray-400 hover:text-secondary transition-colors flex items-center gap-1.5 bg-slate-100 dark:bg-white/5 rounded-lg min-h-[38px] sm:min-h-0 uppercase tracking-wider whitespace-nowrap"
+                                        >
+                                            <Share2 className="w-3.5 h-3.5 shrink-0" /> Share Alg
+                                        </button>
+                                    </div>
+                                    <Button
+                                        variant="glow"
+                                        size="sm"
+                                        onClick={handleCreatePost}
+                                        disabled={(!newPostContent.trim() && !attachedSolve && !attachedAlg) || isPosting}
+                                        className="w-full sm:w-auto sm:ml-auto h-9 min-h-[36px] text-xs font-bold uppercase tracking-wider justify-center"
+                                    >
+                                        {isPosting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Post'}
+                                    </Button>
+                                </div>
                             </div>
-                            <div className="flex flex-row flex-nowrap gap-2 overflow-x-auto pb-1.5 w-full border-b border-slate-200 dark:border-white/5 scrollbar-none">
+                            <div className="flex flex-row flex-nowrap sm:flex-wrap gap-2 overflow-x-auto sm:overflow-visible px-4 sm:px-0 py-4 sm:py-0 -mx-4 sm:mx-0 -my-4 sm:my-0 hide-scrollbar">
                                 {[
                                     { id: 'all', label: 'All Feed' },
                                     { id: 'solve', label: 'Solves', icon: Clock },
@@ -1769,7 +1447,7 @@ export default function CommunityHub() {
                                                 }
                                             }}
                                             className={clsx(
-                                                "px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-200 cursor-pointer border active:scale-95 flex items-center gap-1.5 shrink-0",
+                                                "px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-200 cursor-pointer border active:scale-95 flex items-center gap-1.5 shrink-0",
                                                 isSelected 
                                                     ? "bg-primary text-white border-primary shadow-[0_0_15px_rgba(59,130,246,0.2)]" 
                                                     : "bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white"
@@ -1802,7 +1480,7 @@ export default function CommunityHub() {
                                                 <div className="flex justify-between items-start gap-3 mb-3.5 w-full">
                                                     <div className="flex items-start gap-3 min-w-0 flex-1">
                                                         <div className="flex flex-col items-center shrink-0">
-                                                             <img src={post.author.avatar} alt={post.author.name} loading="lazy" className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-slate-900 shrink-0 object-cover mt-0.5" />
+                                                             <UserAvatar src={post.author.avatar} name={post.author.name} alt={post.author.name} className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-slate-900 shrink-0 mt-0.5" />
                                                              
                                                              {/* Equipped Trophy Badges Micro-Row */}
                                                              <div className="flex items-center justify-center gap-1.5 mt-1.5">
@@ -1831,6 +1509,7 @@ export default function CommunityHub() {
                                                             {/* Name + Badges inline on the right of name */}
                                                             <div className="flex items-center flex-wrap gap-1.5">
                                                                 <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm leading-snug">{post.author.name}</h4>
+                                                                <WcaVerifiedBadge wcaId={post.author.wcaId} wcaVerified={post.author.wcaVerified} wcaStats={post.author.wcaStats} compact />
                                                                 
                                                                 {post.isPB && (
                                                                     <span className="inline-flex items-center gap-0.5 text-[8px] sm:text-[9px] font-bold uppercase tracking-wider text-amber-500 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded shrink-0">
@@ -1917,7 +1596,7 @@ export default function CommunityHub() {
                                                                         onClick={() => handleSelectMention(u.handle, editingPostContent, setEditingPostContent)}
                                                                         className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-left w-full text-xs transition-colors"
                                                                     >
-                                                                        <img src={u.avatar} className="w-5 h-5 rounded-full object-cover shrink-0" />
+                                                                        <img src={u.avatar} loading="lazy" decoding="async" className="w-5 h-5 rounded-full object-cover shrink-0" />
                                                                         <div className="flex-1 min-w-0">
                                                                             <span className="font-bold text-slate-900 dark:text-white block truncate leading-none mb-0.5">{u.name}</span>
                                                                             <span className="text-[10px] text-slate-500 dark:text-gray-400 block truncate">@{u.handle}</span>
@@ -2007,7 +1686,7 @@ export default function CommunityHub() {
                                                                 </div>
 
                                                                 {/* Legend Grid */}
-                                                                <div className="grid grid-cols-2 gap-2 mt-1">
+                                                                <div className="grid grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2 gap-2 mt-1">
                                                                     {Object.entries(post.solveData!.phaseSplits!).map(([phase, timeMs], index) => {
                                                                         const totalSplitsTimeMs = Object.values(post.solveData!.phaseSplits!).reduce((sum, val) => sum + val, 0);
                                                                         const percent = totalSplitsTimeMs > 0 ? (timeMs / totalSplitsTimeMs) * 100 : 0;
@@ -2158,11 +1837,14 @@ export default function CommunityHub() {
                                                                             >
                                                                                 {/* Comment Row */}
                                                                                 <div className="flex items-start gap-2.5 w-full relative">
-                                                                                    <img src={comment.author.avatar} alt={comment.author.name} className="w-7 h-7 rounded-full object-cover shrink-0 border border-slate-200 dark:border-white/5" />
+                                                                                    <UserAvatar src={comment.author.avatar} name={comment.author.name} alt={comment.author.name} className="w-7 h-7 rounded-full shrink-0 border border-slate-200 dark:border-white/5" />
                                                                                     <div className="flex-1 min-w-0 px-1 py-0.5">
                                                                                         <div className="flex justify-between items-start gap-2 mb-0.5">
                                                                                             <div>
-                                                                                                <span className="font-bold text-slate-900 dark:text-white text-xs block leading-none">{comment.author.name}</span>
+                                                                                                <span className="font-bold text-slate-900 dark:text-white text-xs leading-none inline-flex items-center gap-1 flex-wrap">
+                                                                                                    <span>{comment.author.name}</span>
+                                                                                                    <WcaVerifiedBadge wcaId={comment.author.wcaId} wcaVerified={comment.author.wcaVerified} wcaStats={comment.author.wcaStats} compact />
+                                                                                                </span>
                                                                                                 <span className="text-[9px] text-slate-400 dark:text-gray-550 font-mono">@{comment.author.handle.replace('@', '')} • {comment.timeAgo}</span>
                                                                                             </div>
                                                                                             
@@ -2276,7 +1958,7 @@ export default function CommunityHub() {
                                                                                         {isReplyingThis && (
                                                                                             <div data-reply-input-active="true" className="flex flex-col gap-2 w-full mb-1 relative">
                                                                                                 <div className="flex gap-3 items-center w-full relative pr-2.5 py-3">
-                                                                                                    <img src={user?.avatar} alt="Me" className="w-6 h-6 rounded-full object-cover shrink-0 border border-slate-200 dark:border-white/5" />
+                                                                                                    <img src={user?.avatar} alt="Me" loading="lazy" decoding="async" className="w-6 h-6 rounded-full object-cover shrink-0 border border-slate-200 dark:border-white/5" />
                                                                                                     <div className="flex-1 relative min-w-0">
                                                                                                         <textarea
                                                                                                             ref={(el) => {
@@ -2293,7 +1975,7 @@ export default function CommunityHub() {
                                                                                                             onChange={(e) => handleInputText(e.target.value, (val) => setNewCommentContent(prev => ({ ...prev, [post._id]: val })), post._id, 'commentInput')}
                                                                                                             onKeyDown={(e) => handleKeyDown(e, (val) => setNewCommentContent(prev => ({ ...prev, [post._id]: val })), post._id, 'commentInput')}
                                                                                                             placeholder="Reply to this comment..."
-                                                                                                            className="mt-2 w-full min-w-0 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-2xl px-3 py-3 text-xs text-slate-900 dark:text-white outline-none resize-none leading-normal overflow-y-auto max-h-24 hide-scrollbar"
+                                                                                                            className="mt-2 w-full min-w-0 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-2xl px-3 py-3 text-base sm:text-xs text-slate-900 dark:text-white outline-none resize-none leading-normal overflow-y-auto max-h-24 hide-scrollbar"
                                                                                                         />
                                                                                                         {/* Autocomplete mention suggest box inside active inline reply */}
                                                                                                         {mentionSuggestions.length > 0 && activeMentionPostId === post._id && activeMentionCommentId === 'commentInput' && (
@@ -2305,7 +1987,7 @@ export default function CommunityHub() {
                                                                                                                         onClick={() => handleSelectMention(u.handle, newCommentContent[post._id] || '', (val) => setNewCommentContent(prev => ({ ...prev, [post._id]: val })))}
                                                                                                                         className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-left w-full text-xs transition-colors"
                                                                                                                     >
-                                                                                                                        <img src={u.avatar} className="w-5 h-5 rounded-full object-cover shrink-0" />
+                                                                                                                        <img src={u.avatar} loading="lazy" decoding="async" className="w-5 h-5 rounded-full object-cover shrink-0" />
                                                                                                                         <div className="flex-1 min-w-0">
                                                                                                                             <span className="font-bold text-slate-900 dark:text-white block truncate leading-none mb-0.5">{u.name}</span>
                                                                                                                             <span className="text-[10px] text-slate-550 dark:text-gray-400 block truncate">@{u.handle}</span>
@@ -2367,7 +2049,7 @@ export default function CommunityHub() {
                                                         {/* Comment entry textarea and send action */}
                                                         {!replyingToComment[post._id] && (
                                                             <div className="flex gap-3 items-center w-full max-w-full relative">
-                                                                <img src={user?.avatar} alt="Me" className="w-7 h-7 rounded-full object-cover shrink-0 border border-slate-200 dark:border-white/5" />
+                                                                <img src={user?.avatar} alt="Me" loading="lazy" decoding="async" className="w-7 h-7 rounded-full object-cover shrink-0 border border-slate-200 dark:border-white/5" />
                                                                 <div className="flex-1 relative min-w-0">
                                                                     <textarea
                                                                         ref={(el) => {
@@ -2383,7 +2065,7 @@ export default function CommunityHub() {
                                                                         onChange={(e) => handleInputText(e.target.value, (val) => setNewCommentContent(prev => ({ ...prev, [post._id]: val })), post._id, 'commentInput')}
                                                                         onKeyDown={(e) => handleKeyDown(e, (val) => setNewCommentContent(prev => ({ ...prev, [post._id]: val })), post._id, 'commentInput')}
                                                                         placeholder="Write a comment..."
-                                                                        className="mt-2 w-full min-w-0 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-2xl px-3 py-3 text-xs text-slate-900 dark:text-white outline-none resize-none leading-normal overflow-y-auto max-h-24 hide-scrollbar"
+                                                                        className="mt-2 w-full min-w-0 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-2xl px-3 py-3 text-base sm:text-xs text-slate-900 dark:text-white outline-none resize-none leading-normal overflow-y-auto max-h-24 hide-scrollbar"
                                                                     />
 
                                                                     {/* Autocomplete mention suggest box inside active comment */}
@@ -2396,7 +2078,7 @@ export default function CommunityHub() {
                                                                                     onClick={() => handleSelectMention(u.handle, newCommentContent[post._id] || '', (val) => setNewCommentContent(prev => ({ ...prev, [post._id]: val })))}
                                                                                     className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-left w-full text-xs transition-colors"
                                                                                 >
-                                                                                    <img src={u.avatar} className="w-5 h-5 rounded-full object-cover shrink-0" />
+                                                                                    <img src={u.avatar} loading="lazy" decoding="async" className="w-5 h-5 rounded-full object-cover shrink-0" />
                                                                                     <div className="flex-1 min-w-0">
                                                                                         <span className="font-bold text-slate-900 dark:text-white block truncate leading-none mb-0.5">{u.name}</span>
                                                                                         <span className="text-[10px] text-slate-550 dark:text-gray-400 block truncate">@{u.handle}</span>
@@ -2436,7 +2118,7 @@ export default function CommunityHub() {
                         </div>
 
                         {/* Right Column Grid Panel: Leaderboard & Tracking Widget */}
-                        <div className="flex flex-col gap-5 sm:gap-6 w-full">
+                        <div className="w-full lg:w-[320px] xl:w-[340px] shrink-0 flex flex-col gap-5 sm:gap-6">
 
                             {/* Dual-Tab Leaderboard Widget Card */}
                             <div className={clsx("glass-panel p-5 sm:p-6 w-full text-left transition-all relative", isCubeDropdownOpen ? "z-30" : "z-10")}>
@@ -2451,10 +2133,10 @@ export default function CommunityHub() {
                                     <div className="relative">
                                         <button
                                             onClick={() => setIsCubeDropdownOpen(!isCubeDropdownOpen)}
-                                            className="text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-gray-200 bg-slate-100 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors border border-slate-200/60 dark:border-white/10 cursor-pointer font-mono select-none"
+                                            className="text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-gray-200 bg-slate-100 dark:bg-white/5 hover:bg-slate-200/80 dark:hover:bg-white/10 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors border border-slate-200/60 dark:border-white/10 cursor-pointer font-mono select-none max-w-[165px]"
                                         >
-                                            <span>{CUBE_CATEGORIES.find(c => c.id === selectedCubeCategory)?.label || '3x3x3 Cube'}</span>
-                                            <ChevronDown className={clsx("w-3 h-3 text-slate-400 transition-transform duration-200", isCubeDropdownOpen && "rotate-180")} />
+                                            <span className="truncate">{CUBE_CATEGORIES.find(c => c.id === selectedCubeCategory)?.label || '3×3×3 Cube'}</span>
+                                            <ChevronDown className={clsx("w-3 h-3 text-slate-400 shrink-0 transition-transform duration-200", isCubeDropdownOpen && "rotate-180")} />
                                         </button>
 
                                         <AnimatePresence>
@@ -2466,35 +2148,38 @@ export default function CommunityHub() {
                                                         animate={{ opacity: 1, y: 0, scale: 1 }}
                                                         exit={{ opacity: 0, y: -4, scale: 0.95 }}
                                                         transition={{ duration: 0.15 }}
-                                                        className="absolute right-0 top-full mt-1.5 w-44 z-50 bg-white dark:bg-[#181A1D] border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl p-1.5 flex flex-col gap-0.5"
+                                                        className="absolute right-0 top-full mt-1.5 w-52 max-h-72 overflow-y-auto hide-scrollbar z-50 bg-white dark:bg-[#181A1D] border border-slate-200 dark:border-white/10 rounded-xl shadow-2xl p-1.5 flex flex-col gap-0.5"
                                                     >
-                                                        {CUBE_CATEGORIES.map((cat) => (
-                                                            <button
-                                                                key={cat.id}
-                                                                disabled={cat.disabled}
-                                                                onClick={() => {
-                                                                    if (!cat.disabled) {
-                                                                        setSelectedCubeCategory(cat.id);
-                                                                        setIsCubeDropdownOpen(false);
-                                                                    }
-                                                                }}
-                                                                className={clsx(
-                                                                    "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between transition-colors",
-                                                                    cat.disabled
-                                                                        ? "opacity-50 cursor-not-allowed text-slate-400 dark:text-gray-500"
-                                                                        : cat.id === selectedCubeCategory
-                                                                            ? "bg-primary/10 text-primary font-bold"
-                                                                            : "hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-gray-200 cursor-pointer"
-                                                                )}
-                                                            >
-                                                                <span>{cat.label}</span>
-                                                                {cat.disabled && (
-                                                                    <span className="text-[8.5px] font-bold uppercase tracking-wider text-amber-500/90 bg-amber-500/10 px-1.5 py-0.5 rounded flex items-center gap-0.5">
-                                                                        <Lock className="w-2.5 h-2.5" /> Off
-                                                                    </span>
-                                                                )}
-                                                            </button>
-                                                        ))}
+                                                        {CUBE_CATEGORIES.map((cat) => {
+                                                            const isLocked = leaderboardTab === 'community' && !cat.timerEnabled;
+                                                            return (
+                                                                <button
+                                                                    key={cat.id}
+                                                                    disabled={isLocked}
+                                                                    onClick={() => {
+                                                                        if (!isLocked) {
+                                                                            setSelectedCubeCategory(cat.id);
+                                                                            setIsCubeDropdownOpen(false);
+                                                                        }
+                                                                    }}
+                                                                    className={clsx(
+                                                                        "w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between gap-2 transition-colors shrink-0",
+                                                                        isLocked
+                                                                            ? "opacity-50 cursor-not-allowed text-slate-400 dark:text-gray-500"
+                                                                            : cat.id === selectedCubeCategory
+                                                                                ? "theme-tint-bg text-primary font-bold"
+                                                                                : "hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-gray-200 cursor-pointer"
+                                                                    )}
+                                                                >
+                                                                    <span className="truncate">{cat.label}</span>
+                                                                    {isLocked && (
+                                                                        <span className="text-[8.5px] font-bold uppercase tracking-wider text-amber-500/90 bg-amber-500/10 px-1.5 py-0.5 rounded flex items-center gap-0.5 shrink-0">
+                                                                            <Lock className="w-2.5 h-2.5" /> Off
+                                                                        </span>
+                                                                    )}
+                                                                </button>
+                                                            );
+                                                        })}
                                                     </motion.div>
                                                 </>
                                             )}
@@ -2507,7 +2192,7 @@ export default function CommunityHub() {
                                     <button
                                         onClick={() => setLeaderboardTab('wca')}
                                         className={clsx(
-                                            "flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all relative z-10 cursor-pointer flex items-center justify-center gap-1.5 select-none",
+                                            "flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-all relative z-10 cursor-pointer flex items-center justify-center gap-1.5 select-none whitespace-nowrap",
                                             leaderboardTab === 'wca'
                                                 ? "text-slate-900 dark:text-white"
                                                 : "text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white"
@@ -2520,14 +2205,14 @@ export default function CommunityHub() {
                                                 transition={{ type: "spring", stiffness: 400, damping: 30 }}
                                             />
                                         )}
-                                        <Globe className="w-3.5 h-3.5 relative z-10 text-cyan-500" />
-                                        <span className="relative z-10 truncate">WCA Records</span>
+                                        <Globe className="w-3.5 h-3.5 relative z-10 text-cyan-500 shrink-0" />
+                                        <span className="relative z-10 whitespace-nowrap">WCA Records</span>
                                     </button>
 
                                     <button
                                         onClick={() => setLeaderboardTab('community')}
                                         className={clsx(
-                                            "flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all relative z-10 cursor-pointer flex items-center justify-center gap-1.5 select-none",
+                                            "flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-all relative z-10 cursor-pointer flex items-center justify-center gap-1.5 select-none whitespace-nowrap",
                                             leaderboardTab === 'community'
                                                 ? "text-slate-900 dark:text-white"
                                                 : "text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white"
@@ -2540,8 +2225,8 @@ export default function CommunityHub() {
                                                 transition={{ type: "spring", stiffness: 400, damping: 30 }}
                                             />
                                         )}
-                                        <Trophy className="w-3.5 h-3.5 relative z-10 text-amber-500" />
-                                        <span className="relative z-10 truncate">Cubora PBs</span>
+                                        <Trophy className="w-3.5 h-3.5 relative z-10 text-amber-500 shrink-0" />
+                                        <span className="relative z-10 whitespace-nowrap">Cubora PBs</span>
                                     </button>
                                 </div>
 
@@ -2554,53 +2239,130 @@ export default function CommunityHub() {
                                             animate={{ opacity: 1, y: 0 }}
                                             exit={{ opacity: 0, y: -6 }}
                                             transition={{ duration: 0.18 }}
-                                            className="space-y-2.5 w-full"
+                                            className="w-full"
                                         >
+                                            {/* Inline Single / Average Pill Switch */}
+                                            <div className="flex items-center p-1 bg-slate-100/80 dark:bg-white/5 rounded-xl border border-slate-200/60 dark:border-white/5 mb-3 relative">
+                                                {(['single', 'average'] as const).map((mode) => {
+                                                    const active = wcaRecordType === mode;
+                                                    return (
+                                                        <button
+                                                            key={mode}
+                                                            onClick={() => setWcaRecordType(mode)}
+                                                            className={clsx(
+                                                                "flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-colors relative z-10 cursor-pointer flex items-center justify-center gap-1 select-none whitespace-nowrap",
+                                                                active
+                                                                    ? "text-cyan-600 dark:text-cyan-400"
+                                                                    : "text-slate-500 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white"
+                                                            )}
+                                                        >
+                                                            {active && (
+                                                                <motion.div
+                                                                    layoutId="wcaRecordTypeActive"
+                                                                    className="absolute inset-0 bg-white dark:bg-white/10 rounded-lg shadow-sm border border-slate-200/60 dark:border-white/10"
+                                                                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                                                                />
+                                                            )}
+                                                            <span className="relative z-10">
+                                                                {mode === 'single' ? 'Single' : 'Ao5 / Average'}
+                                                            </span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+
                                             {isLoadingWca ? (
-                                                <div className="flex items-center justify-center py-8 text-slate-400 gap-2">
-                                                    <Loader2 className="w-4 h-4 animate-spin text-cyan-500" />
-                                                    <span className="text-xs font-medium">Fetching live WCA records...</span>
+                                                <div className="space-y-2 py-1">
+                                                    {Array.from({ length: 6 }).map((_, idx) => (
+                                                        <div key={idx} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.03] border border-slate-200/40 dark:border-white/5 animate-pulse">
+                                                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                                                <div className="w-6 h-6 rounded bg-slate-200 dark:bg-white/10 shrink-0" />
+                                                                <div className="space-y-1.5 flex-1 min-w-0">
+                                                                    <div className="h-3 w-2/3 rounded bg-slate-200 dark:bg-white/10" />
+                                                                    <div className="h-2.5 w-1/2 rounded bg-slate-200/70 dark:bg-white/5" />
+                                                                </div>
+                                                            </div>
+                                                            <div className="h-4 w-12 rounded bg-slate-200 dark:bg-white/10 shrink-0 ml-2" />
+                                                        </div>
+                                                    ))}
                                                 </div>
                                             ) : wcaError ? (
-                                                <div className="flex items-center justify-center py-6 text-red-400 gap-2 bg-red-500/5 rounded-xl border border-red-500/10 px-3">
-                                                    <AlertCircle className="w-4 h-4 shrink-0" />
-                                                    <span className="text-xs font-medium">{wcaError}</span>
+                                                <div className="flex flex-col items-center justify-center py-6 text-center gap-2.5 bg-red-500/5 rounded-xl border border-red-500/15 px-3">
+                                                    <div className="flex items-center gap-1.5 text-red-400">
+                                                        <AlertCircle className="w-4 h-4 shrink-0" />
+                                                        <span className="text-xs font-medium">{wcaError}</span>
+                                                    </div>
+                                                    <button
+                                                        onClick={() => fetchWcaRecords(selectedCubeCategory)}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-gray-200 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer"
+                                                    >
+                                                        <RotateCcw className="w-3.5 h-3.5" /> Retry
+                                                    </button>
+                                                </div>
+                                            ) : activeWcaList.length === 0 ? (
+                                                <div className="flex items-center justify-center py-6 text-center text-xs text-slate-500 dark:text-gray-400 rounded-xl bg-slate-50/50 dark:bg-white/[0.02] border border-dashed border-slate-200 dark:border-white/10">
+                                                    No {wcaRecordType} rankings available for this event.
                                                 </div>
                                             ) : (
-                                                wcaRecords.map((item) => (
-                                                    <div key={item.rank} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.02] border border-slate-100 dark:border-white/5 hover:border-cyan-500/30 transition-all group">
-                                                        <div className="flex items-center gap-2.5 min-w-0">
-                                                            <span className={clsx(
-                                                                "w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold font-mono shrink-0 shadow-sm border",
-                                                                item.rank === 1 ? "bg-amber-500/15 text-amber-500 border-amber-500/30" :
-                                                                item.rank === 2 ? "bg-slate-300/20 text-slate-400 border-slate-400/20" :
-                                                                item.rank === 3 ? "bg-amber-700/15 text-amber-600 border-amber-700/20" :
-                                                                "bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-gray-500 border-transparent"
-                                                            )}>
-                                                                {item.rank}
-                                                            </span>
-
-                                                            <div className="flex flex-col min-w-0">
-                                                                <div className="flex items-center gap-1.5">
-                                                                    <span className="text-xs font-bold text-slate-800 dark:text-gray-200 truncate group-hover:text-primary transition-colors">
-                                                                        {item.name}
-                                                                    </span>
-                                                                    <span className="text-[8.5px] px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 font-bold uppercase tracking-wider shrink-0 flex items-center gap-0.5">
-                                                                        <CheckCircle2 className="w-2.5 h-2.5 text-cyan-500" /> WCA
+                                                <>
+                                                    <div className="max-h-[460px] overflow-y-auto pr-1 space-y-2 hide-scrollbar">
+                                                        {activeWcaList.map((item) => (
+                                                            <div
+                                                                key={`${item.personId}-${item.rank}-${item.category}`}
+                                                                className="flex flex-col gap-1 p-2.5 sm:p-3 rounded-xl bg-slate-50/70 dark:bg-white/[0.02] border border-slate-100 dark:border-white/5 hover:border-cyan-500/30 transition-colors group min-w-0"
+                                                            >
+                                                                <div className="flex items-center justify-between gap-2 min-w-0">
+                                                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                                                        <span className={clsx(
+                                                                            "w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold font-mono shrink-0 border",
+                                                                            item.rank === 1 ? "bg-amber-500/15 text-amber-500 border-amber-500/30" :
+                                                                            item.rank === 2 ? "bg-slate-300/20 text-slate-400 border-slate-400/20" :
+                                                                            item.rank === 3 ? "bg-amber-700/15 text-amber-600 border-amber-700/20" :
+                                                                            "bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-gray-400 border-transparent"
+                                                                        )}>
+                                                                            #{item.rank}
+                                                                        </span>
+                                                                        <span className="min-w-0 flex-1 text-xs font-bold text-slate-800 dark:text-gray-100 truncate group-hover:text-primary transition-colors">
+                                                                            {item.name}
+                                                                        </span>
+                                                                    </div>
+                                                                    <span className="shrink-0 font-mono font-bold text-primary text-xs sm:text-sm tabular-nums whitespace-nowrap">
+                                                                        {item.time}
                                                                     </span>
                                                                 </div>
-                                                                <span className="text-[10px] text-slate-400 dark:text-gray-500 truncate mt-0.5">
-                                                                    {item.category} • {item.competition}
-                                                                </span>
-                                                            </div>
-                                                        </div>
 
-                                                        <div className="flex flex-col items-end shrink-0 pl-2">
-                                                            <span className="font-mono font-bold text-primary text-xs sm:text-sm">{item.time}</span>
-                                                            <span className="text-[8.5px] text-slate-400 dark:text-gray-550 uppercase tracking-widest font-sans">{item.category}</span>
-                                                        </div>
+                                                                <div className="flex items-center justify-between gap-2 pl-8 min-w-0">
+                                                                    <div className="flex items-center gap-1.5 text-[10px] text-slate-400 dark:text-gray-500 min-w-0">
+                                                                        {item.country && (
+                                                                            <span className="font-mono font-bold uppercase shrink-0">{item.country}</span>
+                                                                        )}
+                                                                        {item.country && item.personId && item.personId !== 'WCA-WR' && (
+                                                                            <span className="shrink-0">•</span>
+                                                                        )}
+                                                                        {item.personId && item.personId !== 'WCA-WR' && (
+                                                                            <span className="font-mono truncate">{item.personId}</span>
+                                                                        )}
+                                                                        <span className="text-[8px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 font-bold uppercase tracking-wider shrink-0 inline-flex items-center gap-0.5 leading-none">
+                                                                            <CheckCircle2 className="w-2.5 h-2.5 text-cyan-500 shrink-0" /> WCA
+                                                                        </span>
+                                                                    </div>
+                                                                    <span className={clsx(
+                                                                        "text-[9px] uppercase tracking-wider font-bold whitespace-nowrap shrink-0 truncate max-w-[110px]",
+                                                                        item.isWorldRecord ? "text-amber-500" : "text-slate-400 dark:text-gray-500"
+                                                                    )}>
+                                                                        {item.isWorldRecord ? 'WR' : item.competition}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        ))}
                                                     </div>
-                                                ))
+                                                    {wcaMeta?.updatedAt && (
+                                                        <div className="flex items-center justify-between gap-2 pt-2.5 mt-2 border-t border-slate-200/50 dark:border-white/5 text-[9.5px] font-mono text-slate-400 dark:text-gray-500">
+                                                            <span className="uppercase">{wcaMeta.source === 'cache' ? 'Cached (6h)' : wcaMeta.source === 'fallback' ? 'Snapshot' : 'Live WCA'}</span>
+                                                            <span className="truncate">Top {activeWcaList.length} • {new Date(wcaMeta.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                                        </div>
+                                                    )}
+                                                </>
                                             )}
                                         </motion.div>
                                     ) : (
@@ -2681,43 +2443,36 @@ export default function CommunityHub() {
                                                 </div>
                                             ) : (
                                                 filteredCommunityPBs.map((item) => (
-                                                    <div key={item.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50/70 dark:bg-white/[0.02] border border-slate-100 dark:border-white/5 hover:border-amber-500/30 transition-all group">
-                                                        <div className="flex items-center gap-2.5 min-w-0">
-                                                            <span className={clsx(
-                                                                "w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold font-mono shrink-0 shadow-sm border",
-                                                                item.rank === 1 ? "bg-amber-500/15 text-amber-500 border-amber-500/30" :
-                                                                item.rank === 2 ? "bg-slate-300/20 text-slate-400 border-slate-400/20" :
-                                                                item.rank === 3 ? "bg-amber-700/15 text-amber-600 border-amber-700/20" :
-                                                                "bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-gray-500 border-transparent"
-                                                            )}>
-                                                                {item.rank}
-                                                            </span>
-
-                                                            <img src={item.avatar} alt={item.name} className="w-6 h-6 rounded-full object-cover shrink-0 border border-slate-200 dark:border-white/10" />
-
-                                                            <div className="flex flex-col min-w-0">
-                                                                <div className="flex items-center gap-1.5">
-                                                                    <span className="text-xs font-bold text-slate-800 dark:text-gray-200 truncate group-hover:text-amber-500 transition-colors">
-                                                                        {item.name}
-                                                                    </span>
-                                                                    <span className="text-[8.5px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-bold uppercase tracking-wider shrink-0 flex items-center gap-0.5">
-                                                                        <Trophy className="w-2.5 h-2.5 text-amber-500" /> PB
-                                                                    </span>
-                                                                </div>
-                                                                <span className="text-[10px] text-slate-400 dark:text-gray-500 truncate mt-0.5">
-                                                                    {item.handle} • {item.method}
+                                                    <div key={item.id} className="flex flex-col gap-1.5 p-2.5 sm:p-3 rounded-xl bg-slate-50/70 dark:bg-white/[0.02] border border-slate-100 dark:border-white/5 hover:border-amber-500/30 transition-colors group min-w-0">
+                                                        <div className="flex items-center justify-between gap-2 min-w-0">
+                                                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                                                                <span className={clsx(
+                                                                    "w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold font-mono shrink-0 border",
+                                                                    item.rank === 1 ? "bg-amber-500/15 text-amber-500 border-amber-500/30" :
+                                                                    item.rank === 2 ? "bg-slate-300/20 text-slate-400 border-slate-400/20" :
+                                                                    item.rank === 3 ? "bg-amber-700/15 text-amber-600 border-amber-700/20" :
+                                                                    "bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-gray-500 border-transparent"
+                                                                )}>
+                                                                    #{item.rank}
+                                                                </span>
+                                                                <img src={item.avatar} alt={item.name} loading="lazy" decoding="async" className="w-6 h-6 rounded-full object-cover shrink-0 border border-slate-200 dark:border-white/10" />
+                                                                <span className="min-w-0 flex-1 text-xs font-bold text-slate-800 dark:text-gray-100 truncate group-hover:text-amber-500 transition-colors">
+                                                                    {item.name}
                                                                 </span>
                                                             </div>
+                                                            <span className="shrink-0 font-mono font-bold text-amber-500 text-xs sm:text-sm tabular-nums whitespace-nowrap">{item.time}</span>
                                                         </div>
 
-                                                        <div className="flex flex-col items-end shrink-0 pl-2">
-                                                            <span className="font-mono font-bold text-amber-500 text-xs sm:text-sm">{item.time}</span>
+                                                        <div className="flex items-center justify-between gap-2 pl-8 min-w-0">
+                                                            <span className="text-[10px] text-slate-400 dark:text-gray-500 truncate min-w-0">
+                                                                {item.handle} • {item.method}
+                                                            </span>
                                                             {item.verificationStatus === 'verified_phase' ? (
-                                                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold tracking-wider shrink-0 flex items-center gap-1 mt-0.5">
+                                                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold tracking-wider shrink-0 whitespace-nowrap">
                                                                     Phase Verified
                                                                 </span>
                                                             ) : (
-                                                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-bold tracking-wider shrink-0 flex items-center gap-1 mt-0.5">
+                                                                <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-bold tracking-wider shrink-0 whitespace-nowrap">
                                                                     Session Verified
                                                                 </span>
                                                             )}
@@ -2814,348 +2569,6 @@ export default function CommunityHub() {
                         </div>
                 </motion.div>
 
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: activeTab === 'profile' ? 1 : 0 }}
-                    transition={{ duration: 0.2 }}
-                    className={clsx(
-                        "flex flex-col gap-5 sm:gap-6 w-full",
-                        activeTab === 'profile' ? "block" : "hidden"
-                    )}
-                >
-                        {isLoadingProfile ? (
-                            <div className="flex flex-col items-center justify-center py-24 text-slate-500 w-full text-center">
-                                <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
-                                <span className="text-xs font-medium">Loading profile...</span>
-                            </div>
-                        ) : (
-                            <>
-                                {/* Profile Banner & Info Header Card Layout */}
-                                <div className="glass-panel p-0 relative overflow-hidden bg-white/30 dark:bg-white/[0.01] w-full text-left">
-                                    {/* Backdrop Header Canvas Decor */}
-                                    <div className="h-14 sm:h-20 w-full bg-gradient-to-r from-primary/15 via-secondary/15 to-tertiary/15" />
-
-                                    {/* Edit Profile Button (Icon Only, Top Right Corner) */}
-                                    <button
-                                        onClick={openEditProfileModal}
-                                        className="absolute top-2 right-3 sm:top-3 sm:right-4 z-20 w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-white/40 dark:bg-black/30 hover:bg-white/60 dark:hover:bg-black/55 text-slate-700 dark:text-white border border-slate-200/40 dark:border-white/10 transition-colors shadow-sm cursor-pointer focus:outline-none"
-                                        title="Edit Profile"
-                                        aria-label="Edit Profile"
-                                    >
-                                        <Edit2 className="w-3.5 h-3.5 sm:w-4 h-4" />
-                                    </button>
-
-                                    <div className="px-4 sm:px-8 pb-5 sm:pb-8 w-full flex flex-col lg:flex-row lg:items-center justify-start gap-6 lg:gap-12 mt-5 sm:mt-0">
-                                        {/* Left Side: Avatar & Bio */}
-                                        <div className="flex flex-col items-center text-center gap-3 sm:gap-4 min-w-0 shrink-0">
-                                            {/* Floating Avatar & Settings Link */}
-                                            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full relative z-10 shadow-xl overflow-hidden shrink-0 -mt-8 sm:-mt-12">
-                                                <img
-                                                    loading="lazy"
-                                                    src={user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user?.name || 'Cubora')}`}
-                                                    alt="Profile"
-                                                    className="w-full h-full rounded-full bg-slate-50 dark:bg-white/5 object-cover"
-                                                />
-                                            </div>
-
-                                            {/* Bio Identity Summary */}
-                                            <div className="flex flex-col items-center text-center min-w-0">
-                                                <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white flex items-center justify-center gap-2 tracking-tight">
-                                                    {user?.name || 'Cubora User'}
-                                                </h2>
-
-                                                {/* Trophy Badge Slots Row */}
-                                                <div className="flex items-center justify-center gap-3 my-2.5">
-                                                    {[0, 1, 2].map((slotIndex) => {
-                                                        const badgeId = user?.equippedBadges?.[slotIndex] || null;
-                                                        const activeAch = achievements.find(a => a.id === badgeId);
-                                                        const IconComponent = activeAch ? (ICON_MAP[activeAch.icon] || Trophy) : null;
-                                                        
-                                                        const tier = badgeId ? badgeId.substring(badgeId.lastIndexOf('-') + 1).toLowerCase() : null;
-                                                        const badgeColorClass = tier ? (TierColors[tier] || '') : '';
-
-                                                        return (
-                                                            <button
-                                                                key={slotIndex}
-                                                                onClick={() => handleEquipClick(slotIndex)}
-                                                                className={clsx(
-                                                                    "w-10 h-10 rounded-xl border flex items-center justify-center transition-all cursor-pointer",
-                                                                    badgeId 
-                                                                        ? `${badgeColorClass} hover:scale-105` 
-                                                                        : "border-dashed border-slate-300 dark:border-white/10 bg-slate-50/50 dark:bg-white/[0.02] hover:bg-slate-100 dark:hover:bg-white/[0.05] text-slate-400 dark:text-gray-500"
-                                                                )}
-                                                            >
-                                                                {IconComponent ? (
-                                                                    <IconComponent className="w-5 h-5" />
-                                                                ) : (
-                                                                    <Plus className="w-4 h-4 opacity-60" />
-                                                                )}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
-
-                                                <p className="text-slate-500 dark:text-gray-400 font-mono text-xs sm:text-sm mt-1">
-                                                    @{(user?.username || user?.email || '').split('@')[0]} • {getJoinedDuration(user?.createdAt)}
-                                                </p>
-                                                <div className="mt-3 text-center">
-                                                    <span className="inline-block font-mono text-slate-600 dark:text-gray-400 text-xs sm:text-sm italic bg-slate-50 dark:bg-white/[0.02] border border-slate-100 dark:border-white/5 rounded-xl px-4 py-2 w-fit">
-                                                        "{user?.about || 'Speedcuber'}"
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {/* Right Side: Performance Metrics Grid */}
-                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4 flex-grow w-full">
-                                            {/* PB Card */}
-                                            <div className="glass-panel-interactive glass-scroll-safe p-3.5 sm:p-5 flex flex-col justify-between group hover:border-yellow-500/40 transition-colors text-left min-h-[105px] sm:min-h-[140px]">
-                                                <div className="flex justify-between items-center w-full">
-                                                    <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-yellow-500/20 text-yellow-500 flex items-center justify-center shadow-[0_0_12px_rgba(234,179,8,0.15)] group-hover:scale-105 transition-transform duration-300">
-                                                        <Trophy className="w-3.5 h-3.5 sm:w-5 h-5" />
-                                                    </div>
-                                                </div>
-                                                <div className="mt-2.5 sm:mt-3">
-                                                    <span className="text-slate-500 dark:text-gray-400 text-[10px] font-bold uppercase tracking-wider block leading-none">
-                                                        PB ({profileStats?.pbSession ? profileStats.pbSession.toUpperCase() : 'ALL SESSION'})
-                                                    </span>
-                                                    <span className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white mt-1 block leading-none">
-                                                        {profileStats?.pb ? `${Number(profileStats.pb).toFixed(3)}s` : '--'}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            {/* Total Solves Card */}
-                                            <div className="glass-panel-interactive glass-scroll-safe p-3.5 sm:p-5 flex flex-col justify-between group hover:border-emerald-500/40 transition-colors text-left min-h-[105px] sm:min-h-[140px]">
-                                                <div className="flex justify-between items-center w-full">
-                                                    <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-emerald-500/20 text-emerald-500 flex items-center justify-center shadow-[0_0_12px_rgba(16,185,129,0.15)] group-hover:scale-105 transition-transform duration-300">
-                                                        <Target className="w-3.5 h-3.5 sm:w-5 h-5 animate-pulse" />
-                                                    </div>
-                                                </div>
-                                                <div className="mt-2.5 sm:mt-3">
-                                                    <span className="text-slate-500 dark:text-gray-400 text-[10px] font-bold uppercase tracking-wider block leading-none">
-                                                        Total Solves
-                                                    </span>
-                                                    <span className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white mt-1 block leading-none">
-                                                        {profileStats?.totalSolves ?? 0}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            {/* Solve Streak Card */}
-                                            <div className="glass-panel-interactive glass-scroll-safe p-3.5 sm:p-5 flex flex-col justify-between group hover:border-orange-500/40 transition-colors text-left min-h-[105px] sm:min-h-[140px]">
-                                                <div className="flex justify-between items-center w-full gap-2">
-                                                    <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-orange-500/20 text-orange-500 flex items-center justify-center shadow-[0_0_12px_rgba(249,115,22,0.15)] group-hover:scale-105 transition-transform duration-300">
-                                                        <Flame className="w-3.5 h-3.5 sm:w-5 h-5 animate-pulse" />
-                                                    </div>
-                                                </div>
-                                                <div className="mt-2.5 sm:mt-3">
-                                                    <span className="text-slate-500 dark:text-gray-400 text-[10px] font-bold uppercase tracking-wider block leading-none">
-                                                        Solve Streak
-                                                    </span>
-                                                    <span className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white mt-1 block leading-none">
-                                                        {profileStats?.streak ?? 0} {profileStats?.streak === 1 ? 'Day' : 'Days'}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            {/* Global Average Card */}
-                                            <div className="glass-panel-interactive glass-scroll-safe p-3.5 sm:p-5 flex flex-col justify-between group hover:border-blue-500/40 transition-colors text-left min-h-[105px] sm:min-h-[140px]">
-                                                <div className="flex justify-between items-center w-full gap-2">
-                                                    <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-blue-500/20 text-blue-500 flex items-center justify-center shadow-[0_0_12px_rgba(59,130,246,0.15)] group-hover:scale-105 transition-transform duration-300">
-                                                        <Timer className="w-3.5 h-3.5 sm:w-5 h-5" />
-                                                    </div>
-                                                </div>
-                                                <div className="mt-2.5 sm:mt-3">
-                                                    <span className="text-slate-500 dark:text-gray-400 text-[10px] font-bold uppercase tracking-wider block leading-none">
-                                                        Global Average
-                                                    </span>
-                                                    <span className="font-display font-bold text-xl sm:text-2xl text-slate-900 dark:text-white mt-1 block leading-none">
-                                                        {profileStats?.globalAverage ? `${Number(profileStats.globalAverage).toFixed(3)} s` : '--'}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Achievements Showcase Trophy Case */}
-                                <div className="w-full text-left">
-                                    <div className="flex items-center justify-between gap-4 mb-4 w-full">
-                                        <h3 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white flex items-center gap-2 tracking-tight">
-                                            <Award className="w-4 h-4 sm:w-5 sm:h-5 text-tertiary shrink-0" /> Trophy Case
-                                        </h3>
-                                    </div>
-                                    {achievements.length === 0 ? (
-                                        <div className="glass-panel p-8 text-center text-slate-500 w-full">
-                                            <Trophy className="w-7 h-7 mx-auto mb-2 opacity-50" />
-                                            <p className="text-xs">Start solving to earn achievements!</p>
-                                        </div>
-                                    ) : (
-                                        <div className="flex flex-col gap-5 w-full">
-                                            {/* Row 1 (first 4 achievements) */}
-                                            <div className="flex flex-row overflow-x-auto lg:grid lg:grid-cols-4 gap-4 w-full pb-2 snap-x hide-scrollbar">
-                                                {groupAchievements(achievements).slice(0, 4).map((grouped) => {
-                                                    const highestTierName = grouped.highestAchieved
-                                                        ? grouped.highestAchieved.title.match(/\(([^)]+)\)/)?.[1]?.toLowerCase() || 'bronze'
-                                                        : null;
-                                                    const IconComponent = ICON_MAP[grouped.icon] || Trophy;
-                                                    const targetAch = grouped.nextMilestone || grouped.highestAchieved || grouped.items[0];
-                                                    const progressBarColor = highestTierName ? TierProgressBarColors[highestTierName] : 'bg-primary';
-
-                                                    return (
-                                                        <div
-                                                            key={grouped.groupKey}
-                                                            className={clsx(
-                                                                "p-5 sm:p-6 rounded-2xl border flex flex-col justify-between relative overflow-hidden group min-h-[180px]",
-                                                                "flex-shrink-0 w-[57%] sm:w-[45%] lg:w-full snap-center",
-                                                                highestTierName
-                                                                    ? TierColors[highestTierName]
-                                                                    : "border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.01]"
-                                                            )}
-                                                        >
-                                                            <div className="flex flex-col justify-between h-full w-full transition-transform duration-300 group-hover:scale-[1.03] origin-center">
-                                                                {/* Top Header Row */}
-                                                                <div className="flex items-center gap-2.5 min-w-0">
-                                                                    <div className={clsx(
-                                                                        "p-2 rounded-xl shrink-0",
-                                                                        highestTierName ? "bg-white/40 dark:bg-black/20" : "bg-slate-200 dark:bg-white/5"
-                                                                    )}>
-                                                                        <IconComponent className="w-5 h-5 sm:w-6 sm:h-6 opacity-90 transition-transform sm:group-hover:scale-105" />
-                                                                    </div>
-                                                                    <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate leading-tight">
-                                                                        {grouped.title}
-                                                                    </h4>
-                                                                </div>
-
-                                                                {/* Description */}
-                                                                <p className="text-[11px] opacity-70 my-3 text-slate-700 dark:text-slate-400 line-clamp-2 leading-relaxed text-left">
-                                                                    {targetAch.description}
-                                                                </p>
-
-                                                                {/* Progress Bar Area */}
-                                                                <div className="w-full mt-auto text-left">
-                                                                    {grouped.nextMilestone ? (
-                                                                        <>
-                                                                            <div className="w-full h-1 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
-                                                                                <div
-                                                                                    className={clsx("h-full transition-all", progressBarColor)}
-                                                                                    style={{ width: `${Math.min(100, (grouped.nextMilestone.progress / grouped.nextMilestone.progressTarget) * 100)}%` }}
-                                                                                />
-                                                                            </div>
-                                                                            <div className="flex justify-between items-center mt-1.5 leading-none">
-                                                                                <span className="text-[9px] font-mono font-bold opacity-45 uppercase">
-                                                                                    Target: {grouped.nextMilestone.title.match(/\(([^)]+)\)/)?.[1] || 'Bronze'}
-                                                                                </span>
-                                                                                <span className="text-[9px] font-mono font-bold opacity-45">
-                                                                                    {grouped.nextMilestone.id.includes('speed-frontier') ? (
-                                                                                        `Best: ${grouped.nextMilestone.progress > 0 ? ((grouped.nextMilestone.progressTarget * grouped.nextMilestone.progressTarget) / grouped.nextMilestone.progress).toFixed(2) : '--'}s / Target: ${grouped.nextMilestone.progressTarget}s`
-                                                                                    ) : grouped.nextMilestone.id.includes('fingertrick-maestro') ? (
-                                                                                        `Best TPS: ${(grouped.nextMilestone.progress).toFixed(1)} / Target: ${grouped.nextMilestone.progressTarget.toFixed(1)}`
-                                                                                    ) : (
-                                                                                        `${grouped.nextMilestone.progress} / ${grouped.nextMilestone.progressTarget}`
-                                                                                    )}
-                                                                                </span>
-                                                                            </div>
-                                                                        </>
-                                                                    ) : (
-                                                                        <div className="flex items-center justify-center gap-1.5 bg-yellow-500/10 border border-yellow-500/25 text-yellow-600 dark:text-yellow-400 rounded-xl py-2 px-3 text-[10px] font-bold uppercase tracking-wider select-none shadow-[0_0_12px_rgba(234,179,8,0.1)]">
-                                                                            <Crown className="w-3.5 h-3.5 text-yellow-500 animate-bounce shrink-0" />
-                                                                            <span className="animate-pulse">Max Level Reached!</span>
-                                                                            <Crown className="w-3.5 h-3.5 text-yellow-500 animate-bounce shrink-0" />
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-
-                                            {/* Row 2 (last 4 achievements) */}
-                                            <div className="flex flex-row overflow-x-auto lg:grid lg:grid-cols-4 gap-4 w-full pb-2 snap-x hide-scrollbar">
-                                                {groupAchievements(achievements).slice(4, 8).map((grouped) => {
-                                                    const highestTierName = grouped.highestAchieved
-                                                        ? grouped.highestAchieved.title.match(/\(([^)]+)\)/)?.[1]?.toLowerCase() || 'bronze'
-                                                        : null;
-                                                    const IconComponent = ICON_MAP[grouped.icon] || Trophy;
-                                                    const targetAch = grouped.nextMilestone || grouped.highestAchieved || grouped.items[0];
-                                                    const progressBarColor = highestTierName ? TierProgressBarColors[highestTierName] : 'bg-primary';
-
-                                                    return (
-                                                        <div
-                                                            key={grouped.groupKey}
-                                                            className={clsx(
-                                                                "p-5 sm:p-6 rounded-2xl border flex flex-col justify-between relative overflow-hidden group min-h-[180px]",
-                                                                "flex-shrink-0 w-[57%] sm:w-[45%] lg:w-full snap-center",
-                                                                highestTierName
-                                                                    ? TierColors[highestTierName]
-                                                                    : "border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.01]"
-                                                            )}
-                                                        >
-                                                            <div className="flex flex-col justify-between h-full w-full transition-transform duration-300 group-hover:scale-[1.03] origin-center">
-                                                                {/* Top Header Row */}
-                                                                <div className="flex items-center gap-2.5 min-w-0">
-                                                                    <div className={clsx(
-                                                                        "p-2 rounded-xl shrink-0",
-                                                                        highestTierName ? "bg-white/40 dark:bg-black/20" : "bg-slate-200 dark:bg-white/5"
-                                                                    )}>
-                                                                        <IconComponent className="w-5 h-5 sm:w-6 sm:h-6 opacity-90 transition-transform sm:group-hover:scale-105" />
-                                                                    </div>
-                                                                    <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate leading-tight">
-                                                                        {grouped.title}
-                                                                    </h4>
-                                                                </div>
-
-                                                                {/* Description */}
-                                                                <p className="text-[11px] opacity-70 my-3 text-slate-700 dark:text-slate-400 line-clamp-2 leading-relaxed text-left">
-                                                                    {targetAch.description}
-                                                                </p>
-
-                                                                {/* Progress Bar Area */}
-                                                                <div className="w-full mt-auto text-left">
-                                                                    {grouped.nextMilestone ? (
-                                                                        <>
-                                                                            <div className="w-full h-1 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
-                                                                                <div
-                                                                                    className={clsx("h-full transition-all", progressBarColor)}
-                                                                                    style={{ width: `${Math.min(100, (grouped.nextMilestone.progress / grouped.nextMilestone.progressTarget) * 100)}%` }}
-                                                                                />
-                                                                            </div>
-                                                                            <div className="flex justify-between items-center mt-1.5 leading-none">
-                                                                                <span className="text-[9px] font-mono font-bold opacity-45 uppercase">
-                                                                                    Target: {grouped.nextMilestone.title.match(/\(([^)]+)\)/)?.[1] || 'Bronze'}
-                                                                                </span>
-                                                                                <span className="text-[9px] font-mono font-bold opacity-45">
-                                                                                    {grouped.nextMilestone.id.includes('speed-frontier') ? (
-                                                                                        `Best: ${grouped.nextMilestone.progress > 0 ? ((grouped.nextMilestone.progressTarget * grouped.nextMilestone.progressTarget) / grouped.nextMilestone.progress).toFixed(2) : '--'}s / Target: ${grouped.nextMilestone.progressTarget}s`
-                                                                                    ) : grouped.nextMilestone.id.includes('fingertrick-maestro') ? (
-                                                                                        `Best TPS: ${(grouped.nextMilestone.progress).toFixed(1)} / Target: ${grouped.nextMilestone.progressTarget.toFixed(1)}`
-                                                                                    ) : (
-                                                                                        `${grouped.nextMilestone.progress} / ${grouped.nextMilestone.progressTarget}`
-                                                                                    )}
-                                                                                </span>
-                                                                            </div>
-                                                                        </>
-                                                                    ) : (
-                                                                        <div className="flex items-center justify-center gap-1.5 bg-yellow-500/10 border border-yellow-500/25 text-yellow-600 dark:text-yellow-400 rounded-xl py-2 px-3 text-[10px] font-bold uppercase tracking-wider select-none shadow-[0_0_12px_rgba(234,179,8,0.1)]">
-                                                                            <Crown className="w-3.5 h-3.5 text-yellow-500 animate-bounce shrink-0" />
-                                                                            <span className="animate-pulse">Max Level Reached!</span>
-                                                                            <Crown className="w-3.5 h-3.5 text-yellow-500 animate-bounce shrink-0" />
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-                                     )}
-                                 </div>
-                             </>
-                         )}
-                </motion.div>
             </div>
 
             {/* Solve Picker Modal */}
@@ -3359,235 +2772,6 @@ export default function CommunityHub() {
                 document.body
             )}
 
-            {/* Edit Profile Modal */}
-            {createPortal(
-                <Modal
-                    isOpen={isEditProfileOpen}
-                    onClose={() => setIsEditProfileOpen(false)}
-                    className="max-w-md p-5 xs:p-6 sm:p-8 flex flex-col gap-5 sm:gap-6 relative"
-                >
-                    <button
-                        onClick={() => setIsEditProfileOpen(false)}
-                        className="absolute top-4 right-3 w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:text-gray-500 dark:hover:text-white transition-colors z-10"
-                        aria-label="Close modal content"
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
-
-                    <div className="flex items-center gap-3 text-left">
-                        <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center border border-primary/15 shrink-0">
-                            <Edit2 className="w-5 h-5 text-primary" />
-                        </div>
-                        <div>
-                            <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white leading-tight">Edit Profile</h3>
-                            <p className="text-[11px] text-slate-500 dark:text-gray-400 font-mono tracking-wide">UPDATE YOUR COMMUNITY IDENTITY</p>
-                        </div>
-                    </div>
-
-                    <form onSubmit={handleSaveProfile} className="space-y-4 text-left">
-                        <div>
-                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 block">Display Name</label>
-                            <Input
-                                type="text"
-                                placeholder="Display Name"
-                                value={editName}
-                                onChange={(e: any) => setEditName(e.target.value)}
-                                className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-[16px] sm:text-sm"
-                                required
-                            />
-                        </div>
-
-                        <div>
-                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 block">Username (Unique)</label>
-                            <Input
-                                type="text"
-                                placeholder="e.g. speedcuber"
-                                value={editUsername}
-                                onChange={(e: any) => setEditUsername(e.target.value)}
-                                className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-[16px] sm:text-sm"
-                                required
-                            />
-                        </div>
-
-                        <div>
-                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 block">Email Address (Not Editable)</label>
-                            <div className="bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-4 py-3 text-slate-400 dark:text-gray-550 text-xs sm:text-sm min-h-[44px] flex items-center select-none cursor-not-allowed">
-                                {user?.email || 'Not available'}
-                            </div>
-                        </div>
-
-                        <div>
-                            <div className="flex justify-between items-center mb-1.5">
-                                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block">About Me (Bio)</label>
-                                <span className="text-[10px] font-bold font-mono text-gray-500">{editAbout.length}/30</span>
-                            </div>
-                            <textarea
-                                placeholder="Write a brief bio about yourself..."
-                                value={editAbout}
-                                onChange={(e) => setEditAbout(e.target.value)}
-                                maxLength={30}
-                                className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white hover:border-slate-300 dark:hover:border-white/20 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 focus:border-primary focus:shadow-[0_0_15px_var(--accent-glow-intense)] transition-all duration-200 placeholder-slate-400 dark:placeholder-gray-500 min-h-[80px] resize-none"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 block">Avatar Presets Mesh</label>
-                            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 w-full mt-2">
-                                {AVATAR_PRESETS.map((preset: any) => {
-                                    const isSelected = editAvatar === preset.url;
-                                    return (
-                                        <button
-                                            key={preset.id}
-                                            type="button"
-                                            onClick={() => setEditAvatar(preset.url)}
-                                            className={clsx(
-                                                "relative p-0.5 rounded-lg border transition-all duration-300 group focus:outline-none min-w-[38px] min-h-[38px]",
-                                                isSelected
-                                                    ? "bg-primary/20 border-primary shadow-[0_0_10px_rgba(59,130,246,0.5)] scale-105"
-                                                    : "bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 hover:border-slate-350 dark:hover:border-white/20 hover:bg-slate-200/50 dark:hover:bg-white/10"
-                                            )}
-                                        >
-                                            <div className="aspect-square w-full rounded-md bg-[#181A1D] overflow-hidden flex items-center justify-center">
-                                                <img
-                                                    src={preset.url}
-                                                    alt={preset.name}
-                                                    className="w-full h-full object-cover"
-                                                    loading="lazy"
-                                                />
-                                            </div>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-
-                        {editProfileError && (
-                            <div className="text-xs font-bold text-red-500 dark:text-red-400 bg-red-500/10 px-4 py-2.5 rounded-xl border border-red-500/10">
-                                {editProfileError}
-                            </div>
-                        )}
-
-                        <div className="flex justify-center mt-5 w-full">
-                            <Button
-                                type="submit"
-                                variant="glow"
-                                size="sm"
-                                disabled={isSavingProfile}
-                                className={clsx(
-                                    "w-full max-w-[200px] h-auto px-4 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 !shadow-none bg-primary text-white hover:bg-primary/90 disabled:opacity-40"
-                                )}
-                            >
-                                {isSavingProfile ? (
-                                    <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving...</>
-                                ) : (
-                                    'Save Profile'
-                                )}
-                            </Button>
-                        </div>
-                    </form>
-                </Modal>,
-                document.body
-            )}
-
-            {/* Equip Trophy Badge Modal */}
-            {isEquipModalOpen && createPortal(
-                <Modal
-                    isOpen={isEquipModalOpen}
-                    onClose={() => {
-                        setIsEquipModalOpen(false);
-                        setSelectedSlotIndex(null);
-                    }}
-                    className="w-[92vw] max-w-[340px] p-4 flex flex-col gap-3 relative text-left"
-                >
-                    <button
-                        onClick={() => {
-                            setIsEquipModalOpen(false);
-                            setSelectedSlotIndex(null);
-                        }}
-                        className="absolute sm:top-5 sm:right-4 top-1 right-1 w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:text-gray-500 dark:hover:text-white transition-colors z-10"
-                        aria-label="Close modal content"
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
-
-                    <div className="flex flex-col w-full pr-10">
-                        <h3 className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                            <Award className="w-4 h-4 text-primary" /> Equip Badge
-                            <span className="text-[10px] text-slate-500 dark:text-gray-400 mt-0.5">
-                                Slot {selectedSlotIndex !== null ? selectedSlotIndex + 1 : ''}
-                            </span>
-                        </h3>
-                    </div>
-
-                    <div className="w-full">
-                        {(() => {
-                            const groups = groupAchievements(achievements);
-                            // Only show badges that are achieved and not equipped in any OTHER slot
-                            const otherSlotsEquipped = (user?.equippedBadges || []).filter((_: any, idx: number) => idx !== selectedSlotIndex);
-                            const achievedGroups = groups.filter(g => {
-                                if (g.highestAchieved === null) return false;
-                                return !otherSlotsEquipped.includes(g.highestAchieved.id);
-                            });
-
-                            if (achievedGroups.length === 0) {
-                                return (
-                                    <div className="py-6 text-center text-slate-500 text-xs">
-                                        No new achievements available to equip.
-                                    </div>
-                                );
-                            }
-
-                             return (
-                                <div className="grid grid-cols-5 gap-2 w-full">
-                                    {achievedGroups.map((g) => {
-                                        const badge = g.highestAchieved!;
-                                        const tier = badge.id.substring(badge.id.lastIndexOf('-') + 1).toLowerCase();
-                                        const colors: Record<string, string> = {
-                                            bronze: 'bg-amber-500/10 text-amber-800 dark:text-amber-500 border-amber-500/20 hover:bg-amber-500/15',
-                                            silver: 'bg-slate-400/10 text-slate-500 dark:text-slate-400 border-slate-400/20 hover:bg-slate-400/15',
-                                            gold: 'bg-yellow-500/10 text-yellow-600 dark:text-yellow-500 border-yellow-500/20 hover:bg-yellow-500/15',
-                                            emerald: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/15',
-                                            diamond: 'bg-cyan-400/10 text-cyan-600 dark:text-cyan-400 border-cyan-400/20 hover:bg-cyan-400/15',
-                                            ruby: 'bg-rose-500/10 text-rose-600 dark:text-rose-500 border-rose-500/20 hover:bg-rose-500/15'
-                                        };
-                                        const badgeColorClass = colors[tier] || 'border-slate-200 dark:border-white/5';
-                                        const IconComponent = ICON_MAP[badge.icon] || Trophy;
-
-                                        return (
-                                            <button
-                                                key={badge.id}
-                                                onClick={() => handleEquipBadge(badge.id)}
-                                                className={clsx(
-                                                    "w-full aspect-square rounded-lg flex flex-col items-center justify-center p-1 border text-center transition-all hover:scale-105 active:scale-95 cursor-pointer gap-0.5 min-w-0 min-h-0",
-                                                    badgeColorClass
-                                                )}
-                                            >
-                                                <IconComponent className="w-5.5 h-5.5 shrink-0 animate-pulse" />
-                                                <span className="text-[8px] font-bold tracking-tight line-clamp-1 leading-none">
-                                                    {g.title.split(' ')[0]}
-                                                </span>
-                                            </button>
-                                        );
-                                    })}
-
-                                    {/* The clear box (Empty action) */}
-                                    <button
-                                        onClick={() => handleEquipBadge(null)}
-                                        className="w-full aspect-square rounded-lg flex flex-col items-center justify-center p-1 border border-dashed border-red-500/30 bg-red-500/5 dark:bg-red-500/[0.02] hover:bg-red-500/10 text-red-500 text-center gap-0.5 cursor-pointer shrink-0 min-w-0 min-h-0"
-                                    >
-                                        <X className="w-5 h-5 shrink-0" />
-                                        <span className="text-[8px] font-bold tracking-tight leading-none">
-                                            Clear
-                                        </span>
-                                    </button>
-                                </div>
-                            );
-                        })()}
-                    </div>
-                </Modal>,
-                document.body
-            )}
-
             {/* Custom Post Delete Confirmation Modal */}
             {confirmDeletePost && createPortal(
                 <Modal
@@ -3686,10 +2870,11 @@ export default function CommunityHub() {
                         ) : (
                             likesModalPost.users.map((u) => (
                                 <div key={u._id} className="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/5">
-                                    <img 
+                                    <UserAvatar 
                                         src={u.avatar} 
+                                        name={u.name}
                                         alt={u.name} 
-                                        className="w-8 h-8 rounded-full border border-slate-200 dark:border-white/10 object-cover shrink-0" 
+                                        className="w-8 h-8 rounded-full border border-slate-200 dark:border-white/10 shrink-0" 
                                     />
                                     <div className="flex flex-col text-left min-w-0 flex-1">
                                         <span className="text-xs font-bold text-slate-800 dark:text-gray-200 truncate">{u.name}</span>

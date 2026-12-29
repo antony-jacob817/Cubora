@@ -6,14 +6,15 @@ const {
   markAllRead 
 } = require('../controllers/notificationController');
 const { protect } = require('../middleware/auth');
+const { writeLimiter } = require('../middleware/rateLimiters');
 
 router.use(protect);
 
 router.route('/')
   .get(getNotifications)
-  .put(markAllRead);
+  .put(writeLimiter, markAllRead);
 
 router.route('/:id')
-  .put(markRead);
+  .put(writeLimiter, markRead);
 
 module.exports = router;

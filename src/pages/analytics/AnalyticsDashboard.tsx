@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { API_BASE_URL } from '@/utils/api';
 import { 
-  Activity, Target, Brain, ChevronDown,
+  Activity, Target, Brain, ChevronDown, ArrowRight,
   AlertTriangle, Zap, BarChart3, Trophy, Award, Crown,
   Gauge, Timer, Crosshair, Layers, GitCompare, Check
 } from 'lucide-react';
@@ -11,8 +12,13 @@ import {
 } from 'recharts';
 import { PageTransition } from '@/components/animations/PageTransition';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import { useLearningProgress } from '@/hooks/useLearningProgress';
+import { analyzeCubingProfile, calcConsistencyGrade, formatSec } from '@/services/coachingEngine';
+import { useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { motion } from 'framer-motion';
 
@@ -128,6 +134,8 @@ interface SolveRecord {
 export default function AnalyticsDashboard() {
   const { getAuthHeaders } = useAuth();
   const { isDarkMode } = useTheme();
+  const { completedLessons } = useLearningProgress();
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
   
   const [activeTab, setActiveTab] = useState<'trajectory' | 'phases' | 'comparison'>('trajectory');
@@ -197,11 +205,15 @@ export default function AnalyticsDashboard() {
   };
 
   const [solves, setSolves] = useState<SolveRecord[]>([]);
+  const coachReport = useMemo(
+    () => analyzeCubingProfile({ solves, completedLessonIds: completedLessons }),
+    [solves, completedLessons]
+  );
   useEffect(() => {
     const fetchData = async () => {
       try {
         const headers = getAuthHeaders();
-        const solvesRes = await fetch('http://localhost:5000/api/solves?sessionId=all', { headers }); 
+        const solvesRes = await fetch(`${API_BASE_URL}/solves?sessionId=all`, { headers }); 
         const solvesData = await solvesRes.json();
         if (solvesData.success) setSolves(solvesData.data.filter((s: any) => !s.isDeleted));
       } catch (err) {
@@ -365,14 +377,24 @@ export default function AnalyticsDashboard() {
   }, [consistencyIndex, avgTimeSec]);
 
   const consistencyGrade = useMemo(() => {
-    if (consistencyPercent === null) return { grade: '--', color: 'text-slate-400', message: 'Not enough data' };
-    if (consistencyPercent < 3) return { grade: 'S', color: 'text-yellow-400', message: 'Locked In' };
-    if (consistencyPercent < 5) return { grade: 'A', color: 'text-green-400', message: 'Elite' };
-    if (consistencyPercent < 8) return { grade: 'B', color: 'text-blue-400', message: 'Stable' };
-    if (consistencyPercent < 12) return { grade: 'C', color: 'text-orange-400', message: 'Average' };
-    if (consistencyPercent < 18) return { grade: 'D', color: 'text-red-400', message: 'Volatile' };
-    return { grade: 'F', color: 'text-red-600', message: 'Chaotic' };
-  }, [consistencyPercent]);
+    const gradeMeta: Record<string, { color: string; message: string }> = {
+      S: { color: 'text-yellow-400', message: 'Locked In' },
+      A: { color: 'text-green-400', message: 'Elite' },
+      B: { color: 'text-blue-400', message: 'Stable' },
+      C: { color: 'text-orange-400', message: 'Average' },
+      D: { color: 'text-red-400', message: 'Volatile' },
+      '—': { color: 'text-slate-400', message: 'Not enough data' }
+    };
+
+    const g =
+      coachReport.validSolves >= 3
+        ? coachReport.consistencyGrade
+        : consistencyPercent !== null
+          ? calcConsistencyGrade(consistencyPercent)
+          : '—';
+    const meta = gradeMeta[g] || gradeMeta['—'];
+    return { grade: g === '—' ? '--' : g, color: meta.color, message: meta.message };
+  }, [coachReport.validSolves, coachReport.consistencyGrade, consistencyPercent]);
 
 
   // ==========================================
@@ -493,7 +515,7 @@ export default function AnalyticsDashboard() {
   const hasEnoughData = solves.filter(s => s.penalty !== 'DNF').length >= 3;
 
   return (
-     <PageTransition className="w-full flex flex-col gap-5 sm:gap-6 pb-4 sm:pb-12 px-1 sm:px-0 text-left">
+     <PageTransition className="w-full flex flex-col gap-5 sm:gap-6 pb-6 sm:pb-12 px-1 sm:px-0 text-left">
       
       <style>{`
           .recharts-wrapper:focus, 
@@ -523,15 +545,16 @@ export default function AnalyticsDashboard() {
           size="sm"
           onClick={() => setActiveTab('trajectory')}
           className={clsx(
-            "h-auto px-1 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-[9px] xs:text-[10px] sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 transition-all duration-200 active:scale-95 !shadow-none",
+            "h-10 sm:h-auto px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm flex flex-row items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all duration-200 active:scale-95 !shadow-none",
             activeTab === 'trajectory'
               ? "bg-primary text-white shadow-md hover:bg-primary/90"
               : "glass-panel text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"
           )}
         >
           <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-          <span className="text-center leading-tight whitespace-normal">
-            Session Trajectory
+          <span className="leading-none">
+            <span className="sm:hidden">Trajectory</span>
+            <span className="hidden sm:inline">Session Trajectory</span>
           </span>
         </Button>
 
@@ -540,15 +563,16 @@ export default function AnalyticsDashboard() {
           size="sm"
           onClick={() => setActiveTab('phases')}
           className={clsx(
-            "h-auto px-1 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-[9px] xs:text-[10px] sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 transition-all duration-200 active:scale-95 !shadow-none",
+            "h-10 sm:h-auto px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm flex flex-row items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all duration-200 active:scale-95 !shadow-none",
             activeTab === 'phases'
               ? "bg-primary text-white shadow-md hover:bg-primary/90"
               : "glass-panel text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"
           )}
         >
           <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-          <span className="text-center leading-tight whitespace-normal">
-            Phase Analysis
+          <span className="leading-none">
+            <span className="sm:hidden">Phases</span>
+            <span className="hidden sm:inline">Phase Analysis</span>
           </span>
         </Button>
 
@@ -557,15 +581,16 @@ export default function AnalyticsDashboard() {
           size="sm"
           onClick={() => setActiveTab('comparison')}
           className={clsx(
-            "h-auto px-1 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-[9px] xs:text-[10px] sm:text-sm flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 transition-all duration-200 active:scale-95 !shadow-none",
+            "h-10 sm:h-auto px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl font-bold text-xs sm:text-sm flex flex-row items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all duration-200 active:scale-95 !shadow-none",
             activeTab === 'comparison'
               ? "bg-primary text-white shadow-md hover:bg-primary/90"
               : "glass-panel text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"
           )}
         >
           <GitCompare className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-          <span className="text-center leading-tight whitespace-normal">
-            Method Comparison
+          <span className="leading-none">
+            <span className="sm:hidden">Methods</span>
+            <span className="hidden sm:inline">Method Comparison</span>
           </span>
         </Button>
       </div>
@@ -588,123 +613,161 @@ export default function AnalyticsDashboard() {
              ========================================= */}
           {activeTab === 'trajectory' && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-5 sm:gap-6 w-full">
-              <div className="grid grid-cols-5 gap-1.5 sm:gap-4 lg:gap-6 w-full">
+              {/* Single AI Coach Module for Tab 1: Session Trajectory */}
+              {coachReport.readiness !== 'empty' && (
+                <Card className="rounded-2xl p-3.5 sm:p-4 theme-tint-border hover:translate-y-0">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl theme-tint-bg border theme-tint-border flex items-center justify-center shrink-0">
+                        <Brain className="w-4 h-4 text-primary" />
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-primary">
+                            AI Coach • Trajectory
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className="px-2 py-0.5 text-[10px] font-mono rounded-full bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-200"
+                          >
+                            {coachReport.momentumLabel}
+                          </Badge>
+                        </div>
+                        <p className="text-xs sm:text-sm text-slate-700 dark:text-gray-200 leading-snug">
+                          Grade <strong className="text-slate-900 dark:text-white">{coachReport.consistencyGrade}</strong> ({coachReport.cvPercent.toFixed(1)}% CV) with {coachReport.spikeCount} spike solve{coachReport.spikeCount === 1 ? '' : 's'} in your last {coachReport.recentWindowSize}. Next barrier: <strong className="text-slate-900 dark:text-white">{coachReport.nextBarrierLabel}</strong>.
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="glow"
+                      size="sm"
+                      onClick={() => navigate('/coach')}
+                      className="!w-full sm:!w-auto shrink-0 h-9 px-4 text-xs font-bold gap-1.5 rounded-xl justify-center"
+                    >
+                      <span>Open Coach</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </Card>
+              )}
+
+              <div className="grid grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-6 sm:[&>*]:col-span-2 sm:[&>*:last-child:nth-child(3n)]:col-span-2 sm:[&>*:last-child:nth-child(3n+1)]:col-span-6 sm:[&>*:nth-last-child(2):nth-child(3n+1)]:col-span-3 sm:[&>*:last-child:nth-child(3n+2)]:col-span-3 lg:grid-cols-5 lg:[&>*]:col-span-1 lg:[&>*:last-child:nth-child(3n)]:col-span-1 lg:[&>*:last-child:nth-child(3n+1)]:col-span-1 lg:[&>*:nth-last-child(2):nth-child(3n+1)]:col-span-1 lg:[&>*:last-child:nth-child(3n+2)]:col-span-1 gap-2.5 sm:gap-4 lg:gap-6 w-full">
                 
                 {/* ROW 1: General Stats */}
-                <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2 border-t-primary">
-                  <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
-                      <Timer className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary shrink-0 mb-0.5 sm:mb-0" />
-                      <span className="truncate w-full leading-none mt-0.5 sm:mt-0">Total Avg</span>
+                <div className="glass-panel p-3 sm:p-4 flex flex-col justify-center items-start relative overflow-hidden group border-t-2 border-t-primary">
+                  <div className="flex flex-row items-center gap-1.5 mb-1.5 uppercase tracking-wider sm:tracking-widest text-[10px] font-bold text-slate-500 w-full text-left">
+                      <Timer className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span className="truncate w-full leading-none">Total Avg</span>
                   </div>
-                  <div className="text-[10px] xs:text-xs sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-center sm:text-left leading-none">
+                  <div className="text-base sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-left leading-none">
                       {avgTimeSec > 0 ? `${avgTimeSec.toFixed(3)}s` : '--'}
                   </div>
                 </div>
 
-                <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2 border-t-primary">
-                  <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
-                      <Crosshair className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#A3E635] shrink-0 mb-0.5 sm:mb-0" />
-                      <span className="truncate w-full leading-none mt-0.5 sm:mt-0">Total Solves</span>
+                <div className="glass-panel p-3 sm:p-4 flex flex-col justify-center items-start relative overflow-hidden group border-t-2 border-t-primary">
+                  <div className="flex flex-row items-center gap-1.5 mb-1.5 uppercase tracking-wider sm:tracking-widest text-[10px] font-bold text-slate-500 w-full text-left">
+                      <Crosshair className="w-3.5 h-3.5 text-[#A3E635] shrink-0" />
+                      <span className="truncate w-full leading-none">Total Solves</span>
                   </div>
-                  <div className="text-[10px] xs:text-xs sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-center sm:text-left leading-none">
+                  <div className="text-base sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-left leading-none">
                       {totalSolves}
                   </div>
                 </div>
 
-                <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2 border-t-tertiary">
-                  <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
-                      <Gauge className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#60A5FA] shrink-0 mb-0.5 sm:mb-0" />
-                      <span className="truncate w-full leading-none mt-0.5 sm:mt-0">Turn Speed</span>
+                <div className="glass-panel p-3 sm:p-4 flex flex-col justify-center items-start relative overflow-hidden group border-t-2 border-t-tertiary">
+                  <div className="flex flex-row items-center gap-1.5 mb-1.5 uppercase tracking-wider sm:tracking-widest text-[10px] font-bold text-slate-500 w-full text-left">
+                      <Gauge className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />
+                      <span className="truncate w-full leading-none">Turn Speed</span>
                   </div>
-                  <div className="text-[10px] xs:text-xs sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-center sm:text-left leading-none">
+                  <div className="text-base sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-left leading-none">
                       {tps ? `${tps.toFixed(1)}/s` : '--'}
                   </div>
                 </div>
 
-                <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2 border-t-orange-500">
+                <div className="glass-panel p-3 sm:p-4 flex flex-col justify-center items-start relative overflow-hidden group border-t-2 border-t-orange-500">
                   <div className={clsx(
-                    "absolute top-1.5 right-2 sm:top-3 sm:right-3 text-[7px] sm:text-xs font-black",
+                    "absolute top-2.5 right-3 sm:top-3 sm:right-3 text-xs font-black",
                     consistencyGrade.color
                   )}>
                     {consistencyGrade.grade}
                   </div>
 
-                  <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
-                      <Target className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-orange-500 shrink-0 mb-0.5 sm:mb-0" />
-                      <span className="truncate w-full leading-none mt-0.5 sm:mt-0">
+                  <div className="flex flex-row items-center gap-1.5 mb-1.5 pr-6 uppercase tracking-wider sm:tracking-widest text-[10px] font-bold text-slate-500 w-full text-left">
+                      <Target className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                      <span className="truncate w-full leading-none">
                         Consistency
                       </span>
                   </div>
 
-                  <div className="text-[10px] xs:text-xs sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-center sm:text-left leading-none">
+                  <div className="text-base sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-left leading-none">
                       {consistencyIndex !== null ? `±${consistencyIndex}s` : '--'}
                   </div>
 
                   <div className={clsx(
-                    "text-[6px] xs:text-[7px] sm:text-[10px] font-bold uppercase tracking-wider mt-0.5 sm:mt-1",
+                    "text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mt-1",
                     consistencyGrade.color
                   )}>
                       {consistencyGrade.message}
                   </div>
                 </div>
 
-                <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2 border-t-yellow-500">
-                  <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
-                      <Trophy className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-yellow-500 shrink-0 mb-0.5 sm:mb-0" />
-                      <span className="truncate w-full leading-none mt-0.5 sm:mt-0">PB <span className="hidden sm:inline">({chartSession})</span></span>
+                <div className="glass-panel p-3 sm:p-4 flex flex-col justify-center items-start relative overflow-hidden group border-t-2 border-t-yellow-500">
+                  <div className="flex flex-row items-center gap-1.5 mb-1.5 uppercase tracking-wider sm:tracking-widest text-[10px] font-bold text-slate-500 w-full text-left">
+                      <Trophy className="w-3.5 h-3.5 text-yellow-500 shrink-0" />
+                      <span className="truncate w-full leading-none">PB <span className="hidden sm:inline">({chartSession})</span></span>
                   </div>
-                  <div className="text-[10px] xs:text-xs sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-center sm:text-left leading-none">
+                  <div className="text-base sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-left leading-none">
                       {pbSec !== null ? `${pbSec.toFixed(3)}s` : '--'}
                   </div>
                 </div>
 
                 {/* ROW 2: Custom Rolling Bests Matrix */}
-                <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2" style={{ borderTopColor: '#00E5FF' }}>
-                  <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
-                      <Activity className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 mb-0.5 sm:mb-0" style={{ color: '#00E5FF' }} />
-                      <span className="truncate w-full leading-none mt-0.5 sm:mt-0">Best MO3</span>
+                <div className="glass-panel p-3 sm:p-4 flex flex-col justify-center items-start relative overflow-hidden group border-t-2" style={{ borderTopColor: '#00E5FF' }}>
+                  <div className="flex flex-row items-center gap-1.5 mb-1.5 uppercase tracking-wider sm:tracking-widest text-[10px] font-bold text-slate-500 w-full text-left">
+                      <Activity className="w-3.5 h-3.5 shrink-0" style={{ color: '#00E5FF' }} />
+                      <span className="truncate w-full leading-none">Best MO3</span>
                   </div>
-                  <div className="text-[10px] xs:text-xs sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-center sm:text-left leading-none">
+                  <div className="text-base sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-left leading-none">
                       {bestMO3 !== null ? `${bestMO3.toFixed(3)}s` : '--'}
                   </div>
                 </div>
 
-                <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2" style={{ borderTopColor: '#FF6B6B' }}>
-                  <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
-                      <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 mb-0.5 sm:mb-0" style={{ color: '#FF6B6B' }} />
-                      <span className="truncate w-full leading-none mt-0.5 sm:mt-0">Best AO5</span>
+                <div className="glass-panel p-3 sm:p-4 flex flex-col justify-center items-start relative overflow-hidden group border-t-2" style={{ borderTopColor: '#FF6B6B' }}>
+                  <div className="flex flex-row items-center gap-1.5 mb-1.5 uppercase tracking-wider sm:tracking-widest text-[10px] font-bold text-slate-500 w-full text-left">
+                      <Zap className="w-3.5 h-3.5 shrink-0" style={{ color: '#FF6B6B' }} />
+                      <span className="truncate w-full leading-none">Best AO5</span>
                   </div>
-                  <div className="text-[10px] xs:text-xs sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-center sm:text-left leading-none">
+                  <div className="text-base sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-left leading-none">
                       {bestAO5 !== null ? `${bestAO5.toFixed(3)}s` : '--'}
                   </div>
                 </div>
 
-                <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2" style={{ borderTopColor: '#DA70D6' }}>
-                  <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
-                      <Target className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 mb-0.5 sm:mb-0" style={{ color: '#DA70D6' }} />
-                      <span className="truncate w-full leading-none mt-0.5 sm:mt-0">Best AO12</span>
+                <div className="glass-panel p-3 sm:p-4 flex flex-col justify-center items-start relative overflow-hidden group border-t-2" style={{ borderTopColor: '#DA70D6' }}>
+                  <div className="flex flex-row items-center gap-1.5 mb-1.5 uppercase tracking-wider sm:tracking-widest text-[10px] font-bold text-slate-500 w-full text-left">
+                      <Target className="w-3.5 h-3.5 shrink-0" style={{ color: '#DA70D6' }} />
+                      <span className="truncate w-full leading-none">Best AO12</span>
                   </div>
-                  <div className="text-[10px] xs:text-xs sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-center sm:text-left leading-none">
+                  <div className="text-base sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-left leading-none">
                       {bestAO12 !== null ? `${bestAO12.toFixed(3)}s` : '--'}
                   </div>
                 </div>
 
-                <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2" style={{ borderTopColor: '#10B981' }}>
-                  <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
-                      <Award className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 mb-0.5 sm:mb-0" style={{ color: '#10B981' }} />
-                      <span className="truncate w-full leading-none mt-0.5 sm:mt-0">Best AO50</span>
+                <div className="glass-panel p-3 sm:p-4 flex flex-col justify-center items-start relative overflow-hidden group border-t-2" style={{ borderTopColor: '#10B981' }}>
+                  <div className="flex flex-row items-center gap-1.5 mb-1.5 uppercase tracking-wider sm:tracking-widest text-[10px] font-bold text-slate-500 w-full text-left">
+                      <Award className="w-3.5 h-3.5 shrink-0" style={{ color: '#10B981' }} />
+                      <span className="truncate w-full leading-none">Best AO50</span>
                   </div>
-                  <div className="text-[10px] xs:text-xs sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-center sm:text-left leading-none">
+                  <div className="text-base sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-left leading-none">
                       {bestAO50 !== null ? `${bestAO50.toFixed(3)}s` : '--'}
                   </div>
                 </div>
 
-                <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2" style={{ borderTopColor: '#E2E8F0' }}>
-                  <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
-                      <Crown className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 mb-0.5 sm:mb-0" style={{ color: '#E2E8F0' }} />
-                      <span className="truncate w-full leading-none mt-0.5 sm:mt-0">Best AO100</span>
+                <div className="glass-panel p-3 sm:p-4 flex flex-col justify-center items-start relative overflow-hidden group border-t-2" style={{ borderTopColor: '#E2E8F0' }}>
+                  <div className="flex flex-row items-center gap-1.5 mb-1.5 uppercase tracking-wider sm:tracking-widest text-[10px] font-bold text-slate-500 w-full text-left">
+                      <Crown className="w-3.5 h-3.5 shrink-0" style={{ color: '#E2E8F0' }} />
+                      <span className="truncate w-full leading-none">Best AO100</span>
                   </div>
-                  <div className="text-[10px] xs:text-xs sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-center sm:text-left leading-none">
+                  <div className="text-base sm:text-xl xl:text-2xl font-display font-bold text-slate-900 dark:text-white z-10 truncate w-full text-left leading-none">
                       {bestAO100 !== null ? `${bestAO100.toFixed(3)}s` : '--'}
                   </div>
                 </div>
@@ -776,32 +839,33 @@ export default function AnalyticsDashboard() {
                 </div>
 
                 <div className="relative w-full h-[260px] sm:h-[360px] md:h-[400px] flex flex-col overflow-hidden">
-                  <div className="absolute left-0 top-0 bottom-0 w-[40px] z-10 pointer-events-none bg-slate-50/30 dark:bg-[#181A1D]/30 backdrop-blur-sm border-r border-slate-200/10 dark:border-white/5 pr-1 pb-2 flex flex-col justify-between">
+                  <div className="absolute left-0 top-0 bottom-0 w-[44px] z-10 pointer-events-none bg-slate-50/30 dark:bg-[#181A1D]/30 backdrop-blur-sm border-r border-slate-200/10 dark:border-white/5 pr-1 pb-2 flex flex-col justify-between">
                     <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={performanceData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+                      <ComposedChart data={performanceData} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
                         <XAxis dataKey="date" hide />
-                        <YAxis stroke={isDarkMode ? '#4B5563' : '#94A3B8'} tick={{ fill: isDarkMode ? '#9CA3AF' : '#64748B', fontSize: 11, fontFamily: 'monospace' }} axisLine={false} tickLine={false} domain={[0, 'auto']} />
+                        <YAxis width={32} stroke={isDarkMode ? '#4B5563' : '#94A3B8'} tick={{ fill: isDarkMode ? '#9CA3AF' : '#64748B', fontSize: 10, fontFamily: 'monospace' }} axisLine={false} tickLine={false} domain={[0, 'auto']} />
                         <Area type="monotone" dataKey="time" stroke="transparent" fill="transparent" strokeWidth={0} fillOpacity={0} activeDot={false} dot={false} />
                       </ComposedChart>
                     </ResponsiveContainer>
                   </div>
 
-                  <div 
-                    ref={chartScrollRef}
-                    onScroll={handleChartScroll}
-                    onMouseDown={handleChartMouseDown}
-                    onMouseLeave={handleChartMouseLeave}
-                    onMouseUp={handleChartMouseUp}
-                    onMouseMove={handleChartMouseMove}
-                    className={clsx(
-                        "text-primary flex-1 w-full h-[260px] sm:h-[360px] md:h-[400px] mt-1 outline-none overflow-x-auto overflow-y-hidden pb-2 select-none",
-                        "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
-                        isDraggingChart ? "cursor-grabbing" : "cursor-grab"
-                    )}
-                  >
-                    <div style={{ minWidth: '100%', width: `${performanceData.length * (isMobile ? 45 : 65)}px`, height: '100%' }} className={clsx("transition-opacity", (isChartScrolling || isDraggingChart) && "pointer-events-none opacity-90")}>
-                      <ResponsiveContainer width="100%" height="100%" minWidth={0} style={{ outline: 'none' }}>
-                        <ComposedChart style={{ outline: 'none' }} data={performanceData} margin={{ top: 10, right: 15, left: 40, bottom: 0 }}>
+                  <div className="flex-1 min-w-0 w-full pl-[44px] overflow-hidden flex flex-col">
+                    <div 
+                      ref={chartScrollRef}
+                      onScroll={handleChartScroll}
+                      onMouseDown={handleChartMouseDown}
+                      onMouseLeave={handleChartMouseLeave}
+                      onMouseUp={handleChartMouseUp}
+                      onMouseMove={handleChartMouseMove}
+                      className={clsx(
+                          "text-primary flex-1 w-full h-[220px] mobile-landscape:h-[180px] sm:h-[300px] md:h-[360px] mt-1 outline-none overflow-x-auto overflow-y-hidden pb-2 select-none",
+                          "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
+                          isDraggingChart ? "cursor-grabbing" : "cursor-grab"
+                      )}
+                    >
+                      <div style={{ minWidth: '100%', width: `${performanceData.length * (isMobile ? 45 : 65)}px`, height: '100%' }} className={clsx("transition-opacity", (isChartScrolling || isDraggingChart) && "pointer-events-none opacity-90")}>
+                        <ResponsiveContainer width="100%" height="100%" minWidth={0} style={{ outline: 'none' }}>
+                          <ComposedChart style={{ outline: 'none' }} data={performanceData} margin={{ top: 10, right: 15, left: 12, bottom: 0 }}>
                           <defs>
                             <linearGradient id="colorTimeAnalytics" x1="0" y1="0" x2="0" y2="1">
                               <stop offset="5%" stopColor="currentColor" stopOpacity={0.4}/>
@@ -820,7 +884,8 @@ export default function AnalyticsDashboard() {
                             stroke="currentColor" 
                             strokeWidth={2} 
                             fillOpacity={1} 
-                            fill="url(#colorTimeAnalytics)" 
+                            fill="url(#colorTimeAnalytics)"
+                            isAnimationActive={false} 
                             dot={(dotProps: any) => {
                               if (dotProps.cx == null || dotProps.cy == null || isNaN(dotProps.cx) || isNaN(dotProps.cy)) return null;
                               const isPB = pbPoint && dotProps.payload && dotProps.payload.date === pbPoint.date && dotProps.payload.time === pbPoint.time;
@@ -865,14 +930,15 @@ export default function AnalyticsDashboard() {
                               );
                             }}
                           />
-                          <Area type="monotone" dataKey="mo3" name="MO3" stroke="#00E5FF" strokeWidth={2.5} fill="none" dot={{ r: 3, fill: '#00E5FF', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#00E5FF', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
-                          <Area type="monotone" dataKey="ao5" name="AO5" stroke="#FF6B6B" strokeWidth={2.5} fill="none" dot={{ r: 3, fill: '#FF6B6B', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#FF6B6B', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
-                          <Area type="monotone" dataKey="ao12" name="AO12" stroke="#DA70D6" strokeWidth={2.5} fill="none" dot={{ r: 3, fill: '#DA70D6', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#DA70D6', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
-                          <Area type="monotone" dataKey="ao50" name="AO50" stroke="#10B981" strokeWidth={2.5} fill="none" dot={{ r: 3, fill: '#10B981', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#10B981', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
-                          <Area type="monotone" dataKey="ao100" name="AO100" stroke="#E2E8F0" strokeWidth={2.5} fill="none" dot={{ r: 3, fill: '#E2E8F0', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#E2E8F0', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
+                          <Area type="monotone" dataKey="mo3" name="MO3" stroke="#00E5FF" strokeWidth={2.5} fill="none" isAnimationActive={false} dot={{ r: 3, fill: '#00E5FF', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#00E5FF', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
+                          <Area type="monotone" dataKey="ao5" name="AO5" stroke="#FF6B6B" strokeWidth={2.5} fill="none" isAnimationActive={false} dot={{ r: 3, fill: '#FF6B6B', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#FF6B6B', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
+                          <Area type="monotone" dataKey="ao12" name="AO12" stroke="#DA70D6" strokeWidth={2.5} fill="none" isAnimationActive={false} dot={{ r: 3, fill: '#DA70D6', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#DA70D6', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
+                          <Area type="monotone" dataKey="ao50" name="AO50" stroke="#10B981" strokeWidth={2.5} fill="none" isAnimationActive={false} dot={{ r: 3, fill: '#10B981', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#10B981', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
+                          <Area type="monotone" dataKey="ao100" name="AO100" stroke="#E2E8F0" strokeWidth={2.5} fill="none" isAnimationActive={false} dot={{ r: 3, fill: '#E2E8F0', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#E2E8F0', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
                         </ComposedChart>
                       </ResponsiveContainer>
                     </div>
+                  </div>
                   </div>
                 </div>
               </div>
@@ -884,9 +950,8 @@ export default function AnalyticsDashboard() {
              ========================================= */}
           {activeTab === 'phases' && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-5 sm:gap-6 w-full">
-                
                 {/* 4 CARDS FOCUSED ONLY ON METHOD SPECIFIC DATA */}
-                <div className="grid grid-cols-4 gap-1.5 sm:gap-4 lg:gap-6 w-full">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 lg:gap-6 w-full">
                   <div className="glass-panel p-1.5 xs:p-2 sm:p-4 flex flex-col justify-center items-center sm:items-start relative overflow-hidden group border-t-2 border-t-primary">
                     <div className="flex flex-col xl:flex-row items-center sm:items-start xl:items-center gap-0.5 sm:gap-1.5 mb-0.5 sm:mb-1.5 uppercase tracking-tight sm:tracking-widest text-[6px] xs:text-[7px] sm:text-[10px] font-bold text-slate-500 w-full text-center sm:text-left">
                         <Timer className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary shrink-0 mb-0.5 sm:mb-0" />
@@ -928,9 +993,9 @@ export default function AnalyticsDashboard() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 w-full">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full">
                   {phaseSplitsData.length > 0 ? (
-                    <div className="glass-panel p-3 xs:p-4 sm:p-6 flex flex-col w-full overflow-hidden">
+                    <div className="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col w-full overflow-visible">
                       <div className="flex flex-row justify-between items-center gap-2 mb-3 sm:mb-6 w-full">
                           <h3 className="font-display font-bold text-base xs:text-lg sm:text-xl text-slate-900 dark:text-white truncate pr-2">Phase Analysis Engine</h3>
                           {/* METHOD DROPDOWN FILTER */}
@@ -1004,12 +1069,12 @@ export default function AnalyticsDashboard() {
                             />
                             <Tooltip content={<CustomTooltip />} />
                             
-                            <Bar dataKey="time" name="Your Avg Time" fill="currentColor" radius={[0, 4, 4, 0]} className="text-slate-400 dark:text-slate-500">
+                            <Bar dataKey="time" name="Your Avg Time" fill="currentColor" radius={[0, 4, 4, 0]} isAnimationActive={false} className="text-slate-400 dark:text-slate-500">
                               {phaseSplitsData.map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={entry.time > entry.target ? '#FF6B6B' : '#00A896'} opacity={0.7} />
                               ))}
                             </Bar>
-                            <Bar dataKey="target" name="Target Time" fill="currentColor" radius={[0, 4, 4, 0]} opacity={0.7} className="text-primary" />
+                            <Bar dataKey="target" name="Target Time" fill="currentColor" radius={[0, 4, 4, 0]} isAnimationActive={false} opacity={0.7} className="text-primary" />
                           </BarChart>
                         </ResponsiveContainer>
                       </div>
@@ -1037,7 +1102,7 @@ export default function AnalyticsDashboard() {
                       )}
                     </div>
                   ) : (
-                      <div className="glass-panel p-3 xs:p-4 sm:p-6 flex flex-col w-full overflow-hidden">
+                      <div className="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col w-full overflow-visible">
                         <div className="flex flex-row justify-between items-center gap-2 mb-3 sm:mb-6 w-full">
                             <h3 className="font-display font-bold text-base xs:text-lg sm:text-xl text-slate-900 dark:text-white truncate pr-2">Phase Analysis Engine</h3>
                             <div className="relative shrink-0 z-20" ref={phaseMethodDropdownRef}>
@@ -1075,66 +1140,225 @@ export default function AnalyticsDashboard() {
                     </div>
                   )}
 
-                  <div className="glass-panel p-4 sm:p-6 flex flex-col relative overflow-hidden group w-full text-left">
-                    <div className="absolute top-0 right-0 w-[320px] h-[320px] sm:w-[500px] sm:h-[500px] bg-secondary/10 blur-[80px] sm:blur-[100px] rounded-full pointer-events-none z-0" />
-                    
-                    <div className="relative z-10 w-full">
-                      <div className="flex items-center gap-2.5 sm:grid-cols-3 mb-6">
-                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-animated flex items-center justify-center shadow-[0_0_20px_rgba(139,92,246,0.3)] shrink-0">
-                          <Brain className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
-                        </div>
-                        <div>
-                          <h3 className="font-display font-bold text-base sm:text-xl text-slate-900 dark:text-white tracking-tight">AI Coach Directives</h3>
-                          <p className="text-[10px] text-secondary font-mono tracking-wider">BASED ON {methodPhaseSolves.length} {phaseMethod.toUpperCase()} SOLVES</p>
-                        </div>
-                      </div>
+                  {(() => {
+                    const targetIdeals = IDEALS[phaseMethod] || IDEALS['CFOP'];
+                    const totalSplitAvgSec = phaseSplitsData.reduce((sum, p) => sum + p.time, 0) || methodPhaseAvgSec;
+                    const phaseStats = phaseSplitsData.map((p) => {
+                      const expectedRatio = targetIdeals[p.phase] ?? (phaseSplitsData.length > 0 ? 1 / phaseSplitsData.length : 0);
+                      const targetSharePct = expectedRatio * 100;
+                      const actualSharePct = totalSplitAvgSec > 0 ? (p.time / totalSplitAvgSec) * 100 : 0;
+                      const deltaPct = actualSharePct - targetSharePct;
+                      const recoverableSec = Math.max(0, p.time - p.target);
+                      return { ...p, targetSharePct, actualSharePct, deltaPct, recoverableSec };
+                    });
+                    const worstStat = phaseStats.length > 0
+                      ? phaseStats.reduce((max, p) => (p.deltaPct > max.deltaPct ? p : max), phaseStats[0])
+                      : null;
+                    const secondaryWatch = phaseStats
+                      .filter((p) => worstStat && p.phase !== worstStat.phase && p.deltaPct > 0)
+                      .sort((a, b) => b.deltaPct - a.deltaPct)[0] || null;
+                    const strongestStat = phaseStats.length > 1
+                      ? [...phaseStats].sort((a, b) => a.deltaPct - b.deltaPct)[0]
+                      : null;
 
-                      <div className="space-y-3.5 sm:space-y-4 w-full">
-                        {weakestPhase && weakestPhase.time > weakestPhase.target && (
-                          <div className="bg-white/40 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-4 sm:p-5 rounded-2xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer group/card animate-fade-in text-left" onClick={() => window.location.href = '/practice'}>
-                            <div className="flex flex-col xs:flex-row xs:items-start justify-between gap-1.5 mb-2 w-full">
-                              <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white group-hover/card:text-secondary transition-colors leading-snug">
-                                {weakestPhase.phase} Optimization
+                    const isCritical = worstStat ? worstStat.deltaPct >= 6 : false;
+                    const isHigh = worstStat ? worstStat.deltaPct >= 3.5 : false;
+                    const severityLabel = isCritical ? 'CRITICAL' : isHigh ? 'HIGH' : 'OPTIMIZE';
+                    const severityClass = isCritical
+                      ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30'
+                      : isHigh
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                        : 'theme-tint-bg theme-tint-border text-slate-800 dark:text-white';
+
+                    const fallbackRoute = (() => {
+                      if (!worstStat) return '/practice';
+                      if (phaseMethod === coachReport.primaryMethod && coachReport.weakestPhase) {
+                        return coachReport.weakestPhase.academyRoute;
+                      }
+                      const routeMap: Record<string, Record<string, string>> = {
+                        CFOP: {
+                          Cross: '/learn?method=cfop&phase=cfop-cross&lesson=cfop-adv_cross_relative_pair',
+                          F2L: '/learn?method=cfop&phase=cfop-f2l&lesson=cfop-f2l_01',
+                          OLL: '/learn?method=cfop&phase=cfop-oll&lesson=cfop-oll_01',
+                          PLL: '/learn?method=cfop&phase=cfop-pll&lesson=cfop-pll_aa'
+                        },
+                        'Simplified CFOP': {
+                          Cross: '/learn?method=simplified-cfop&phase=scfop-cross&lesson=simplified-cross_trick_1_align_later',
+                          F2L: '/learn?method=simplified-cfop&phase=scfop-f2l&lesson=simplified-f2l_basic_insert_right',
+                          OLL: '/learn?method=simplified-cfop&phase=scfop-oll&lesson=simplified-oll_eo_dot',
+                          PLL: '/learn?method=simplified-cfop&phase=scfop-pll&lesson=simplified-pll_t_perm'
+                        },
+                        Roux: {
+                          'First Block': '/learn?method=roux&phase=roux-fb&lesson=roux-fb_dl_edge_base',
+                          'Second Block': '/learn?method=roux&phase=roux-sb&lesson=roux-sb_dr_edge_m_drop',
+                          CMLL: '/learn?method=roux&phase=roux-cmll&lesson=roux-cmll_o_adj',
+                          LSE: '/learn?method=roux&phase=roux-lse&lesson=roux-lse_eo_arrow'
+                        },
+                        ZZ: {
+                          EOLine: '/learn?method=zz&phase=zz-eoline&lesson=zz-eoline_4bad_front',
+                          Z2L: '/learn?method=zz&phase=zz-f2l&lesson=zz-zzf2l_dl_anchor',
+                          LL: '/learn?method=zz&phase=zz-ll&lesson=zz-coll_h_1'
+                        },
+                        Beginner: {
+                          'First Layer': '/learn?method=beginner&phase=phase_1_white_cross&lesson=beginner-phase_1_white_cross-cross_standard',
+                          'Second Layer': '/learn?method=beginner&phase=phase_3_second_layer_edges&lesson=beginner-phase_3_second_layer_edges-middle_edge_right',
+                          'Third Layer': '/learn?method=beginner&phase=phase_4_top_yellow_cross&lesson=beginner-phase_4_top_yellow_cross-yellow_cross_alg'
+                        }
+                      };
+                      return routeMap[phaseMethod]?.[worstStat.phase] || '/learn';
+                    })();
+
+                    const tipMap: Record<string, string> = {
+                      Cross: 'Plan all 4 cross edges in inspection and execute relatively on D with minimal rotations.',
+                      F2L: 'Turn slightly slower during transitions to track the next pair before finishing the active slot.',
+                      OLL: 'Recognize top yellow patterns and side bars instantly instead of pausing for extra U turns.',
+                      PLL: 'Spot headlights and 2-sided blocks early to launch permutation with zero hesitation.',
+                      'First Block': 'Trace the DL anchor edge plus a 1×2×2 square during inspection before moving.',
+                      'Second Block': 'Track DR while wrapping First Block and use <R, r, U, M> inserts to stay rotationless.',
+                      CMLL: 'Lock down 2-look recognition cues first, then drill high-frequency CMLL cases by pattern.',
+                      LSE: 'Look ahead to UL/UR placement during EO so 4a flows cleanly into 4b and 4c.',
+                      EOLine: 'Count bad edges using the U/D rule during inspection and place DF/DB together.',
+                      Z2L: 'Restrict turning strictly to <R, U, L> to protect edge orientation and sustain lookahead.',
+                      LL: 'Chain EO-preserving COLL cases directly into fast edge-only EPLL finishes.'
+                    };
+                    const coachingTip = worstStat
+                      ? tipMap[worstStat.phase] || `Drill ${worstStat.phase} recognition and transition pacing to bring its share closer to ${worstStat.targetSharePct.toFixed(0)}%.`
+                      : '';
+
+                    return (
+                      <Card className="lg:col-span-5 rounded-2xl p-4 sm:p-6 hover:translate-y-0 text-left">
+                        <div className="flex flex-col h-full gap-4">
+                          {/* Header */}
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-9 h-9 rounded-xl theme-tint-bg border theme-tint-border flex items-center justify-center shrink-0">
+                                <Brain className="w-4 h-4 text-primary" />
+                              </div>
+                              <div className="min-w-0">
+                                <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight leading-snug truncate">
+                                  AI Coach Directives
+                                </h3>
+                                <p className="text-[11px] font-mono text-slate-500 dark:text-gray-400 leading-snug">
+                                  Based on {methodPhaseSolves.length} phased {phaseMethod} solve{methodPhaseSolves.length === 1 ? '' : 's'}
+                                </p>
+                              </div>
+                            </div>
+                            {worstStat && (
+                              <Badge
+                                variant="outline"
+                                className={clsx('px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider rounded-full shrink-0 border', severityClass)}
+                              >
+                                {severityLabel}
+                              </Badge>
+                            )}
+                          </div>
+
+                          {/* Body */}
+                          {worstStat && worstStat.time > worstStat.target ? (
+                            <div className="flex-1 flex flex-col gap-3">
+                              {/* Structured Bottleneck Block */}
+                              <div className="flex-1 rounded-2xl p-4 sm:p-5 bg-slate-50/90 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.07] flex flex-col justify-center gap-3.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <h4 className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug">
+                                    {worstStat.phase} Bottleneck
+                                  </h4>
+                                  <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300">
+                                    Save ~{worstStat.recoverableSec.toFixed(2)}s
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2">
+                                  <div className="min-w-0 rounded-xl px-2 py-2 sm:px-2.5 sm:py-2.5 bg-white/80 dark:bg-black/25 border border-slate-200/60 dark:border-white/[0.06] flex flex-col items-center justify-center text-center">
+                                    <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500 dark:text-gray-400">Actual</div>
+                                    <div className="text-xs sm:text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">{worstStat.time.toFixed(2)}s</div>
+                                  </div>
+                                  <div className="min-w-0 rounded-xl px-2 py-2 sm:px-2.5 sm:py-2.5 bg-white/80 dark:bg-black/25 border border-slate-200/60 dark:border-white/[0.06] flex flex-col items-center justify-center text-center">
+                                    <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500 dark:text-gray-400">Target</div>
+                                    <div className="text-xs sm:text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">{worstStat.target.toFixed(2)}s</div>
+                                  </div>
+                                  <div className="min-w-0 rounded-xl px-2 py-2 sm:px-2.5 sm:py-2.5 bg-white/80 dark:bg-black/25 border border-slate-200/60 dark:border-white/[0.06] flex flex-col items-center justify-center text-center">
+                                    <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500 dark:text-gray-400">Share</div>
+                                    <div className="text-xs font-mono font-bold text-slate-900 dark:text-white mt-0.5 leading-tight tabular-nums flex flex-wrap items-baseline justify-center gap-x-1">
+                                      <span>{worstStat.actualSharePct.toFixed(1)}%</span>
+                                      <span className="text-[10px] font-normal text-slate-500 dark:text-gray-400 whitespace-nowrap">vs {worstStat.targetSharePct.toFixed(0)}%</span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <p className="text-xs sm:text-[13px] text-slate-600 dark:text-gray-300 leading-relaxed whitespace-normal">
+                                  {coachingTip}
+                                </p>
+                              </div>
+
+                              {/* Slim Secondary Insight Row */}
+                              {secondaryWatch ? (
+                                <div className="rounded-xl px-3.5 py-2.5 bg-slate-50/70 dark:bg-white/[0.025] border border-slate-200/60 dark:border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+                                  <span className="text-slate-600 dark:text-gray-300 truncate">
+                                    Secondary watch: <strong className="text-slate-900 dark:text-white">{secondaryWatch.phase}</strong>
+                                  </span>
+                                  <span className="font-mono font-semibold text-amber-700 dark:text-amber-300 shrink-0">
+                                    +{secondaryWatch.deltaPct.toFixed(1)}% over target
+                                  </span>
+                                </div>
+                              ) : strongestStat && strongestStat.deltaPct <= 0 ? (
+                                <div className="rounded-xl px-3.5 py-2.5 bg-slate-50/70 dark:bg-white/[0.025] border border-slate-200/60 dark:border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+                                  <span className="text-slate-600 dark:text-gray-300 truncate">
+                                    Strongest phase: <strong className="text-slate-900 dark:text-white">{strongestStat.phase}</strong>
+                                  </span>
+                                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
+                                    {strongestStat.deltaPct.toFixed(1)}% under target
+                                  </span>
+                                </div>
+                              ) : null}
+
+                              {methodAo5 && methodPhaseAvgSec > 0 && methodAo5 < methodPhaseAvgSec && (
+                                <div className="rounded-xl px-3.5 py-2.5 bg-emerald-500/8 border border-emerald-500/20 flex items-center justify-between gap-2 text-xs">
+                                  <span className="text-slate-700 dark:text-gray-200 truncate">
+                                    Recent {phaseMethod} Ao5 beating avg
+                                  </span>
+                                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
+                                    {methodAo5.toFixed(2)}s vs {methodPhaseAvgSec.toFixed(2)}s
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex-1 rounded-2xl p-4 sm:p-5 bg-slate-50/90 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.07] flex flex-col justify-center gap-2">
+                              <h4 className="font-display font-bold text-sm text-slate-900 dark:text-white">
+                                {phaseSplitsData.length === 0 ? 'Record Phased Solves' : 'Balanced Phase Splits'}
                               </h4>
-                              <span className="text-[9px] font-mono font-bold text-orange-600 dark:text-orange-400 bg-orange-500/10 px-2 py-0.5 rounded self-start xs:self-auto uppercase tracking-wide">HIGH PRIORITY</span>
+                              <p className="text-xs text-slate-600 dark:text-gray-300 leading-relaxed">
+                                {phaseSplitsData.length === 0
+                                  ? `Enable Multi-Tap phase tracking in Practice Timer while solving ${phaseMethod} to pinpoint your slowest step and recoverable seconds.`
+                                  : `All tracked ${phaseMethod} phases are within target ratios. Keep logging solves to sharpen precision.`}
+                              </p>
                             </div>
-                            <p className="text-xs sm:text-sm text-slate-600 dark:text-gray-400 leading-relaxed mb-3">
-                              Your {weakestPhase.phase} phase averages {weakestPhase.time}s, which is {(weakestPhase.time - weakestPhase.target).toFixed(1)}s above the target for your skill level. 
-                              Focused drilling on this phase will yield the highest return on time invested.
-                            </p>
-                            <span className="text-xs sm:text-sm text-secondary font-bold hover:underline inline-flex items-center gap-1 min-h-[32px]">
-                              Launch Targeted Drill →
-                            </span>
-                          </div>
-                        )}
+                          )}
 
-                        {methodAo5 && methodPhaseAvgSec && methodAo5 < methodPhaseAvgSec && (
-                          <div className="bg-white/40 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-4 sm:p-5 rounded-2xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer group/card animate-fade-in text-left">
-                            <div className="flex flex-col xs:flex-row xs:items-start justify-between gap-1.5 mb-2 w-full">
-                              <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white group-hover/card:text-tertiary transition-colors leading-snug">Consistency Improving</h4>
-                              <span className="text-[9px] font-mono font-bold text-tertiary bg-tertiary/10 px-2 py-0.5 rounded self-start xs:self-auto uppercase tracking-wide">POSITIVE TREND</span>
-                            </div>
-                            <p className="text-xs sm:text-sm text-slate-600 dark:text-gray-400 leading-relaxed">
-                              Your recent {phaseMethod} Ao5 ({methodAo5.toFixed(3)}s) is faster than your tracked average ({methodPhaseAvgSec.toFixed(3)}s). 
-                              You're on an upward trajectory — maintain your practice frequency to lock in these gains.
-                            </p>
+                          {/* High-Contrast Pinned Action Footer */}
+                          <div className="pt-3.5 border-t border-slate-200/60 dark:border-white/[0.07] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                            <Button
+                              variant="glow"
+                              size="sm"
+                              onClick={() => navigate(fallbackRoute)}
+                              className="!w-full sm:!w-auto sm:flex-1 h-10 px-4 text-xs font-bold gap-1.5 rounded-xl justify-center whitespace-nowrap"
+                            >
+                              <span>{worstStat ? `Drill ${worstStat.phase}` : 'Open Practice Timer'}</span>
+                              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => navigate('/coach')}
+                              className="!w-full sm:!w-auto h-10 px-4 text-xs font-bold rounded-xl justify-center text-slate-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-white/10 whitespace-nowrap shrink-0"
+                            >
+                              Full Report
+                            </Button>
                           </div>
-                        )}
-
-                        {methodPhaseSolves.length < 20 && (
-                          <div className="bg-white/40 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-4 sm:p-5 rounded-2xl animate-fade-in text-left">
-                            <div className="flex justify-between items-start mb-1.5 w-full">
-                              <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Build Your Dataset</h4>
-                              <span className="text-[9px] font-mono font-bold text-slate-500 dark:text-gray-400 bg-slate-100 dark:bg-white/5 px-2 py-0.5 rounded uppercase tracking-wide">INFO</span>
-                            </div>
-                            <p className="text-xs sm:text-sm text-slate-600 dark:text-gray-400 leading-relaxed">
-                              You have {methodPhaseSolves.length} solves recorded using {phaseMethod}. Complete at least 20 solves for the AI to generate more precise, statistically significant coaching insights.
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
+                        </div>
+                      </Card>
+                    );
+                  })()}
                 </div>
             </motion.div>
           )}
@@ -1145,39 +1369,12 @@ export default function AnalyticsDashboard() {
              ========================================= */}
           {activeTab === 'comparison' && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex flex-col gap-5 sm:gap-6 w-full">
-               <div className="glass-panel p-4 sm:p-6 w-full overflow-hidden flex flex-col">
-                 <div className="flex flex-col xl:flex-row justify-between items-start gap-4 sm:gap-6 mb-6 w-full">
-                   <div className="max-w-2xl">
-                     <h3 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white mb-2">Unified Method Comparison</h3>
-                     <p className="text-xs text-slate-500 dark:text-gray-400 leading-relaxed">
-                       This unified chart maps your Phase Efficiency across all practiced methods, standardized into sequence steps (Phase 1-4). 
-                       Compare the geometric footprints to reveal your true natural method.
-                     </p>
-                   </div>
-                   
-                   {/* Information Box */}
-                   <div className="glass-panel bg-slate-50/50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 p-3 sm:p-4 rounded-xl flex flex-col gap-2 w-full xl:w-auto shrink-0 shadow-sm">
-                     <h4 className="text-[10px] sm:text-xs font-bold text-slate-700 dark:text-gray-300 uppercase tracking-widest border-b border-slate-200 dark:border-white/5 pb-1.5 mb-1">
-                       How to read this chart
-                     </h4>
-                     <div className="flex items-start gap-3">
-                       <div className="flex flex-col gap-2 mt-0.5 shrink-0">
-                         <div className="flex items-center gap-2">
-                           <div className="w-4 border-t-2 border-dashed border-primary" />
-                           <span className="text-[10px] sm:text-xs font-bold text-slate-900 dark:text-white leading-none">100% Target</span>
-                         </div>
-                         <div className="flex items-center gap-2">
-                           <div className="w-4 h-2 bg-primary/40 border border-[#374151] rounded-[2px]" />
-                           <span className="text-[10px] sm:text-xs font-bold text-slate-900 dark:text-white leading-none">Efficiency</span>
-                         </div>
-                       </div>
-                       <div className="w-[1px] h-8 bg-slate-200 dark:bg-white/10 shrink-0 mx-1" />
-                       <p className="text-[9px] sm:text-[10px] text-slate-500 dark:text-gray-400 leading-snug max-w-[200px]">
-                         <strong>Outside (&gt;100%):</strong> You are faster than the ideal target.<br/>
-                         <strong>Inside (&lt;100%):</strong> You are losing time / bottleneck phase.
-                       </p>
-                     </div>
-                   </div>
+               <div className="glass-panel rounded-2xl p-4 sm:p-6 pb-6 sm:pb-7 w-full overflow-visible flex flex-col">
+                 <div className="mb-5 w-full text-left">
+                   <h3 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white mb-1.5">Unified Method Comparison</h3>
+                   <p className="text-xs sm:text-sm text-slate-500 dark:text-gray-400 leading-relaxed max-w-2xl">
+                     Maps your phase efficiency across all practiced methods on a unified 1–4 sequence scale so you can compare balance, speed, and volume side by side.
+                   </p>
                  </div>
 
                  {(() => {
@@ -1258,7 +1455,7 @@ export default function AnalyticsDashboard() {
                          <div className="flex flex-col lg:flex-row gap-6 w-full items-center lg:items-stretch">
                              
                              {/* OVERLAPPING RADAR CHART */}
-                              <div className="w-full lg:flex-1 h-[350px] sm:h-[450px] min-h-[350px] relative glass-panel p-2 sm:p-4 flex flex-col justify-center items-center">
+                              <div className="w-full lg:flex-1 h-[340px] sm:h-[440px] lg:h-auto lg:min-h-[460px] relative glass-panel rounded-2xl p-2 sm:p-4 flex flex-col justify-center items-center">
                                   <ResponsiveContainer width="99%" height="100%">
                                       <RadarChart cx="50%" cy="50%" outerRadius={isMobile ? "60%" : "70%"} data={methodRadarData}>
                                          <defs>
@@ -1298,52 +1495,140 @@ export default function AnalyticsDashboard() {
                                  </ResponsiveContainer>
                              </div>
 
-                             {/* LEGEND & INSIGHTS SIDEBAR */}
-                             <div className="w-full lg:w-[320px] flex flex-col gap-4 shrink-0">
-                                 <div className="glass-panel p-4 flex flex-col w-full shadow-inner bg-slate-50/50 dark:bg-white/[0.02]">
-                                     <h4 className="text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest mb-3 border-b border-slate-200/50 dark:border-white/5 pb-2">Legend Controls</h4>
+                             {/* RIGHT COLUMN: HOW TO READ + LEGEND CONTROLS + AI METHOD INSIGHTS */}
+                             <div className="w-full lg:w-[340px] flex flex-col space-y-3.5 shrink-0">
+                                 {/* How to Read This Chart */}
+                                 <Card className="rounded-2xl p-4 hover:translate-y-0 bg-slate-50/70 dark:bg-white/[0.025] text-left">
+                                     <h4 className="text-[10px] font-mono font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest mb-2.5 pb-2 border-b border-slate-200/60 dark:border-white/[0.07]">
+                                       How to Read This Chart
+                                     </h4>
+                                     <div className="flex items-start gap-3">
+                                       <div className="flex flex-col gap-2 mt-0.5 shrink-0">
+                                         <div className="flex items-center gap-2">
+                                           <div className="w-4 border-t-2 border-dashed border-primary" />
+                                           <span className="text-[11px] font-semibold text-slate-900 dark:text-white leading-none">100% Target</span>
+                                         </div>
+                                         <div className="flex items-center gap-2">
+                                           <div className="w-4 h-2 rounded-[2px] theme-tint-bg border theme-tint-border" />
+                                           <span className="text-[11px] font-semibold text-slate-900 dark:text-white leading-none">Efficiency</span>
+                                         </div>
+                                       </div>
+                                       <div className="w-px h-9 bg-slate-200/80 dark:bg-white/10 shrink-0" />
+                                       <p className="text-[11px] text-slate-600 dark:text-gray-400 leading-snug">
+                                         <strong className="text-slate-900 dark:text-white">&gt;100%:</strong> faster than target.<br />
+                                         <strong className="text-slate-900 dark:text-white">&lt;100%:</strong> time-loss bottleneck.
+                                       </p>
+                                     </div>
+                                 </Card>
+
+                                 {/* Legend Controls */}
+                                 <Card className="rounded-2xl p-4 hover:translate-y-0 bg-slate-50/70 dark:bg-white/[0.025] text-left">
+                                     <h4 className="text-[10px] font-mono font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest mb-2.5 pb-2 border-b border-slate-200/60 dark:border-white/[0.07]">
+                                       Legend Controls
+                                     </h4>
                                      <div className="flex flex-col gap-2">
                                          {availableMethods.map(m => (
                                              <button
                                                  key={m}
+                                                 type="button"
                                                  onClick={() => toggleMethodInLegend(m)}
                                                  className={clsx(
-                                                     "flex items-center justify-between px-3 py-2 rounded-xl transition-all border",
-                                                     hiddenMethods.includes(m) ? "bg-slate-100 dark:bg-white/5 border-transparent opacity-50 grayscale" : "bg-white/60 dark:bg-[#1C1E22] border-slate-200 dark:border-white/10 shadow-sm"
+                                                     "flex items-center justify-between px-3 py-2 rounded-xl transition-[background-color,border-color,opacity] duration-150 border cursor-pointer",
+                                                     hiddenMethods.includes(m)
+                                                       ? "bg-slate-100 dark:bg-white/5 border-transparent opacity-50 grayscale"
+                                                       : "bg-white/80 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/10"
                                                  )}
                                              >
                                                  <div className="flex items-center gap-2">
-                                                     <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: METHOD_COLORS[m], boxShadow: !hiddenMethods.includes(m) ? `0 0 6px ${METHOD_COLORS[m]}` : 'none' }} />
+                                                     <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: METHOD_COLORS[m] }} />
                                                      <span className="text-xs font-bold text-slate-900 dark:text-white">{m}</span>
                                                  </div>
-                                                 <div className={clsx("w-3.5 h-3.5 rounded-full border flex items-center justify-center transition-colors", !hiddenMethods.includes(m) ? "bg-primary border-primary" : "border-slate-300 dark:border-gray-600 bg-transparent")}>
+                                                 <div className={clsx("w-4 h-4 rounded-full border flex items-center justify-center transition-colors", !hiddenMethods.includes(m) ? "bg-primary border-primary" : "border-slate-300 dark:border-gray-600 bg-transparent")}>
                                                      {!hiddenMethods.includes(m) && <Check className="w-2.5 h-2.5 text-white" />}
                                                  </div>
                                              </button>
                                          ))}
                                      </div>
-                                 </div>
+                                 </Card>
 
-                                 {/* AI Insights Box */}
-                                 {comparisonInsights.bestMethod && (
-                                     <div className="glass-panel p-5 flex flex-col relative overflow-hidden group w-full text-left bg-gradient-to-br from-primary/[0.05] to-transparent border-primary/20">
-                                        <div className="flex flex-col gap-1.5 mb-3 w-full border-b border-slate-200/50 dark:border-white/10 pb-3">
-                                            <div className="flex items-center gap-2">
-                                                <div className="w-6 h-6 rounded-lg bg-gradient-animated flex items-center justify-center shadow-[0_0_10px_rgba(59,130,246,0.3)] shrink-0">
-                                                    <Brain className="w-3.5 h-3.5 text-white" />
+                                 {/* Redesigned AI Method Insights Card */}
+                                 {(() => {
+                                   const mostPracticed = coachReport.methodBreakdown[0] || null;
+                                   const fastestAvg = coachReport.methodBreakdown.length > 0
+                                     ? [...coachReport.methodBreakdown].sort((a, b) => a.avgMs - b.avgMs)[0]
+                                     : null;
+                                   const peakEffMetric = coachReport.methodBreakdown
+                                     .filter((m) => m.efficiencyPct !== null)
+                                     .sort((a, b) => (b.efficiencyPct || 0) - (a.efficiencyPct || 0))[0] || null;
+                                   const peakEffLabel = peakEffMetric
+                                     ? `${peakEffMetric.method} (${peakEffMetric.efficiencyPct}%)`
+                                     : comparisonInsights.bestMethod
+                                       ? `${comparisonInsights.bestMethod} (${comparisonInsights.bestPhase})`
+                                       : '--';
+                                   const milestoneUrl = `/learn?method=${coachReport.curriculumStats.courseId}&phase=${coachReport.curriculumStats.nextPhaseId}&lesson=${coachReport.curriculumStats.nextLessonId}`;
+
+                                   return (
+                                     <Card className="rounded-2xl p-4 hover:translate-y-0 theme-tint-border text-left">
+                                        <div className="flex flex-col gap-3.5">
+                                            <div className="flex items-center gap-2.5 pb-2.5 border-b border-slate-200/60 dark:border-white/[0.07]">
+                                                <div className="w-8 h-8 rounded-xl theme-tint-bg border theme-tint-border flex items-center justify-center shrink-0">
+                                                    <Brain className="w-4 h-4 text-primary" />
                                                 </div>
-                                                <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
+                                                <h4 className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-snug">
                                                     AI Method Insights
                                                 </h4>
                                             </div>
+
+                                            {/* 3-Row Snapshot Grid */}
+                                            <div className="space-y-1.5">
+                                                <div className="rounded-xl px-3 py-2 bg-slate-50/90 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+                                                    <span className="text-slate-500 dark:text-gray-400 shrink-0">Most Practiced</span>
+                                                    <span className="font-mono font-bold text-slate-900 dark:text-white truncate text-right">
+                                                      {mostPracticed ? `${mostPracticed.method} (${formatSec(mostPracticed.avgMs)} • ${mostPracticed.solveCount})` : '--'}
+                                                    </span>
+                                                </div>
+                                                <div className="rounded-xl px-3 py-2 bg-slate-50/90 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+                                                    <span className="text-slate-500 dark:text-gray-400 shrink-0">Fastest Avg</span>
+                                                    <span className="font-mono font-bold text-slate-900 dark:text-white truncate text-right">
+                                                      {fastestAvg ? `${fastestAvg.method} (${formatSec(fastestAvg.avgMs)})` : '--'}
+                                                    </span>
+                                                </div>
+                                                <div className="rounded-xl px-3 py-2 theme-tint-bg border theme-tint-border flex items-center justify-between gap-2 text-xs">
+                                                    <span className="text-slate-700 dark:text-gray-200 shrink-0">Peak Efficiency</span>
+                                                    <span className="font-mono font-bold text-slate-900 dark:text-white truncate text-right">
+                                                      {peakEffLabel}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {/* Concise 2-line Takeaway */}
+                                            <p className="text-xs text-slate-600 dark:text-gray-300 leading-relaxed line-clamp-2">
+                                              Focus your primary <strong className="text-slate-900 dark:text-white">{coachReport.primaryMethod}</strong> runs on your next high-ROI milestone: <strong className="text-slate-900 dark:text-white">{coachReport.curriculumStats.nextPhaseTitle}</strong>.
+                                            </p>
+
+                                            {/* Action Footer */}
+                                            <div className="flex flex-col gap-2 pt-1">
+                                                <Button
+                                                  variant="glow"
+                                                  size="sm"
+                                                  onClick={() => navigate(milestoneUrl)}
+                                                  className="w-full h-10 px-4 text-xs font-bold gap-1.5 rounded-xl justify-center whitespace-nowrap"
+                                                >
+                                                  <span className="truncate">Open {coachReport.curriculumStats.nextPhaseTitle}</span>
+                                                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                                                </Button>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => navigate('/coach')}
+                                                  className="text-[11px] font-bold text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white transition-colors text-center py-1 cursor-pointer"
+                                                >
+                                                  View Full Neural Coach Report →
+                                                </button>
+                                            </div>
                                         </div>
-                                        <p className="text-xs text-slate-600 dark:text-gray-400 leading-relaxed">
-                                            Your most natural method based on current phase efficiency is <strong className="text-slate-900 dark:text-white">{comparisonInsights.bestMethod}</strong>, 
-                                            driven by an exceptional score in <strong className="text-slate-900 dark:text-white">{comparisonInsights.bestPhase}</strong>. 
-                                            Consider drilling <strong className="text-slate-900 dark:text-white">{comparisonInsights.weakestPhase || 'your transitions'}</strong> on your secondary methods to close the performance gap.
-                                        </p>
-                                     </div>
-                                 )}
+                                     </Card>
+                                   );
+                                 })()}
                              </div>
                          </div>
                      ) : (

@@ -1,4 +1,5 @@
 const Cube = require('cubejs');
+require('cubejs/lib/solve');
 
 // Initialize the face layout lookup tables for Kociemba notation matching
 const STICKER_MAP = {

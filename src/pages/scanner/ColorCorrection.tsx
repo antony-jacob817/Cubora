@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { PageTransition } from '@/components/animations/PageTransition';
 import { useSolver } from '@/context/SolverContext';
 import { useAuth } from '@/context/AuthContext';
+import { API_BASE_URL } from '@/utils/api';
 import { useNavigate } from 'react-router-dom';
 
 import type { CubeColor, CompleteCubeState } from '@/services/colorDetector';
@@ -89,7 +90,7 @@ export default function ColorCorrection() {
     setIsSolving(true);
     setSolveError(null);
     try {
-      const response = await fetch('http://localhost:5000/api/solver/solve', {
+      const response = await fetch(`${API_BASE_URL}/solver/solve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ 
@@ -138,7 +139,7 @@ export default function ColorCorrection() {
           <p className="text-slate-500 dark:text-gray-400 text-xs sm:text-sm mt-1.5 leading-relaxed">Review scanned surfaces. Tap colors below to adjust matrices manually.</p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 items-start w-full">
+        <div className="grid grid-cols-1 mobile-landscape:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 items-start w-full">
           <div className="lg:col-span-2 flex flex-col gap-5 sm:gap-6 w-full">
             <div className="glass-panel p-4 sm:p-6 flex flex-col items-center w-full">
               

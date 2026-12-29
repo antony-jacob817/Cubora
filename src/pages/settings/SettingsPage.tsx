@@ -4,7 +4,8 @@ import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import {
   Bolt, Timer, Palette, Shield,
   Check, Loader2, LogOut, ChevronRight, ChevronDown,
-  Trash2, AlertTriangle, X, Key
+  Trash2, AlertTriangle, X, Key, ShieldCheck,
+  RefreshCw, ExternalLink, Link2, Unlink, MailCheck
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -12,7 +13,8 @@ import { Input } from '@/components/ui/Input';
 import { PageTransition } from '@/components/animations/PageTransition';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme, type Theme, type Accent } from '@/context/ThemeContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { api, type ApiError } from '@/utils/api';
 import { clsx } from 'clsx';
 
 const containerVariants: Variants = {
@@ -37,9 +39,21 @@ const METHODS = ['Beginner', 'Simplified CFOP', 'CFOP', 'Roux', 'ZZ'];
 const THEMES = ['dark', 'light', 'system'];
 
 export default function SettingsPage() {
-  const { logout, getAuthHeaders, refetchUser } = useAuth();
+  const { user, logout, refetchUser } = useAuth();
   const { theme: activeTheme, setTheme: setActiveTheme, accent: activeAccent, setAccent: setActiveAccent } = useTheme();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [wcaBanner, setWcaBanner] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+  const [isLinkingWca, setIsLinkingWca] = useState(false);
+  const [isSyncingWca, setIsSyncingWca] = useState(false);
+  const [isUnlinkingWca, setIsUnlinkingWca] = useState(false);
+  const [confirmUnlinkWca, setConfirmUnlinkWca] = useState(false);
+
+  const [googleBanner, setGoogleBanner] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+  const [isLinkingGoogle, setIsLinkingGoogle] = useState(false);
+  const [isUnlinkingGoogle, setIsUnlinkingGoogle] = useState(false);
+  const [confirmUnlinkGoogle, setConfirmUnlinkGoogle] = useState(false);
 
   const [isCubeDropdownOpen, setIsCubeDropdownOpen] = useState(false);
   const [cubeMessage, setCubeMessage] = useState<string | null>(null);
@@ -82,12 +96,59 @@ export default function SettingsPage() {
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
 
+  // Handle ?wca=linked / ?wca_error=... and ?google=linked / ?google_error=... redirect feedback
+  useEffect(() => {
+    const wcaStatus = searchParams.get('wca');
+    const wcaError = searchParams.get('wca_error');
+    const googleStatus = searchParams.get('google');
+    const googleError = searchParams.get('google_error');
+
+    let changed = false;
+    const next = new URLSearchParams(searchParams);
+
+    if (wcaStatus === 'linked') {
+      setWcaBanner({ kind: 'success', message: 'Your WCA account is now linked and verified.' });
+      refetchUser();
+      next.delete('wca');
+      changed = true;
+    } else if (wcaError) {
+      const msg =
+        wcaError === 'already_linked'
+          ? 'This WCA account or email is already linked to another Cubora profile.'
+          : wcaError;
+      setWcaBanner({ kind: 'error', message: msg });
+      next.delete('wca_error');
+      changed = true;
+    }
+
+    if (googleStatus === 'linked') {
+      setGoogleBanner({ kind: 'success', message: 'Your Google account is now linked for one-click sign-in.' });
+      refetchUser();
+      next.delete('google');
+      changed = true;
+    } else if (googleError) {
+      const msg =
+        googleError === 'already_linked'
+          ? 'This Google account is already linked to another Cubora profile.'
+          : googleError === 'email_in_use'
+            ? 'That Google email belongs to a different Cubora account.'
+            : googleError;
+      setGoogleBanner({ kind: 'error', message: msg });
+      next.delete('google_error');
+      changed = true;
+    }
+
+    if (changed) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, refetchUser]);
+
   // Fetch settings on mount
   useEffect(() => {
     const fetchSettings = async () => {
       try {
-        const res = await fetch('http://localhost:5000/api/settings', { headers: getAuthHeaders() });
-        const data = await res.json();
+        const res = await api.get('/settings');
+        const data = res.data;
         if (data.success) {
           setSettings(data.data);
           if (data.data.theme) {
@@ -106,29 +167,124 @@ export default function SettingsPage() {
     fetchSettings();
   }, []);
 
-  const handleSave = async () => {
+  const handleLinkGoogle = async () => {
+    if (isLinkingGoogle) return;
+    setIsLinkingGoogle(true);
+    setGoogleBanner(null);
+    try {
+      const res = await api.post('/auth/google/link-url');
+      if (res.data?.success && res.data?.url) {
+        window.location.href = res.data.url;
+      } else {
+        setGoogleBanner({ kind: 'error', message: res.data?.error || 'Could not start Google linking.' });
+      }
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setGoogleBanner({ kind: 'error', message: apiErr.message || 'Google linking is unavailable right now.' });
+    } finally {
+      setIsLinkingGoogle(false);
+    }
+  };
+
+  const handleUnlinkGoogle = async () => {
+    if (isUnlinkingGoogle) return;
+    setIsUnlinkingGoogle(true);
+    setGoogleBanner(null);
+    try {
+      const res = await api.delete('/auth/google/unlink');
+      if (res.data?.success) {
+        setConfirmUnlinkGoogle(false);
+        await refetchUser();
+        setGoogleBanner({ kind: 'success', message: 'Google account unlinked.' });
+      }
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setGoogleBanner({ kind: 'error', message: apiErr.message || 'Could not unlink Google account.' });
+      setConfirmUnlinkGoogle(false);
+    } finally {
+      setIsUnlinkingGoogle(false);
+    }
+  };
+
+  const handleLinkWca = async () => {
+    if (isLinkingWca) return;
+    setIsLinkingWca(true);
+    setWcaBanner(null);
+    try {
+      const res = await api.post('/auth/wca/link-url');
+      if (res.data?.success && res.data?.url) {
+        window.location.href = res.data.url;
+      } else {
+        setWcaBanner({ kind: 'error', message: res.data?.error || 'Could not start WCA linking.' });
+      }
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setWcaBanner({ kind: 'error', message: apiErr.message || 'WCA linking is unavailable right now.' });
+    } finally {
+      setIsLinkingWca(false);
+    }
+  };
+
+  const handleSyncWca = async () => {
+    if (isSyncingWca) return;
+    setIsSyncingWca(true);
+    setWcaBanner(null);
+    try {
+      const res = await api.post('/auth/wca/sync');
+      if (res.data?.success) {
+        await refetchUser();
+        setWcaBanner({ kind: 'success', message: 'Official WCA 3x3 stats synced successfully.' });
+      }
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setWcaBanner({ kind: 'error', message: apiErr.message || 'Failed to sync WCA stats.' });
+    } finally {
+      setIsSyncingWca(false);
+    }
+  };
+
+  const handleUnlinkWca = async () => {
+    if (isUnlinkingWca) return;
+    setIsUnlinkingWca(true);
+    setWcaBanner(null);
+    try {
+      const res = await api.delete('/auth/wca/unlink');
+      if (res.data?.success) {
+        setConfirmUnlinkWca(false);
+        await refetchUser();
+        setWcaBanner({ kind: 'success', message: 'WCA account unlinked.' });
+      }
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setWcaBanner({ kind: 'error', message: apiErr.message || 'Could not unlink WCA account.' });
+      setConfirmUnlinkWca(false);
+    } finally {
+      setIsUnlinkingWca(false);
+    }
+  };
+
+  const handleSave = async (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (!settings || isSaving) return;
+    const rect = e?.currentTarget.getBoundingClientRect();
+    const origin = rect
+      ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      : undefined;
     setIsSaving(true);
     setSaveSuccess(false);
 
     try {
-      // Save settings
-      const res = await fetch('http://localhost:5000/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        body: JSON.stringify({
-          ...settings,
-          theme: stagedTheme,
-          accent: stagedAccent
-        }),
+      const res = await api.put('/settings', {
+        ...settings,
+        theme: stagedTheme,
+        accent: stagedAccent
       });
-      const data = await res.json();
+      const data = res.data;
 
       await refetchUser();
 
       if (data.success) {
         setSettings(data.data);
-        setActiveTheme(stagedTheme);
+        setActiveTheme(stagedTheme, origin);
         setActiveAccent(stagedAccent);
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3000);
@@ -145,8 +301,15 @@ export default function SettingsPage() {
     navigate('/');
   };
 
+  const requiresDeletePassword = user?.hasPassword !== false;
+
   const handleDeleteAccount = async () => {
-    if (deleteConfirmText !== 'DELETE') {
+    if (requiresDeletePassword) {
+      if (!deleteConfirmText) {
+        setDeleteError('Please enter your current password to authorize deletion.');
+        return;
+      }
+    } else if (deleteConfirmText.trim() !== 'DELETE') {
       setDeleteError('Please type "DELETE" to authorize deletion.');
       return;
     }
@@ -155,30 +318,33 @@ export default function SettingsPage() {
     setDeleteError(null);
 
     try {
-      const res = await fetch('http://localhost:5000/api/auth/delete', {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-      const data = await res.json();
+      const payload = requiresDeletePassword
+        ? { currentPassword: deleteConfirmText }
+        : { confirmText: deleteConfirmText.trim() };
+      const res = await api.delete('/auth/delete', { data: payload });
+      const data = res.data;
       if (data.success) {
         setIsDeleteModalOpen(false);
+        setDeleteConfirmText('');
         logout();
         navigate('/');
       } else {
         setDeleteError(data.error || 'Failed to delete account.');
       }
     } catch (err) {
-      console.error('Failed to delete account:', err);
-      setDeleteError('A connection error occurred. Please try again.');
+      const apiErr = err as ApiError;
+      setDeleteError(apiErr.message || 'A connection error occurred. Please try again.');
     } finally {
       setIsDeleting(false);
     }
   };
 
+  const isSettingInitialPassword = user?.hasPassword === false;
+
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!oldPassword || !newPassword || !confirmPassword) {
-      setPasswordError('All password fields are required.');
+    if ((!isSettingInitialPassword && !oldPassword) || !newPassword || !confirmPassword) {
+      setPasswordError('Please fill in all required password fields.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -195,24 +361,26 @@ export default function SettingsPage() {
     setPasswordSuccess(null);
 
     try {
-      const res = await fetch('http://localhost:5000/api/auth/change-password', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        body: JSON.stringify({ oldPassword, newPassword }),
-      });
-      const data = await res.json();
+      const payload = isSettingInitialPassword ? { newPassword } : { oldPassword, newPassword };
+      const res = await api.put('/auth/change-password', payload);
+      const data = res.data;
       if (data.success) {
-        setPasswordSuccess('Password updated successfully!');
+        await refetchUser();
+        setPasswordSuccess(
+          isSettingInitialPassword
+            ? 'Password set! You can now sign in with email or username too.'
+            : 'Password updated successfully!'
+        );
         setOldPassword('');
         setNewPassword('');
         setConfirmPassword('');
-        setTimeout(() => setIsPasswordModalOpen(false), 2000);
+        setTimeout(() => setIsPasswordModalOpen(false), 1800);
       } else {
         setPasswordError(data.error || 'Failed to update password.');
       }
     } catch (err) {
-      console.error('Failed to update password:', err);
-      setPasswordError('A network error occurred. Please try again.');
+      const apiErr = err as ApiError;
+      setPasswordError(apiErr.message || 'A network error occurred. Please try again.');
     } finally {
       setIsUpdatingPassword(false);
     }
@@ -233,7 +401,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <PageTransition className="w-full flex flex-col gap-5 sm:gap-6 pb-12 min-h-screen px-1 sm:px-0 text-left">
+    <PageTransition className="w-full flex flex-col gap-5 sm:gap-6 pb-12 min-h-[calc(100dvh-5rem)] px-1 sm:px-0 text-left">
       <motion.div variants={containerVariants} initial="hidden" animate="visible" className="flex flex-col gap-5 sm:gap-6 max-w-3xl w-full mx-auto">
 
         {/* --- ACTIONS HEADER PANEL --- */}
@@ -257,6 +425,316 @@ export default function SettingsPage() {
         </motion.div>
 
 
+
+        {/* --- SECTION 1: CONNECTED ACCOUNTS & VERIFICATION --- */}
+        <motion.div variants={itemVariants} className="glass-panel rounded-2xl overflow-hidden w-full">
+          {/* Compact single-line header */}
+          <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-900/[0.08] dark:border-[var(--border)] flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg theme-tint-bg border theme-tint-border flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4 text-primary" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-display text-sm sm:text-base font-semibold leading-tight text-[var(--text-primary)] truncate">
+                Connected Accounts
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
+                Sign-in methods &amp; WCA verification
+              </p>
+            </div>
+          </div>
+
+          {(googleBanner || wcaBanner) && (
+            <div className="px-4 pt-3.5 sm:px-5 space-y-2.5">
+              {googleBanner && (
+                <div
+                  className={clsx(
+                    'rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-center justify-between gap-2 border',
+                    googleBanner.kind === 'success'
+                      ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-red-500/10 border-red-500/25 text-red-600 dark:text-red-400'
+                  )}
+                >
+                  <span>{googleBanner.message}</span>
+                  <button
+                    type="button"
+                    onClick={() => setGoogleBanner(null)}
+                    className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
+                    aria-label="Dismiss Google banner"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {wcaBanner && (
+                <div
+                  className={clsx(
+                    'rounded-xl px-3.5 py-2.5 text-xs font-medium flex items-center justify-between gap-2 border',
+                    wcaBanner.kind === 'success'
+                      ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-red-500/10 border-red-500/25 text-red-600 dark:text-red-400'
+                  )}
+                >
+                  <span>{wcaBanner.message}</span>
+                  <button
+                    type="button"
+                    onClick={() => setWcaBanner(null)}
+                    className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
+                    aria-label="Dismiss banner"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 3 clean divided rows — single-row alignment & calm action hierarchy */}
+          <div className="divide-y divide-slate-900/[0.08] dark:divide-[var(--border)]">
+            {/* Row 1 — Email */}
+            <div className="p-4 sm:px-5 sm:py-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-xl border border-slate-900/[0.08] dark:border-[var(--border)] bg-[var(--background)]/60 flex items-center justify-center shrink-0">
+                    <MailCheck className="w-4 h-4 text-primary" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center flex-wrap gap-2">
+                      <h4 className="text-sm font-semibold leading-tight text-[var(--text-primary)]">
+                        Email
+                      </h4>
+                      <span
+                        className={clsx(
+                          'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium leading-tight border shrink-0 whitespace-nowrap',
+                          user?.emailVerified
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                            : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                        )}
+                      >
+                        {user?.emailVerified ? (
+                          <>
+                            <Check className="w-2.5 h-2.5 shrink-0" /> Verified
+                          </>
+                        ) : (
+                          'Unverified'
+                        )}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 break-all sm:truncate">
+                      {user?.email || 'No email on file'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Row 2 — Google */}
+            <div className="p-4 sm:px-5 sm:py-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-xl border border-slate-900/[0.08] dark:border-[var(--border)] bg-[var(--background)]/60 flex items-center justify-center shrink-0">
+                    <Link2 className="w-4 h-4 text-primary" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center flex-wrap gap-2">
+                      <h4 className="text-sm font-semibold leading-tight text-[var(--text-primary)]">
+                        Google
+                      </h4>
+                      {user?.googleLinked && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium leading-tight border shrink-0 whitespace-nowrap bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30">
+                          <Check className="w-2.5 h-2.5 shrink-0" /> Connected
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 break-words sm:truncate">
+                      {user?.googleLinked ? 'One-click OAuth sign-in' : 'Not connected'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                  {!user?.googleLinked ? (
+                    <button
+                      type="button"
+                      onClick={handleLinkGoogle}
+                      disabled={isLinkingGoogle}
+                      className="h-8 px-3 rounded-lg border border-slate-900/10 dark:border-[var(--border)] bg-[var(--background)]/50 hover:bg-[var(--background)] text-[var(--text-primary)] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {isLinkingGoogle ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> Connecting...
+                        </>
+                      ) : (
+                        <>
+                          <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+                            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                          </svg>
+                          <span>Connect</span>
+                        </>
+                      )}
+                    </button>
+                  ) : confirmUnlinkGoogle ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleUnlinkGoogle}
+                        disabled={isUnlinkingGoogle}
+                        className="h-8 px-2.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 border border-red-500/35 bg-red-500/15 hover:bg-red-500/25 disabled:opacity-50 transition-colors inline-flex items-center justify-center cursor-pointer"
+                      >
+                        {isUnlinkingGoogle ? 'Unlinking...' : 'Confirm'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmUnlinkGoogle(false)}
+                        className="h-8 px-2.5 rounded-lg text-xs font-medium text-[var(--text-secondary)] border border-slate-900/10 dark:border-[var(--border)] bg-transparent hover:bg-[var(--background)]/50 transition-colors inline-flex items-center justify-center cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={user?.hasPassword === false && !user?.wcaVerified}
+                      title={
+                        user?.hasPassword === false && !user?.wcaVerified
+                          ? 'Set a password or link WCA first so you do not lose access.'
+                          : 'Unlink Google account'
+                      }
+                      onClick={() => setConfirmUnlinkGoogle(true)}
+                      className="h-8 px-3 rounded-lg text-xs font-medium text-[var(--text-secondary)] border border-slate-900/10 dark:border-[var(--border)] bg-transparent hover:text-red-600 dark:hover:text-red-400 hover:border-red-500/35 hover:bg-red-500/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      <Unlink className="w-3.5 h-3.5 shrink-0" />
+                      <span>Unlink</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+              {user?.googleLinked && user?.hasPassword === false && !user?.wcaVerified && (
+                <p className="mt-2 pl-12 text-[11px] text-amber-600 dark:text-amber-400 sm:text-right sm:pl-0">
+                  Set a password or link a verified WCA account before unlinking Google.
+                </p>
+              )}
+            </div>
+
+            {/* Row 3 — WCA */}
+            <div className="p-4 sm:px-5 sm:py-4">
+              <div
+                className={clsx(
+                  user?.wcaId
+                    ? 'flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between'
+                    : 'flex items-center justify-between gap-3'
+                )}
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-9 h-9 rounded-xl border border-slate-900/[0.08] dark:border-[var(--border)] bg-[var(--background)]/60 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4 text-primary" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center flex-wrap gap-2">
+                      <h4 className="text-sm font-semibold leading-tight text-[var(--text-primary)]">
+                        WCA
+                      </h4>
+                      {user?.wcaId && (
+                        <a
+                          href={`https://www.worldcubeassociation.org/persons/${encodeURIComponent(user.wcaId)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={user.wcaVerified ? `Verified WCA Competitor (${user.wcaId})` : `View WCA Profile (${user.wcaId})`}
+                          className={clsx(
+                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium leading-tight border shrink-0 whitespace-nowrap transition-colors',
+                            user.wcaVerified
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                              : 'bg-slate-200/60 dark:bg-white/10 text-slate-700 dark:text-gray-200 border-slate-300/60 dark:border-white/15 hover:bg-slate-200 dark:hover:bg-white/15'
+                          )}
+                        >
+                          {user.wcaVerified && <ShieldCheck className="w-2.5 h-2.5 shrink-0" />}
+                          <span className="font-mono">{user.wcaId}</span>
+                          <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                        </a>
+                      )}
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 break-words sm:truncate">
+                      {user?.wcaId
+                        ? `${user.wcaName || user.name}${user.wcaCountryIso2 ? ` • ${user.wcaCountryIso2.toUpperCase()}` : ''}`
+                        : 'Not connected'}
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className={clsx(
+                    'flex items-center gap-2 shrink-0 flex-wrap',
+                    user?.wcaId && 'pl-12 sm:pl-0 sm:justify-end'
+                  )}
+                >
+                  {!user?.wcaId ? (
+                    <button
+                      type="button"
+                      onClick={handleLinkWca}
+                      disabled={isLinkingWca}
+                      className="h-8 px-3 rounded-lg border border-slate-900/10 dark:border-[var(--border)] bg-[var(--background)]/50 hover:bg-[var(--background)] text-[var(--text-primary)] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {isLinkingWca ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> Connecting...
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                          <span>Connect</span>
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleSyncWca}
+                        disabled={isSyncingWca}
+                        className="h-8 px-3 rounded-lg text-xs font-medium text-[var(--text-primary)] border border-slate-900/10 dark:border-[var(--border)] bg-[var(--background)]/50 hover:bg-[var(--background)] disabled:opacity-50 transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+                      >
+                        <RefreshCw className={clsx('w-3.5 h-3.5 shrink-0', isSyncingWca && 'animate-spin')} />
+                        <span>{isSyncingWca ? 'Syncing...' : 'Sync PBs'}</span>
+                      </button>
+
+                      {confirmUnlinkWca ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={handleUnlinkWca}
+                            disabled={isUnlinkingWca}
+                            className="h-8 px-2.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 border border-red-500/35 bg-red-500/15 hover:bg-red-500/25 disabled:opacity-50 transition-colors inline-flex items-center justify-center cursor-pointer"
+                          >
+                            {isUnlinkingWca ? 'Unlinking...' : 'Confirm'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmUnlinkWca(false)}
+                            className="h-8 px-2.5 rounded-lg text-xs font-medium text-[var(--text-secondary)] border border-slate-900/10 dark:border-[var(--border)] bg-transparent hover:bg-[var(--background)]/50 transition-colors inline-flex items-center justify-center cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmUnlinkWca(true)}
+                          className="h-8 px-3 rounded-lg text-xs font-medium text-[var(--text-secondary)] border border-slate-900/10 dark:border-[var(--border)] bg-transparent hover:text-red-600 dark:hover:text-red-400 hover:border-red-500/35 hover:bg-red-500/10 transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer"
+                        >
+                          <Unlink className="w-3.5 h-3.5 shrink-0" />
+                          <span>Unlink</span>
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </motion.div>
 
         {/* --- SECTION 2: CUBING PREFERENCES --- */}
         <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 w-full">
@@ -352,14 +830,13 @@ export default function SettingsPage() {
           <div className="w-full">
             <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2.5 block">Preferred Track Method</label>
             
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 w-full">
-              {METHODS.map((method, index) => (
+            <div className="grid grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2 md:grid-cols-6 md:[&>*]:col-span-2 md:[&>*:last-child:nth-child(3n)]:col-span-2 md:[&>*:last-child:nth-child(3n+1)]:col-span-6 md:[&>*:nth-last-child(2):nth-child(3n+1)]:col-span-3 md:[&>*:last-child:nth-child(3n+2)]:col-span-3 gap-2 w-full">
+              {METHODS.map((method) => (
                 <button
                   key={method}
                   onClick={() => updateField('preferredMethod', method)}
                   className={clsx(
                     "px-2 sm:px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all border min-h-[44px]",
-                    index === METHODS.length - 1 && "col-span-2 md:col-span-1",
                     settings?.preferredMethod === method
                       ? "bg-primary/20 text-primary border-primary/30 shadow-[0_0_15px_var(--accent-glow-intense)]"
                       : "bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-gray-400 border-slate-200 dark:border-white/10 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/10"
@@ -838,7 +1315,9 @@ export default function SettingsPage() {
             >
               <div className="flex items-center gap-3 min-w-0">
                 <Key className="w-5 h-5 text-primary shrink-0" />
-                <span className="text-slate-900 dark:text-white text-xs sm:text-sm font-bold truncate">Change Password</span>
+                <span className="text-slate-900 dark:text-white text-xs sm:text-sm font-bold truncate">
+                  {isSettingInitialPassword ? 'Set Password' : 'Change Password'}
+                </span>
               </div>
               <ChevronRight className="w-4 h-4 text-slate-400 dark:text-gray-500 sm:group-hover:text-slate-900 sm:dark:group-hover:text-white transition-colors shrink-0" />
             </button>
@@ -901,15 +1380,20 @@ export default function SettingsPage() {
           <div className="text-xs sm:text-sm text-slate-600 dark:text-gray-400 space-y-2 text-left leading-relaxed">
             <p>Deleting your profile clears all historical solvers splits, AI coach roadmaps, verified session logs, community threads, and personalization settings.</p>
             <p className="text-xs font-bold text-slate-450 dark:text-gray-500 bg-black/5 dark:bg-white/[0.02] p-2 rounded-lg border border-slate-200 dark:border-white/5">
-              Type <span className="text-red-500 font-mono font-bold select-all">DELETE</span> below to execute account termination. (Case-Sensitive)
+              {requiresDeletePassword ? (
+                <>Enter your current account password below to authorize permanent deletion.</>
+              ) : (
+                <>Type <span className="text-red-500 font-mono font-bold select-all">DELETE</span> below to execute account termination. (Case-Sensitive)</>
+              )}
             </p>
           </div>
 
           <div>
             {/* Text-base size configuration layout blocks forced safari zoom shunts */}
             <input
-              type="text"
-              placeholder="Type DELETE"
+              type={requiresDeletePassword ? 'password' : 'text'}
+              placeholder={requiresDeletePassword ? 'Enter your current password to confirm' : 'Type DELETE'}
+              autoComplete={requiresDeletePassword ? 'current-password' : 'off'}
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
               className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 rounded-xl px-4 py-3 text-base md:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-red-500 transition-colors placeholder-slate-400 dark:placeholder-gray-600 font-mono tracking-wider min-h-[44px]"
@@ -931,7 +1415,10 @@ export default function SettingsPage() {
               Cancel
             </Button>
             <button
-              disabled={deleteConfirmText !== 'DELETE' || isDeleting}
+              disabled={
+                (requiresDeletePassword ? !deleteConfirmText : deleteConfirmText !== 'DELETE') ||
+                isDeleting
+              }
               onClick={handleDeleteAccount}
               className="flex-1 bg-red-500 hover:bg-red-600 disabled:opacity-40 disabled:hover:bg-red-500 text-white rounded-xl h-11 min-h-[44px] text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(239,68,68,0.2)]"
             >
@@ -966,23 +1453,29 @@ export default function SettingsPage() {
               <Key className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white leading-tight">Change Password</h3>
-              <p className="text-[11px] text-slate-500 dark:text-gray-400 font-mono tracking-wide">SECURE YOUR ACCOUNT</p>
+              <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white leading-tight">
+                {isSettingInitialPassword ? 'Set Password' : 'Change Password'}
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-gray-400 font-mono tracking-wide">
+                {isSettingInitialPassword ? 'ADD EMAIL LOGIN CREDENTIAL' : 'SECURE YOUR ACCOUNT'}
+              </p>
             </div>
           </div>
 
           <form onSubmit={handleUpdatePassword} className="space-y-4 text-left">
-            <div>
-              <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 block">Old Password</label>
-              <Input
-                type="password"
-                placeholder="Enter old password"
-                value={oldPassword}
-                onChange={(e) => setOldPassword(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-[16px] sm:text-sm"
-                required
-              />
-            </div>
+            {!isSettingInitialPassword && (
+              <div>
+                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 block">Old Password</label>
+                <Input
+                  type="password"
+                  placeholder="Enter old password"
+                  value={oldPassword}
+                  onChange={(e) => setOldPassword(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-[16px] sm:text-sm"
+                  required
+                />
+              </div>
+            )}
 
             <div>
               <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 block">New Password</label>

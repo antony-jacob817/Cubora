@@ -1,113 +1,719 @@
 {
   "method": "ZZ Method (Zbigniew Zborowski)",
-  "total_steps": 3,
+  "id": "zz",
+  "total_phases": 3,
+  "total_coll_cases": 40,
+  "total_epll_cases": 4,
+  "default_cube_orientation": "yellow-top",
+  "eo_recognition_rule": {
+    "reference": "Hold Yellow on Top (U), White on Bottom (D), Green on Front (F), Blue on Back (B).",
+    "good_edge_check": "Look at the U/D sticker of edges in the U/D layers (or the F/B sticker for E-slice edges). An edge is GOOD if that sticker is Yellow/White, OR if it is Green/Blue on an edge that has no Yellow/White.",
+    "flip_rule": "U, D, R, L, F2, and B2 moves ALWAYS preserve Edge Orientation. Only quarter turns of F (F/F') or B (B/B') flip the 4 edges on that face."
+  },
+  "mastery_roadmap": [
+    {
+      "order": 1,
+      "phase_ref": "phase_1_eoline",
+      "title": "EOline (Edge Orientation + DF/DB Line)",
+      "priority_tag": "Master First",
+      "why": "Orienting all 12 edges during inspection is ZZ's superpower—it permanently removes cube rotations and guarantees a solved Yellow Cross after F2L.",
+      "recommended_order": "Practice pure EO first (count 2, 4, 6, or 8 bad edges, group 4 onto F or B, flip with a quarter turn) -> then add DF and DB line placement."
+    },
+    {
+      "order": 2,
+      "phase_ref": "phase_2_zzf2l",
+      "title": "Rotationless ZZF2L (Pure <R, U, L>)",
+      "priority_tag": "Master Second",
+      "why": "Because every edge is already oriented, both 1x2x3 side blocks solve using ONLY R, U, and L moves—zero F, B, D moves and zero cube rotations.",
+      "recommended_order": "Build the Left 1x2x3 block first (DL edge + BL/FL pairs) -> then finish the Right 1x2x3 block with pure R/U ergonomics."
+    },
+    {
+      "order": 3,
+      "phase_ref": "phase_3_ll",
+      "title": "2-Look Bridge: OCLL (7) + PLL (21)",
+      "priority_tag": "Master Third",
+      "why": "Because EOline always lands you on a solved Yellow Cross, you skip edge-OLL completely and start with 7 easy OCLL triggers + PLL.",
+      "recommended_order": "Drill the 7 Cross-OLLs (Sune, Anti-Sune, H, Pi, U, T, L) paired with your existing PLLs before adding full COLL."
+    },
+    {
+      "order": 4,
+      "phase_ref": "phase_3_ll",
+      "title": "Full COLL (40 Cases) + EPLL (4 Cases)",
+      "priority_tag": "Master Fourth",
+      "why": "COLL solves corner orientation and corner permutation simultaneously while keeping the Yellow Cross intact, guaranteeing a blazing-fast 4-case EPLL (Ua, Ub, H, Z) or EPLL skip.",
+      "recommended_order": "Learn H (4) -> T (6) -> U (6) -> L (6) -> Pi (6) first; Sune (6) and Anti-Sune (6) are optional for last (and form the foundation for ZBLL)."
+    }
+  ],
   "phases": [
     {
       "phase_number": 1,
-      "name": "EOline (Edge Orientation + Line)",
-      "type": "Inspection & Orienting",
-      "description": "Orient all 12 edges on the cube while simultaneously placing the DF (Down-Front) and DB (Down-Back) edge pieces to form a line on the bottom layer.",
+      "id": "phase_1_eoline",
+      "name": "Phase 1: EOline (Edge Orientation + Line)",
+      "type": "Inspection & Edge Orientation (4 Drills)",
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top • Green on Front",
+      "description": "Orient all 12 edges using F/B quarter turns while placing the White-Green (DF) and White-Blue (DB) edges onto the bottom line.",
       "properties": {
         "rotationless": true,
-        "result": "All edges are oriented; cube can be solved using only R, U, L, and F2/B2 moves."
+        "result": "All 12 edges oriented (0 bad edges) and DF/DB line solved; the rest of F2L solves strictly with R, U, and L moves."
       },
       "algorithms": [
         {
-          "case_id": "eoline_intuitive",
-          "name": "EO + Line Setup",
-          "condition": "Identify bad edges (typically 2, 4, 6, or 8 bad edges) during inspection, flip them using F/B moves, and place DF/DB edges.",
-          "algorithm": "F / B (Flips edges into oriented state) + D / L / R moves for line placement",
-          "moves": ["F", "B", "D", "L", "R"]
+          "case_id": "eoline_4bad_front",
+          "name": "4 Bad Edges on Front (1-Move EO)",
+          "cube_orientation": "yellow-top",
+          "condition": "All 4 bad edges (UF, FR, DF, FL) sit on the Front face. One quarter turn F orients all 4 instantly.",
+          "algorithm": "F",
+          "moves": ["F"],
+          "move_count": 1
+        },
+        {
+          "case_id": "eoline_4bad_back",
+          "name": "4 Bad Edges on Back (1-Move EO)",
+          "cube_orientation": "yellow-top",
+          "condition": "All 4 bad edges (UB, BR, DB, BL) sit on the Back face. One quarter turn B orients all 4 instantly.",
+          "algorithm": "B",
+          "moves": ["B"],
+          "move_count": 1
+        },
+        {
+          "case_id": "eoline_2bad_setup",
+          "name": "2 Bad Edges Conversion (2 → 4 → 0)",
+          "cube_orientation": "yellow-top",
+          "condition": "2 bad edges (UL, FL): put 1 bad edge on F, turn F to create 4 bad edges (3 new + 1 remaining), move the 4th onto F with U' R', then flip all 4 with F.",
+          "algorithm": "F U' R' F",
+          "moves": ["F", "U'", "R'", "F"],
+          "move_count": 4
+        },
+        {
+          "case_id": "eoline_eo_plus_dfdb",
+          "name": "Full EO + DF/DB Line Placement",
+          "cube_orientation": "yellow-top",
+          "condition": "8 bad edges split across Front and Back. Flip Front 4 (F), shift line edges with R' U', flip Back 4 (B), and align DF/DB with D2.",
+          "algorithm": "F R' U' B D2",
+          "moves": ["F", "R'", "U'", "B", "D2"],
+          "move_count": 5
         }
       ]
     },
     {
       "phase_number": 2,
-      "name": "ZZF2L (First Two Layers)",
-      "type": "Block Building (R, U, L Only)",
-      "description": "Build the left 1x2x3 block and right 1x2x3 block. Because all edges are pre-oriented, no cube rotations are required and F/D/B moves are not needed.",
-      "sample_patterns": [
+      "id": "phase_2_zzf2l",
+      "name": "Phase 2: ZZF2L — Rotationless Side Blocks (8 Drills)",
+      "type": "Block Building (Pure <R, U, L> Only)",
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top • EOline Intact • <R, U, L> Only",
+      "description": "Build the Left 1x2x3 block and Right 1x2x3 block using strictly R, U, and L moves. Every drill preserves EOline and leaves 0 bad edges.",
+      "algorithms": [
         {
-          "case_id": "zzf2l_left_block",
-          "name": "Left Block Insertion",
-          "condition": "Pairing and inserting corner-edge pairs into the left slots.",
-          "algorithm": "L U L' / L' U' L",
-          "moves": ["L", "U", "L'"]
+          "case_id": "zzf2l_dl_anchor",
+          "name": "Left Block: DL Edge Line-Up",
+          "cube_orientation": "yellow-top",
+          "condition": "Pre-oriented White-Orange (DL) edge sits in the top layer; drop it directly into DL using pure <L, U> moves.",
+          "algorithm": "U' L2 U L2",
+          "moves": ["U'", "L2", "U", "L2"],
+          "move_count": 4
         },
         {
-          "case_id": "zzf2l_right_block",
-          "name": "Right Block Insertion",
-          "condition": "Pairing and inserting corner-edge pairs into the right slots.",
-          "algorithm": "R U R' / R' U' R",
-          "moves": ["R", "U", "R'"]
+          "case_id": "zzf2l_fl_pair",
+          "name": "Left Block: Front-Left Pair Insert",
+          "cube_orientation": "yellow-top",
+          "condition": "Paired DFL corner and pre-oriented FL edge sit on top; slot into Front-Left with zero rotations.",
+          "algorithm": "U' L' U L",
+          "moves": ["U'", "L'", "U", "L"],
+          "move_count": 4
+        },
+        {
+          "case_id": "zzf2l_bl_pair",
+          "name": "Left Block: Back-Left Pair Insert",
+          "cube_orientation": "yellow-top",
+          "condition": "Paired DBL corner and pre-oriented BL edge sit on top; slot into Back-Left with pure <L, U>.",
+          "algorithm": "U L U' L'",
+          "moves": ["U", "L", "U'", "L'"],
+          "move_count": 4
+        },
+        {
+          "case_id": "zzf2l_fl_white_up",
+          "name": "Left Block: White-Up Pair & Insert",
+          "cube_orientation": "yellow-top",
+          "condition": "DFL corner has White facing UP while its pre-oriented edge sits at UL; pair and insert with pure <L, U>.",
+          "algorithm": "L' U2 L U L' U' L",
+          "moves": ["L'", "U2", "L", "U", "L'", "U'", "L"],
+          "move_count": 7
+        },
+        {
+          "case_id": "zzf2l_dr_anchor",
+          "name": "Right Block: DR Edge Line-Up",
+          "cube_orientation": "yellow-top",
+          "condition": "Pre-oriented White-Red (DR) edge sits in the top layer; drop it directly into DR using pure <R, U> moves.",
+          "algorithm": "U R2 U' R2",
+          "moves": ["U", "R2", "U'", "R2"],
+          "move_count": 4
+        },
+        {
+          "case_id": "zzf2l_fr_pair",
+          "name": "Right Block: Front-Right Pair Insert",
+          "cube_orientation": "yellow-top",
+          "condition": "Paired DFR corner and pre-oriented FR edge sit on top; slot into Front-Right with pure <R, U>.",
+          "algorithm": "U R U' R'",
+          "moves": ["U", "R", "U'", "R'"],
+          "move_count": 4
+        },
+        {
+          "case_id": "zzf2l_br_pair",
+          "name": "Right Block: Back-Right Pair Insert",
+          "cube_orientation": "yellow-top",
+          "condition": "Paired DBR corner and pre-oriented BR edge sit on top; slot into Back-Right with pure <R, U>.",
+          "algorithm": "U' R' U R",
+          "moves": ["U'", "R'", "U", "R"],
+          "move_count": 4
+        },
+        {
+          "case_id": "zzf2l_fr_white_up",
+          "name": "Right Block: White-Up Pair & Insert",
+          "cube_orientation": "yellow-top",
+          "condition": "DFR corner has White facing UP while its pre-oriented edge sits at UR; pair and insert with pure <R, U>.",
+          "algorithm": "R U2 R' U' R U R'",
+          "moves": ["R", "U2", "R'", "U'", "R", "U", "R'"],
+          "move_count": 7
         }
       ]
     },
     {
       "phase_number": 3,
-      "name": "LL (Last Layer - COLL / EPLL Variants)",
-      "description": "Because EOline guarantees all Last Layer edges are pre-oriented, you land directly in a Yellow Cross state. Last layer is completed using COLL (42 cases) + EPLL (4 cases), or full ZBLL (472 cases).",
+      "id": "phase_3_ll",
+      "name": "Phase 3: Last Layer — COLL (40 Cases) + EPLL (4 Cases)",
+      "type": "Algorithmic (44 Cases Total)",
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top • Yellow Cross Pre-Solved",
+      "description": "Because EOline guarantees all Last Layer edges are already oriented, COLL solves all 4 corners while preserving the Yellow Cross (40 unique cases across 7 OCLL sets; O-set corners use standard PLL), leaving only a 4-case EPLL finish.",
       "subphases": [
         {
-          "subphase_name": "COLL (Corners of Last Layer - 42 Cases)",
-          "description": "Solves corner orientation and corner permutation simultaneously without disturbing top edges.",
+          "subphase_id": "zz_coll",
+          "subphase_name": "Subphase 3A: COLL — Corners of Last Layer (40 Unique EO-Preserving Cases)",
+          "description": "Orient and permute all 4 top corners simultaneously while keeping every top edge Yellow-up.",
           "sets": [
             {
-              "set_name": "Sune Set (6 Cases)",
-              "cases": [
-                { "id": "coll_sune_1", "name": "Sune - Anti-Pure", "algorithm": "R U R' U R U2 R'", "moves": ["R", "U", "R'", "U", "R", "U2", "R'"] },
-                { "id": "coll_sune_2", "name": "Sune - Diagonal", "algorithm": "F R U R' U' F' R U R' U R U2 R'", "moves": ["F", "R", "U", "R'", "U'", "F'", "R", "U", "R'", "U", "R", "U2", "R'"] }
-              ]
-            },
-            {
-              "set_name": "Anti-Sune Set (6 Cases)",
-              "cases": [
-                { "id": "coll_antisune_1", "name": "Anti-Sune - Pure", "algorithm": "R U2 R' U' R U' R'", "moves": ["R", "U2", "R'", "U'", "R", "U'", "R'"] }
-              ]
-            },
-            {
+              "set_id": "coll_set_h",
               "set_name": "H Set (4 Cases)",
               "cases": [
-                { "id": "coll_h_1", "name": "H - Columns", "algorithm": "R U2 R' U' R U R' U' R U' R'", "moves": ["R", "U2", "R'", "U'", "R", "U", "R'", "U'", "R", "U'", "R'"] }
+                {
+                  "id": "coll_h_1",
+                  "group": "H",
+                  "name": "H1: Columns (2-Gen)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Front and Back; matching color columns on Left and Right top.",
+                  "algorithm": "R U2 R' U' R U R' U' R U' R'",
+                  "moves": ["R", "U2", "R'", "U'", "R", "U", "R'", "U'", "R", "U'", "R'"],
+                  "move_count": 11
+                },
+                {
+                  "id": "coll_h_2",
+                  "group": "H",
+                  "name": "H2: Rows (Triple Sexy)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Front and Back; matching color bars on Front top, Back top, Left side, and Right side.",
+                  "algorithm": "F R U R' U' R U R' U' R U R' U' F'",
+                  "moves": ["F", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "F'"],
+                  "move_count": 14
+                },
+                {
+                  "id": "coll_h_3",
+                  "group": "H",
+                  "name": "H3: Front Bar",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Left and Right; matching color bar on Front top and Back side.",
+                  "algorithm": "R U R' U R U L' U R' U' L",
+                  "moves": ["R", "U", "R'", "U", "R", "U", "L'", "U", "R'", "U'", "L"],
+                  "move_count": 11
+                },
+                {
+                  "id": "coll_h_4",
+                  "group": "H",
+                  "name": "H4: Back Bar",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Front and Back; matching color bar on Front top, opposite colors on Back top.",
+                  "algorithm": "F R U' R' U R U2 R' U' R U R' U' F'",
+                  "moves": ["F", "R", "U'", "R'", "U", "R", "U2", "R'", "U'", "R", "U", "R'", "U'", "F'"],
+                  "move_count": 14
+                }
               ]
             },
             {
+              "set_id": "coll_set_pi",
               "set_name": "Pi Set (6 Cases)",
               "cases": [
-                { "id": "coll_pi_1", "name": "Pi - Pure", "algorithm": "F R U R' U' R U R' U' F'", "moves": ["F", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "F'"] }
+                {
+                  "id": "coll_pi_1",
+                  "group": "Pi",
+                  "name": "Pi1: Columns (2-Gen)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Left; matching color bar on Left top column and opposite colors on Right top.",
+                  "algorithm": "R U2 R2 U' R2 U' R2 U2 R",
+                  "moves": ["R", "U2", "R2", "U'", "R2", "U'", "R2", "U2", "R"],
+                  "move_count": 9
+                },
+                {
+                  "id": "coll_pi_2",
+                  "group": "Pi",
+                  "name": "Pi2: Forward Slash",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Front; matching color bar on Back top row and opposite colors on Front top.",
+                  "algorithm": "R' F2 R U2 R U2 R' F2 U' R U' R'",
+                  "moves": ["R'", "F2", "R", "U2", "R", "U2", "R'", "F2", "U'", "R", "U'", "R'"],
+                  "move_count": 12
+                },
+                {
+                  "id": "coll_pi_3",
+                  "group": "Pi",
+                  "name": "Pi3: Back Slash",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Left; diagonal slash across UBR-UFL with adjacent colors on Right side.",
+                  "algorithm": "R' U' F' R U R' U' R' F R2 U2 R' U2 R",
+                  "moves": ["R'", "U'", "F'", "R", "U", "R'", "U'", "R'", "F", "R2", "U2", "R'", "U2", "R"],
+                  "move_count": 14
+                },
+                {
+                  "id": "coll_pi_4",
+                  "group": "Pi",
+                  "name": "Pi4: Rows",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Left; matching color bar on Right top column and opposite colors on Left top.",
+                  "algorithm": "R U R' U' R' F R2 U R' U' R U R' U' F'",
+                  "moves": ["R", "U", "R'", "U'", "R'", "F", "R2", "U", "R'", "U'", "R", "U", "R'", "U'", "F'"],
+                  "move_count": 15
+                },
+                {
+                  "id": "coll_pi_5",
+                  "group": "Pi",
+                  "name": "Pi5: Left Bar (R/U/L)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Front; matching color bars on BOTH Back top and Front top rows.",
+                  "algorithm": "L' U R U' L U' R' U' R U' R'",
+                  "moves": ["L'", "U", "R", "U'", "L", "U'", "R'", "U'", "R", "U'", "R'"],
+                  "move_count": 11
+                },
+                {
+                  "id": "coll_pi_6",
+                  "group": "Pi",
+                  "name": "Pi6: Right Bar",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Right; matching color bar on Left side and X-checkerboard pattern on top.",
+                  "algorithm": "R U D' R U R' D R2 U' R' U' R2 U2 R",
+                  "moves": ["R", "U", "D'", "R", "U", "R'", "D", "R2", "U'", "R'", "U'", "R2", "U2", "R"],
+                  "move_count": 14
+                }
               ]
             },
             {
+              "set_id": "coll_set_u",
               "set_name": "U Set (6 Cases)",
               "cases": [
-                { "id": "coll_u_1", "name": "U - Forward Bar", "algorithm": "R2 D' R U2 R' D R U2 R", "moves": ["R2", "D'", "R", "U2", "R'", "D", "R", "U2", "R"] }
+                {
+                  "id": "coll_u_1",
+                  "group": "U",
+                  "name": "U1: Columns (2-Gen)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Back, Front corners Yellow-up; matching color bar on Front side.",
+                  "algorithm": "R' U' R U' R' U2 R2 U R' U R U2 R'",
+                  "moves": ["R'", "U'", "R", "U'", "R'", "U2", "R2", "U", "R'", "U", "R", "U2", "R'"],
+                  "move_count": 13
+                },
+                {
+                  "id": "coll_u_2",
+                  "group": "U",
+                  "name": "U2: Rows (Double Bars)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Back, Front corners Yellow-up; matching bars on BOTH Back top row and Front side.",
+                  "algorithm": "R' F R U' R' U' R U R' F' R U R' U' R' F R F' R",
+                  "moves": ["R'", "F", "R", "U'", "R'", "U'", "R", "U", "R'", "F'", "R", "U", "R'", "U'", "R'", "F", "R", "F'", "R"],
+                  "move_count": 19
+                },
+                {
+                  "id": "coll_u_3",
+                  "group": "U",
+                  "name": "U3: Forward Bar (Commutator)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Front, Back corners Yellow-up; opposite colors on UFL-top and UBR-Back.",
+                  "algorithm": "R2 D R' U2 R D' R' U2 R'",
+                  "moves": ["R2", "D", "R'", "U2", "R", "D'", "R'", "U2", "R'"],
+                  "move_count": 9
+                },
+                {
+                  "id": "coll_u_4",
+                  "group": "U",
+                  "name": "U4: Back Bar (Commutator)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Back, Front corners Yellow-up; inverse 9-move commutator of U3.",
+                  "algorithm": "R2 D' R U2 R' D R U2 R",
+                  "moves": ["R2", "D'", "R", "U2", "R'", "D", "R", "U2", "R"],
+                  "move_count": 9
+                },
+                {
+                  "id": "coll_u_5",
+                  "group": "U",
+                  "name": "U5: Forward Slash",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Back, Front corners Yellow-up; opposite colors on Front side and adjacent on Back top.",
+                  "algorithm": "F R U' R' U R U R' U R U' R' F'",
+                  "moves": ["F", "R", "U'", "R'", "U", "R", "U", "R'", "U", "R", "U'", "R'", "F'"],
+                  "move_count": 13
+                },
+                {
+                  "id": "coll_u_6",
+                  "group": "U",
+                  "name": "U6: Back Slash",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Yellow headlights on Back, Front corners Yellow-up; matching bar on Back top row, opposite colors on Front side.",
+                  "algorithm": "R' U2 R F U' R' U' R U F'",
+                  "moves": ["R'", "U2", "R", "F", "U'", "R'", "U'", "R", "U", "F'"],
+                  "move_count": 10
+                }
               ]
             },
             {
+              "set_id": "coll_set_t",
               "set_name": "T Set (6 Cases)",
               "cases": [
-                { "id": "coll_t_1", "name": "T - Rows", "algorithm": "r U R' U' r' F R F'", "moves": ["r", "U", "R'", "U'", "r'", "F", "R", "F'"] }
+                {
+                  "id": "coll_t_1",
+                  "group": "T",
+                  "name": "T1: Columns (2-Gen)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Front corners Yellow-up, Back corners point Left/Right; matching bars on Front side and Back top.",
+                  "algorithm": "R U2 R' U' R U' R2 U2 R U R' U R",
+                  "moves": ["R", "U2", "R'", "U'", "R", "U'", "R2", "U2", "R", "U", "R'", "U", "R"],
+                  "move_count": 13
+                },
+                {
+                  "id": "coll_t_2",
+                  "group": "T",
+                  "name": "T2: Rows (R/U/L)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Back corners Yellow-up, Front corners point Left/Right; opposite colors on Front top, matching bar on Front side.",
+                  "algorithm": "R' U R U2 R' L' U R U' L",
+                  "moves": ["R'", "U", "R", "U2", "R'", "L'", "U", "R", "U'", "L"],
+                  "move_count": 10
+                },
+                {
+                  "id": "coll_t_3",
+                  "group": "T",
+                  "name": "T3: Left Bar (Wide)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Right corners Yellow-up, Left corners point Front/Back; fast 8-move wide-r Chameleon trigger.",
+                  "algorithm": "r U R' U' r' F R F'",
+                  "moves": ["r", "U", "R'", "U'", "r'", "F", "R", "F'"],
+                  "move_count": 8
+                },
+                {
+                  "id": "coll_t_4",
+                  "group": "T",
+                  "name": "T4: Right Bar (Wide Mirror)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Left corners Yellow-up, Right corners point Front/Back; left-hand mirror of T3.",
+                  "algorithm": "l' U' L U l F' L' F",
+                  "moves": ["l'", "U'", "L", "U", "l", "F'", "L'", "F"],
+                  "move_count": 8
+                },
+                {
+                  "id": "coll_t_5",
+                  "group": "T",
+                  "name": "T5: Front Bar (Wide Commutator)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Front corners Yellow-up, Back corners point Left/Right; matching color bars on BOTH Front and Back sides.",
+                  "algorithm": "R' U R2 D r' U2 r D' R2 U' R",
+                  "moves": ["R'", "U", "R2", "D", "r'", "U2", "r", "D'", "R2", "U'", "R"],
+                  "move_count": 11
+                },
+                {
+                  "id": "coll_t_6",
+                  "group": "T",
+                  "name": "T6: Back Bar",
+                  "cube_orientation": "yellow-top",
+                  "condition": "Back corners Yellow-up, Front corners point Left/Right; matching bar on Front top row, opposite colors on Back side.",
+                  "algorithm": "F R U R' U' R U' R' U' R U R' F'",
+                  "moves": ["F", "R", "U", "R'", "U'", "R", "U'", "R'", "U'", "R", "U", "R'", "F'"],
+                  "move_count": 13
+                }
               ]
             },
             {
+              "set_id": "coll_set_l",
               "set_name": "L Set (6 Cases)",
               "cases": [
-                { "id": "coll_l_1", "name": "L - Pure", "algorithm": "F' r U R' U' r' F R", "moves": ["F'", "r", "U", "R'", "U'", "r'", "F", "R"] }
+                {
+                  "id": "coll_l_1",
+                  "group": "L",
+                  "name": "L1: Pure (2-Gen)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UBL and UFR Yellow-up; Front-Left yellow faces Left, Back-Right yellow faces Back. Pure R/U trigger.",
+                  "algorithm": "R U2 R' U' R U R' U' R U R' U' R U' R'",
+                  "moves": ["R", "U2", "R'", "U'", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "R", "U'", "R'"],
+                  "move_count": 15
+                },
+                {
+                  "id": "coll_l_2",
+                  "group": "L",
+                  "name": "L2: Mirror (Commutator)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UBR and UFL Yellow-up; matching diagonal top colors on UFR and UBL.",
+                  "algorithm": "R' U2 R' D' R U2 R' D R2",
+                  "moves": ["R'", "U2", "R'", "D'", "R", "U2", "R'", "D", "R2"],
+                  "move_count": 9
+                },
+                {
+                  "id": "coll_l_3",
+                  "group": "L",
+                  "name": "L3: Front Bar (Commutator)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UBL and UFR Yellow-up; UFL yellow faces Front, UBR yellow faces Right; matching diagonal top colors on UFL and UBR.",
+                  "algorithm": "R U2 R D R' U2 R D' R2",
+                  "moves": ["R", "U2", "R", "D", "R'", "U2", "R", "D'", "R2"],
+                  "move_count": 9
+                },
+                {
+                  "id": "coll_l_4",
+                  "group": "L",
+                  "name": "L4: Right Bar (Wide Bowtie)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UBR and UFL Yellow-up; UFR yellow faces Front, UBL yellow faces Left. Fast 8-move wide-r trigger.",
+                  "algorithm": "F' r U R' U' r' F R",
+                  "moves": ["F'", "r", "U", "R'", "U'", "r'", "F", "R"],
+                  "move_count": 8
+                },
+                {
+                  "id": "coll_l_5",
+                  "group": "L",
+                  "name": "L5: Left Bar (Wide Mirror)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UBL and UFR Yellow-up; UFL yellow faces Front, UBR yellow faces Right. Fast 8-move inverse of L4.",
+                  "algorithm": "F R' F' r U R U' r'",
+                  "moves": ["F", "R'", "F'", "r", "U", "R", "U'", "r'"],
+                  "move_count": 8
+                },
+                {
+                  "id": "coll_l_6",
+                  "group": "L",
+                  "name": "L6: Diagonal (Wide Sledge)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UBL and UFR Yellow-up; UFL yellow faces Front, UBR yellow faces Right; opposite colors on UFL-top and UBR-top.",
+                  "algorithm": "r U2 R2 F R F' R U2 r'",
+                  "moves": ["r", "U2", "R2", "F", "R", "F'", "R", "U2", "r'"],
+                  "move_count": 9
+                }
+              ]
+            },
+            {
+              "set_id": "coll_set_s",
+              "set_name": "Sune Set (6 Cases)",
+              "cases": [
+                {
+                  "id": "coll_s_1",
+                  "group": "Sune",
+                  "name": "S1: Classic Sune (2-Gen)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UFL Yellow-up, UFR yellow faces Front; matching colors on UFR-top and UFL-Front.",
+                  "algorithm": "R U R' U R U2 R'",
+                  "moves": ["R", "U", "R'", "U", "R", "U2", "R'"],
+                  "move_count": 7
+                },
+                {
+                  "id": "coll_s_2",
+                  "group": "Sune",
+                  "name": "S2: Niklas (7-Move)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UFL Yellow-up, UFR yellow faces Front; matching colors on UBL-top and UFR-Right with opposite UBR-top.",
+                  "algorithm": "R U' L' U R' U' L",
+                  "moves": ["R", "U'", "L'", "U", "R'", "U'", "L"],
+                  "move_count": 7
+                },
+                {
+                  "id": "coll_s_3",
+                  "group": "Sune",
+                  "name": "S3: Opposite (Commutator)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UFL Yellow-up, UFR yellow faces Front; opposite colors on UBL-top and UFR-Right.",
+                  "algorithm": "R U R' U R U' R D R' U' R D' R2",
+                  "moves": ["R", "U", "R'", "U", "R", "U'", "R", "D", "R'", "U'", "R", "D'", "R2"],
+                  "move_count": 13
+                },
+                {
+                  "id": "coll_s_4",
+                  "group": "Sune",
+                  "name": "S4: Forward Slash",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UFL Yellow-up, UFR yellow faces Front; matching colors on UBL-top and UFR-Right with adjacent UBR-top.",
+                  "algorithm": "R U R' F' R U R' U R U2 R' F R U' R'",
+                  "moves": ["R", "U", "R'", "F'", "R", "U", "R'", "U", "R", "U2", "R'", "F", "R", "U'", "R'"],
+                  "move_count": 15
+                },
+                {
+                  "id": "coll_s_5",
+                  "group": "Sune",
+                  "name": "S5: Back Slash (R/U/L)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UFL Yellow-up, UFR yellow faces Front; matching colors on UFL-Front and UFR-Right. Pure <R, U, L>.",
+                  "algorithm": "L' R U R' U' L U2 R U2 R'",
+                  "moves": ["L'", "R", "U", "R'", "U'", "L", "U2", "R", "U2", "R'"],
+                  "move_count": 10
+                },
+                {
+                  "id": "coll_s_6",
+                  "group": "Sune",
+                  "name": "S6: Columns (R/U/L)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UBR Yellow-up, UBL yellow faces Back; fast 10-move pure <R, U, L> Sune COLL.",
+                  "algorithm": "L' U2 L U2 R U' L' U L R'",
+                  "moves": ["L'", "U2", "L", "U2", "R", "U'", "L'", "U", "L", "R'"],
+                  "move_count": 10
+                }
+              ]
+            },
+            {
+              "set_id": "coll_set_as",
+              "set_name": "Anti-Sune Set (6 Cases)",
+              "cases": [
+                {
+                  "id": "coll_as_1",
+                  "group": "Anti-Sune",
+                  "name": "AS1: Classic Anti-Sune (2-Gen)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UBR Yellow-up, UFR yellow faces Right; classic 7-move Anti-Sune corner solve.",
+                  "algorithm": "R U2 R' U' R U' R'",
+                  "moves": ["R", "U2", "R'", "U'", "R", "U'", "R'"],
+                  "move_count": 7
+                },
+                {
+                  "id": "coll_as_2",
+                  "group": "Anti-Sune",
+                  "name": "AS2: Left Niklas (7-Move)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UFR Yellow-up, UFL yellow faces Front; mirror 7-move Niklas corner cycle.",
+                  "algorithm": "L' U R U' L U R'",
+                  "moves": ["L'", "U", "R", "U'", "L", "U", "R'"],
+                  "move_count": 7
+                },
+                {
+                  "id": "coll_as_3",
+                  "group": "Anti-Sune",
+                  "name": "AS3: Opposite (Commutator)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UFR Yellow-up, UFL yellow faces Front; inverse commutator of S3.",
+                  "algorithm": "R2 D R' U R D' R' U R' U' R U' R'",
+                  "moves": ["R2", "D", "R'", "U", "R", "D'", "R'", "U", "R'", "U'", "R", "U'", "R'"],
+                  "move_count": 13
+                },
+                {
+                  "id": "coll_as_4",
+                  "group": "Anti-Sune",
+                  "name": "AS4: Forward Slash",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UFR Yellow-up, UFL yellow faces Front; left-hand mirror of S4 (no B moves).",
+                  "algorithm": "L' U' L F L' U' L U' L' U2 L F' L' U L",
+                  "moves": ["L'", "U'", "L", "F", "L'", "U'", "L", "U'", "L'", "U2", "L", "F'", "L'", "U", "L"],
+                  "move_count": 15
+                },
+                {
+                  "id": "coll_as_5",
+                  "group": "Anti-Sune",
+                  "name": "AS5: Back Slash (R/U/L)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UFL Yellow-up, UFR yellow faces Right; fast 10-move pure <R, U, L> Anti-Sune COLL.",
+                  "algorithm": "R U2 R' U2 L' U R U' R' L",
+                  "moves": ["R", "U2", "R'", "U2", "L'", "U", "R", "U'", "R'", "L"],
+                  "move_count": 10
+                },
+                {
+                  "id": "coll_as_6",
+                  "group": "Anti-Sune",
+                  "name": "AS6: Columns (R/U/L)",
+                  "cube_orientation": "yellow-top",
+                  "condition": "UFR Yellow-up, UFL yellow faces Front; mirror of S5 using pure <R, U, L>.",
+                  "algorithm": "R L' U' L U R' U2 L' U2 L",
+                  "moves": ["R", "L'", "U'", "L", "U", "R'", "U2", "L'", "U2", "L"],
+                  "move_count": 10
+                }
               ]
             }
           ]
         },
         {
-          "subphase_name": "EPLL (Edge Permutation of Last Layer - 4 Cases)",
-          "description": "After COLL solves corners, only the top edges need to be cycled.",
+          "subphase_id": "zz_epll",
+          "subphase_name": "Subphase 3B: EPLL — Edge Permutation of Last Layer (4 Cases)",
+          "description": "After COLL solves all 4 corners while preserving the Yellow Cross, finish the cube with one of 4 fast edge-only algorithms.",
           "algorithms": [
-            { "id": "epll_ua", "name": "Ua Perm", "algorithm": "R U' R U R U R U' R' U' R2", "moves": ["R", "U'", "R", "U", "R", "U", "R", "U'", "R'", "U'", "R2"] },
-            { "id": "epll_ub", "name": "Ub Perm", "algorithm": "R2 U R U R' U' R' U' R' U R'", "moves": ["R2", "U", "R", "U", "R'", "U'", "R'", "U'", "R'", "U", "R'"] },
-            { "id": "epll_h", "name": "H Perm", "algorithm": "M2 U M2 U2 M2 U M2", "moves": ["M2", "U", "M2", "U2", "M2", "U", "M2"] },
-            { "id": "epll_z", "name": "Z Perm", "algorithm": "M' U M2 U M2 U M' U2 M2", "moves": ["M'", "U", "M2", "U", "M2", "U", "M'", "U2", "M2"] }
+            {
+              "case_id": "epll_ua",
+              "name": "Ua Perm (3-Edge Counter-Clockwise)",
+              "cube_orientation": "yellow-top",
+              "condition": "Solved 3-sticker bar at Back; remaining 3 edges cycle counter-clockwise (F → R → L).",
+              "algorithm": "R U' R U R U R U' R' U' R2",
+              "moves": ["R", "U'", "R", "U", "R", "U", "R", "U'", "R'", "U'", "R2"],
+              "move_count": 11
+            },
+            {
+              "case_id": "epll_ub",
+              "name": "Ub Perm (3-Edge Clockwise)",
+              "cube_orientation": "yellow-top",
+              "condition": "Solved 3-sticker bar at Back; remaining 3 edges cycle clockwise (F → L → R).",
+              "algorithm": "R2 U R U R' U' R' U' R' U R'",
+              "moves": ["R2", "U", "R", "U", "R'", "U'", "R'", "U'", "R'", "U", "R'"],
+              "move_count": 11
+            },
+            {
+              "case_id": "epll_h",
+              "name": "H Perm (Opposite Edge Swap)",
+              "cube_orientation": "yellow-top",
+              "condition": "No solved bar; opposite edges swap across the center (F ↔ B and L ↔ R).",
+              "algorithm": "M2 U M2 U2 M2 U M2",
+              "moves": ["M2", "U", "M2", "U2", "M2", "U", "M2"],
+              "move_count": 7
+            },
+            {
+              "case_id": "epll_z",
+              "name": "Z Perm (Adjacent Edge Swap)",
+              "cube_orientation": "yellow-top",
+              "condition": "No solved bar; adjacent edges swap in pairs (F ↔ L and R ↔ B) with zero AUF drift.",
+              "algorithm": "M' U M2 U M2 U M' U2 M2 U'",
+              "moves": ["M'", "U", "M2", "U", "M2", "U", "M'", "U2", "M2", "U'"],
+              "move_count": 10
+            }
           ]
         }
       ]
     }
-  ]
+  ],
+  "example_solve": {
+    "id": "zz-example-solve",
+    "title": "ZZ Method Master Example Solve (3-Phase Walkthrough)",
+    "cube_orientation": "yellow-top",
+    "scramble_strategy": "z2_plus_inverse_of_all_phases",
+    "total_moves": 42,
+    "phases": [
+      {
+        "phase_number": 1,
+        "title": "Phase 1: EOline (Orient All 12 Edges + DF/DB Line)",
+        "orientation_label": "Yellow on top • Green on Front",
+        "explanation": "All 8 bad edges are cleared in 5 moves: flip the Front 4 (F), shift line edges into place (R' U'), flip the Back 4 (B), and align the DF/DB line with D2. Every edge on the cube is now oriented!",
+        "tip": "Once EOline is done, you never need F, B, D moves or cube rotations for the entire First Two Layers.",
+        "moves": "F R' U' B D2"
+      },
+      {
+        "phase_number": 2,
+        "title": "Phase 2: Rotationless ZZF2L (Pure <R, U, L>)",
+        "orientation_label": "Yellow on top • Pure <R, U, L> Moves Only",
+        "explanation": "Build the Left 1x2x3 block (L2 for DL, U L U' L' for BL, U' L' U L for FL), then build the Right 1x2x3 block (R2 for DR, U' R' U R for BR, U R U' R' for FR). Notice the Yellow Cross is automatically solved when F2L finishes!",
+        "tip": "Zero cube rotations and zero F/B/D moves—pure <R, U, L> turning keeps your Yellow Cross pre-solved.",
+        "moves": "L2 U L U' L' U' L' U L R2 U' R' U R U R U' R'"
+      },
+      {
+        "phase_number": 3,
+        "title": "Phase 3: Last Layer (COLL T3 → EPLL Ua)",
+        "orientation_label": "Yellow on top • Yellow Cross Preserved",
+        "explanation": "With the Yellow Cross already formed, execute COLL T3 (r U R' U' r' F R F') to solve all 4 top corners without flipping any edges, then finish the last 3 edges with Ua-Perm (R U' R U R U R U' R' U' R2)!",
+        "tip": "COLL always preserves the Yellow Cross, guaranteeing one of just 4 fast EPLL cases (or an EPLL skip).",
+        "moves": "r U R' U' r' F R F' R U' R U R U R U' R' U' R2"
+      }
+    ]
+  }
 }

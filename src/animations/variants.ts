@@ -27,42 +27,36 @@ export const EASINGS = {
 
 /**
  * Page route transition variants.
- * Respects prefers-reduced-motion by suppressing blur, scale, and translation vectors.
+ * GPU-composited transform + opacity only (no filter blur rasterization).
  */
 export const getPageVariants = (reducedMotion: boolean): Variants => {
   if (reducedMotion) {
     return {
       initial: { opacity: 0 },
-      enter: { opacity: 1, transition: { duration: 0.25, ease: 'linear' } },
-      exit: { opacity: 0, transition: { duration: 0.2, ease: 'linear' } }
+      enter: { opacity: 1, transition: { duration: 0.15, ease: 'linear' } },
+      exit: { opacity: 0, transition: { duration: 0.12, ease: 'linear' } }
     };
   }
 
   return {
     initial: { 
       opacity: 0, 
-      y: 10, 
-      filter: 'blur(8px)',
-      scale: 0.98
+      y: 8
     },
     enter: { 
       opacity: 1, 
-      y: 0, 
-      filter: 'blur(0px)',
-      scale: 1,
+      y: 0,
       transition: {
-        duration: 0.45,
-        ease: EASINGS.premium
+        duration: 0.18,
+        ease: 'easeOut'
       }
     },
     exit: { 
       opacity: 0, 
-      y: -10, 
-      filter: 'blur(8px)',
-      scale: 0.98,
+      y: -6,
       transition: {
-        duration: 0.3,
-        ease: EASINGS.premium
+        duration: 0.14,
+        ease: 'easeOut'
       }
     }
   };
@@ -70,7 +64,7 @@ export const getPageVariants = (reducedMotion: boolean): Variants => {
 
 /**
  * Slide-up animations for components/widgets.
- * Automatically strips displacement, filter, and spring bounces when reduced motion is preferred.
+ * GPU-composited transform + opacity only.
  */
 export const getSlideUpVariants = (reducedMotion: boolean, yOffset = 20): Variants => {
   if (reducedMotion) {
@@ -78,7 +72,7 @@ export const getSlideUpVariants = (reducedMotion: boolean, yOffset = 20): Varian
       hidden: { opacity: 0 },
       visible: { 
         opacity: 1, 
-        transition: { duration: 0.25, ease: EASINGS.out } 
+        transition: { duration: 0.2, ease: EASINGS.out } 
       }
     };
   }
@@ -86,13 +80,11 @@ export const getSlideUpVariants = (reducedMotion: boolean, yOffset = 20): Varian
   return {
     hidden: { 
       opacity: 0, 
-      y: yOffset,
-      filter: 'blur(4px)'
+      y: yOffset
     },
     visible: { 
       opacity: 1, 
       y: 0,
-      filter: 'blur(0px)',
       transition: SPRINGS.fluid
     }
   };
@@ -100,7 +92,7 @@ export const getSlideUpVariants = (reducedMotion: boolean, yOffset = 20): Varian
 
 /**
  * Scale-up animations for cards and dialogs.
- * Strips scale/displacement/blur when reduced motion is preferred.
+ * GPU-composited transform + opacity only.
  */
 export const getScaleUpVariants = (reducedMotion: boolean, scaleStart = 0.95): Variants => {
   if (reducedMotion) {
@@ -108,7 +100,7 @@ export const getScaleUpVariants = (reducedMotion: boolean, scaleStart = 0.95): V
       hidden: { opacity: 0 },
       visible: { 
         opacity: 1, 
-        transition: { duration: 0.25, ease: EASINGS.out } 
+        transition: { duration: 0.2, ease: EASINGS.out } 
       }
     };
   }
@@ -117,14 +109,12 @@ export const getScaleUpVariants = (reducedMotion: boolean, scaleStart = 0.95): V
     hidden: { 
       opacity: 0, 
       scale: scaleStart,
-      y: 12,
-      filter: 'blur(4px)'
+      y: 12
     },
     visible: { 
       opacity: 1, 
       scale: 1,
       y: 0,
-      filter: 'blur(0px)',
       transition: SPRINGS.crisp
     }
   };
@@ -173,7 +163,7 @@ export const getFloatVariants = (reducedMotion: boolean, yAmplitude = 6): Varian
 
 /**
  * Reusable Scroll Reveal direction-aware variants.
- * Stagger reveals with translations that gracefully fold to pure fades when reduced motion is active.
+ * GPU-composited transform + opacity only.
  */
 export const getRevealVariants = (reducedMotion: boolean): Variants => {
   if (reducedMotion) {
@@ -181,7 +171,7 @@ export const getRevealVariants = (reducedMotion: boolean): Variants => {
       hidden: { opacity: 0 },
       visible: {
         opacity: 1,
-        transition: { duration: 0.3, ease: EASINGS.out }
+        transition: { duration: 0.25, ease: EASINGS.out }
       }
     };
   }
@@ -189,15 +179,13 @@ export const getRevealVariants = (reducedMotion: boolean): Variants => {
   return {
     hidden: (direction: 'up' | 'down' | 'left' | 'right' = 'up') => ({
       opacity: 0,
-      y: direction === 'up' ? 30 : direction === 'down' ? -30 : 0,
-      x: direction === 'left' ? 30 : direction === 'right' ? -30 : 0,
-      filter: 'blur(6px)'
+      y: direction === 'up' ? 24 : direction === 'down' ? -24 : 0,
+      x: direction === 'left' ? 24 : direction === 'right' ? -24 : 0
     }),
     visible: {
       opacity: 1,
       y: 0,
       x: 0,
-      filter: 'blur(0px)',
       transition: SPRINGS.fluid
     }
   };
@@ -209,15 +197,13 @@ export const pageVariants = getPageVariants(false);
 export const revealVariants = {
   hidden: (direction: 'up' | 'down' | 'left' | 'right' = 'up') => ({
     opacity: 0,
-    y: direction === 'up' ? 30 : direction === 'down' ? -30 : 0,
-    x: direction === 'left' ? 30 : direction === 'right' ? -30 : 0,
-    filter: 'blur(6px)'
+    y: direction === 'up' ? 24 : direction === 'down' ? -24 : 0,
+    x: direction === 'left' ? 24 : direction === 'right' ? -24 : 0
   }),
   visible: {
     opacity: 1,
     y: 0,
     x: 0,
-    filter: 'blur(0px)',
     transition: SPRINGS.fluid
   }
 };

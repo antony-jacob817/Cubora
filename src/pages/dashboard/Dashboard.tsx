@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, Fragment, useMemo } from 'react';
+import { API_BASE_URL } from '@/utils/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    Flame, Timer, BrainCircuit, Target, ChevronDown,
-    ChevronRight, Activity, ScanLine, History, CheckCircle2, CalendarDays
+    Flame, Timer, Target, ChevronDown, ArrowRight,
+    ChevronRight, Activity, ScanLine, History, CheckCircle2, CalendarDays,
+    Brain
 } from 'lucide-react';
 import {
     AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceDot
@@ -10,6 +12,8 @@ import {
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import { useLearningProgress } from '@/hooks/useLearningProgress';
+import { analyzeCubingProfile, formatSec } from '@/services/coachingEngine';
 import { formatTime } from '@/utils/cubing';
 import { useNavigate } from 'react-router-dom';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
@@ -173,15 +177,22 @@ export default function Dashboard() {
     const [solves, setSolves] = useState<any[]>([]);
     const [scans, setScans] = useState<any[]>([]);
     const [expandedScanId, setExpandedScanId] = useState<string | null>(null);
+    const { completedLessons } = useLearningProgress();
+
+    const coachReport = useMemo(
+        () => analyzeCubingProfile({ solves, completedLessonIds: completedLessons }),
+        [solves, completedLessons]
+    );
+    const topDirective = coachReport.directives[0];
 
     useEffect(() => {
         const fetchData = async () => {
             try {
                 const headers = getAuthHeaders();
                 const [statsRes, solvesRes, scansRes] = await Promise.all([
-                    fetch('http://localhost:5000/api/solves/stats?sessionId=all', { headers }),
-                    fetch('http://localhost:5000/api/solves?sessionId=all', { headers }),
-                    fetch('http://localhost:5000/api/solver/history', { headers })
+                    fetch(`${API_BASE_URL}/solves/stats?sessionId=all`, { headers }),
+                    fetch(`${API_BASE_URL}/solves?sessionId=all`, { headers }),
+                    fetch(`${API_BASE_URL}/solver/history`, { headers })
                 ]);
                 const statsData = await statsRes.json();
                 const solvesData = await solvesRes.json();
@@ -558,13 +569,13 @@ export default function Dashboard() {
                 </div>
 
                 {/* --- HORIZONTAL METRICS ROW --- */}
-                <div className="flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none gap-3 sm:gap-6 w-full md:grid-cols-2 lg:grid-cols-4 md:pb-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                    <motion.div variants={itemVariants} className="glass-panel-interactive glass-scroll-safe p-3.5 sm:p-6 flex flex-col justify-between group hover:border-orange-500/40 min-h-[75px] sm:min-h-[140px] w-[80vw] md:w-auto shrink-0 snap-center md:snap-align-none" onClick={() => navigate('/practice')}>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 w-full">
+                    <motion.div variants={itemVariants} className="glass-panel-interactive glass-scroll-safe p-3.5 sm:p-6 flex flex-col justify-between group hover:border-orange-500/40 min-h-[96px] sm:min-h-[140px]" onClick={() => navigate('/practice')}>
                         <div className="flex justify-between items-center w-full">
                             <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-orange-500/20 text-orange-500 flex items-center justify-center shadow-[0_0_12px_rgba(249,115,22,0.15)] group-hover:scale-105 transition-transform duration-300">
                                 <Flame className="w-3.5 h-3.5 sm:w-5 h-5 animate-pulse" />
                             </div>
-                            <span className="text-[11px] font-mono font-bold text-orange-500 dark:text-orange-400 bg-orange-500/10 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full border border-orange-500/15">
+                            <span className="text-[11px] font-mono font-bold text-orange-500 dark:text-orange-400 bg-orange-500/10 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full border border-orange-500/15 whitespace-nowrap shrink-0">
                                 PB: {stats?.pb ? `${Number(stats.pb).toFixed(3)}s` : '--'}
                             </span>
                         </div>
@@ -574,13 +585,13 @@ export default function Dashboard() {
                         </div>
                     </motion.div>
 
-                    <motion.div variants={itemVariants} className="glass-panel-interactive glass-scroll-safe p-3.5 sm:p-6 flex flex-col justify-between group hover:border-primary/40 min-h-[75px] sm:min-h-[140px] w-[80vw] md:w-auto shrink-0 snap-center md:snap-align-none" onClick={() => navigate('/practice')}>
+                    <motion.div variants={itemVariants} className="glass-panel-interactive glass-scroll-safe p-3.5 sm:p-6 flex flex-col justify-between group hover:border-primary/40 min-h-[96px] sm:min-h-[140px]" onClick={() => navigate('/practice')}>
                         <div className="flex justify-between items-center w-full">
                             <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-primary/20 text-primary flex items-center justify-center shadow-[0_0_12px_rgba(59,130,246,0.15)] group-hover:scale-105 transition-transform duration-300">
                                 <Timer className="w-3.5 h-3.5 sm:w-5 h-5" />
                             </div>
-                            <span className="flex items-center text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full border border-emerald-500/15">
-                                Total Solves: {solves.filter(s => !s.isDeleted).length}
+                            <span className="flex items-center text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full border border-emerald-500/15 whitespace-nowrap shrink-0">
+                                {solves.filter(s => !s.isDeleted).length} Solves
                             </span>
                         </div>
                         <div className="mt-2 sm:mt-3 text-left">
@@ -592,7 +603,7 @@ export default function Dashboard() {
                         </div>
                     </motion.div>
 
-                    <motion.div variants={itemVariants} className="glass-panel-interactive glass-scroll-safe p-3.5 sm:p-6 flex flex-col justify-between lg:col-span-2 relative overflow-hidden group hover:border-secondary/40 transition-colors min-h-[75px] sm:min-h-[140px] w-[80vw] md:w-auto shrink-0 snap-center md:snap-align-none">
+                    <motion.div variants={itemVariants} className="glass-panel-interactive glass-scroll-safe p-3.5 sm:p-6 flex flex-col justify-between col-span-2 relative overflow-hidden group hover:border-secondary/40 transition-colors min-h-[96px] sm:min-h-[140px]">
                         <div className="absolute right-0 top-0 w-32 h-32 sm:w-64 sm:h-64 bg-gradient-to-br from-secondary/15 to-transparent blur-[30px] sm:blur-[60px] rounded-full pointer-events-none group-hover:scale-110 transition-all duration-700 z-0" />
                         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4 w-full h-full text-left">
                             <div className="min-w-0 flex-1">
@@ -632,26 +643,26 @@ export default function Dashboard() {
                                 <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">Performance Trend</h3>
                             </div>
                             
-                            <div className="flex items-center justify-between w-full">
+                            <div className="flex items-center justify-between gap-2 w-full">
                                 <div className="relative" ref={timeDropdownRef}>
                                     <button 
                                         onClick={() => setIsTimeDropdownOpen(!isTimeDropdownOpen)}
-                                        className={`glass-panel flex items-center justify-between gap-3 bg-slate-50 dark:bg-[#1C1E22] border rounded-2xl text-[16px] sm:text-sm font-semibold text-slate-700 dark:text-gray-300 pl-4 pr-3 py-2.5 outline-none transition-all min-h-[44px] min-w-[150px] shadow-sm ${
+                                        className={`glass-panel flex items-center justify-between gap-2 bg-slate-50 dark:bg-[#1C1E22] border rounded-xl text-xs font-semibold text-slate-700 dark:text-gray-300 px-3 py-1.5 h-8 outline-none transition-all min-w-[122px] shadow-sm whitespace-nowrap ${
                                             isTimeDropdownOpen ? "border-primary ring-1 ring-primary" : "border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20"
                                         }`}
                                     >
                                         {timeRange}
-                                        <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${isTimeDropdownOpen ? "rotate-180" : ""}`} />
+                                        <ChevronDown className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform duration-200 ${isTimeDropdownOpen ? "rotate-180" : ""}`} />
                                     </button>
                                     
-                                    <div className={`glass-panel absolute top-full mt-2 left-0 w-full min-w-[150px] bg-white dark:bg-[#1C1E22] border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl overflow-hidden z-50 transition-all duration-200 origin-top-left ${
+                                    <div className={`glass-panel absolute top-full mt-2 left-0 w-full min-w-[140px] bg-white dark:bg-[#1C1E22] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl overflow-hidden z-50 transition-all duration-200 origin-top-left ${
                                         isTimeDropdownOpen ? "opacity-100 scale-100 visible" : "opacity-0 scale-95 invisible pointer-events-none"
                                     }`}>
                                         {['Last 7 Days', 'Last 30 Days', 'All Time'].map((option) => (
                                             <button
                                                 key={option}
                                                 onClick={() => { setTimeRange(option); setIsTimeDropdownOpen(false); }}
-                                                className={`w-full text-left px-4 py-3 sm:py-2.5 text-[16px] sm:text-sm font-medium transition-colors ${
+                                                className={`w-full text-left px-3 py-2 text-xs font-medium transition-colors ${
                                                     timeRange === option ? "bg-primary/10 text-primary dark:text-blue-400" : "text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-white/5"
                                                 }`}
                                             >
@@ -664,7 +675,7 @@ export default function Dashboard() {
                                 <div className="relative shrink-0" ref={chartSessionDropdownRef}>
                                     <button 
                                         onClick={() => setIsChartSessionDropdownOpen(!isChartSessionDropdownOpen)}
-                                        className={`glass-panel flex items-center justify-between gap-1.5 sm:gap-3 bg-slate-50 dark:bg-[#1C1E22] border rounded-xl sm:rounded-2xl text-[12px] sm:text-sm font-semibold text-slate-700 dark:text-gray-300 pl-3 pr-2 sm:pl-4 sm:pr-3 py-2 sm:py-2.5 outline-none transition-all shadow-sm ${
+                                        className={`glass-panel flex items-center justify-between gap-2 bg-slate-50 dark:bg-[#1C1E22] border rounded-xl text-xs font-semibold text-slate-700 dark:text-gray-300 px-3 py-1.5 h-8 outline-none transition-all min-w-[122px] shadow-sm whitespace-nowrap ${
                                             isChartSessionDropdownOpen ? "border-primary ring-1 ring-primary" : "border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20"
                                         }`}
                                     >
@@ -706,24 +717,24 @@ export default function Dashboard() {
                             </div>
                         </div>
                         
-                        <div className="relative flex-1 w-full flex flex-col overflow-hidden">
+                        <div className="relative w-full h-[260px] sm:h-[300px] lg:flex-1 lg:min-h-[300px] overflow-hidden">
                             {!hasEnoughChartData ? (
-                                <div className="flex flex-col items-center justify-center flex-1 w-full h-full text-slate-500 dark:text-gray-500 gap-3 min-h-[240px]">
+                                <div className="flex flex-col items-center justify-center w-full h-full text-slate-500 dark:text-gray-500 gap-3">
                                     <Activity className="w-8 h-8 sm:w-10 sm:h-10 opacity-20 dark:opacity-40" />
                                     <p className="text-xs sm:text-sm font-medium">Minimum 2 solves required to show trend.</p>
                                 </div>
                             ) : (
                                 <>
-                                    {/* FIXED Y-AXIS OVERLAY */}
+                                    {/* FIXED Y-AXIS OVERLAY (matched height + identical XAxis slot height so 0 aligns pixel-for-pixel) */}
                                     <div 
-                                        className="absolute left-0 top-0 bottom-0 w-[40px] z-10 pointer-events-none bg-slate-50/30 dark:bg-[#181A1D]/30 backdrop-blur-sm border-r border-slate-200/10 dark:border-white/5 pr-1 pb-2 flex flex-col justify-between"
+                                        className="absolute left-0 top-0 bottom-0 w-[44px] z-10 pointer-events-none bg-slate-50/30 dark:bg-[#181A1D]/30 backdrop-blur-sm border-r border-slate-200/10 dark:border-white/5 pr-1"
                                         style={{ color: chartSession !== 'All Sessions' ? sessionColors[chartSession] : 'var(--primary)' }}
                                     >
                                         <ResponsiveContainer width="100%" height="100%">
-                                            <AreaChart data={performanceData} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
-                                                {/* ... (Keep your existing AreaChart code here) ... */}
-                                                <XAxis dataKey="date" hide />
+                                            <AreaChart data={performanceData} margin={{ top: 12, right: 0, left: 0, bottom: 0 }}>
+                                                <XAxis dataKey="date" tick={false} axisLine={false} tickLine={false} height={28} />
                                                 <YAxis 
+                                                    width={32}
                                                     stroke={isDarkMode ? '#4B5563' : '#94A3B8'} 
                                                     tick={{ fill: isDarkMode ? '#9CA3AF' : '#64748B', fontSize: 10, fontFamily: 'monospace' }} 
                                                     axisLine={false} 
@@ -744,7 +755,8 @@ export default function Dashboard() {
                                         </ResponsiveContainer>
                                     </div>
 
-                                    {/* SCROLLABLE CHART CONTAINER */}
+                                    {/* SCROLLABLE CHART CONTAINER (locked to exact same height as overlay so XAxis stays anchored at bottom) */}
+                                    <div className="w-full h-full pl-[44px] overflow-hidden">
                                     <div 
                                         ref={chartScrollRef}
                                         onScroll={handleChartScroll}
@@ -753,7 +765,7 @@ export default function Dashboard() {
                                         onMouseUp={handleChartMouseUp}
                                         onMouseMove={handleChartMouseMove}
                                         className={clsx(
-                                            "flex-1 min-w-0 w-full h-[240px] sm:h-[280px] mt-1 outline-none overflow-x-auto overflow-y-hidden pb-2 select-none",
+                                            "w-full h-full outline-none overflow-x-auto overflow-y-hidden select-none",
                                             "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
                                             isDraggingChart ? "cursor-grabbing" : "cursor-grab"
                                         )}
@@ -775,7 +787,7 @@ export default function Dashboard() {
                                             )}
                                         >
                                             <ResponsiveContainer width="100%" height="100%" minWidth={0} style={{ outline: 'none' }}>
-                                                <AreaChart style={{ outline: 'none' }} data={performanceData} margin={{ top: 10, right: 15, left: 40, bottom: 0 }}>
+                                                <AreaChart style={{ outline: 'none' }} data={performanceData} margin={{ top: 12, right: 16, left: 12, bottom: 0 }}>
                                                     {/* ... (Keep your existing AreaChart code here) ... */}
                                                     <defs>
                                                         {chartSession !== 'All Sessions' ? (
@@ -799,6 +811,7 @@ export default function Dashboard() {
                                                     <CartesianGrid strokeDasharray="4 4" stroke={isDarkMode ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)'} vertical={false} />
                                                     <XAxis 
                                                         dataKey="date" 
+                                                        height={28}
                                                         stroke={isDarkMode ? '#4B5563' : '#94A3B8'} 
                                                         tick={{ fill: isDarkMode ? '#9CA3AF' : '#64748B', fontSize: 10, fontFamily: 'monospace' }} 
                                                         axisLine={false} 
@@ -809,10 +822,10 @@ export default function Dashboard() {
                                                     <YAxis stroke="transparent" tick={false} axisLine={false} tickLine={false} width={0} domain={[0, 'auto']} />
                                                     <Tooltip cursor={false} content={<CustomTooltip />} />
                                                     {chartSession !== 'All Sessions' ? (
-                                                        <Area type="monotone" dataKey="time" name={chartSession} stroke="currentColor" strokeWidth={2.5} fillOpacity={1} fill="url(#dynamicColorTime)" animationDuration={1200} dot={{ r: 4, fill: 'currentColor', strokeWidth: 0 }} activeDot={{ r: 6, fill: 'currentColor', stroke: '#fff', strokeWidth: 2 }} />
+                                                        <Area type="monotone" dataKey="time" name={chartSession} stroke="currentColor" strokeWidth={2.5} fillOpacity={1} fill="url(#dynamicColorTime)" isAnimationActive={false} dot={{ r: 4, fill: 'currentColor', strokeWidth: 0 }} activeDot={{ r: 6, fill: 'currentColor', stroke: '#fff', strokeWidth: 2 }} />
                                                     ) : (
                                                         uniqueSessions.filter(s => s !== 'All Sessions').map((sessionName) => (
-                                                            <Area key={sessionName} type="monotone" dataKey={sessionName} name={sessionName} stroke={sessionColors[sessionName] || 'var(--primary)'} strokeWidth={2.5} fillOpacity={1} fill={`url(#gradient-${sessionName.replace(/\s+/g, '-')})`} animationDuration={1200} dot={{ r: 4, fill: sessionColors[sessionName] || 'var(--primary)', strokeWidth: 0 }} activeDot={{ r: 6, fill: sessionColors[sessionName] || 'var(--primary)', stroke: '#fff', strokeWidth: 2 }} />
+                                                            <Area key={sessionName} type="monotone" dataKey={sessionName} name={sessionName} stroke={sessionColors[sessionName] || 'var(--primary)'} strokeWidth={2.5} fillOpacity={1} fill={`url(#gradient-${sessionName.replace(/\s+/g, '-')})`} isAnimationActive={false} dot={{ r: 4, fill: sessionColors[sessionName] || 'var(--primary)', strokeWidth: 0 }} activeDot={{ r: 6, fill: sessionColors[sessionName] || 'var(--primary)', stroke: '#fff', strokeWidth: 2 }} />
                                                         ))
                                                     )}
                                                     {pbPoint && (
@@ -821,6 +834,7 @@ export default function Dashboard() {
                                                 </AreaChart>
                                             </ResponsiveContainer>
                                         </div>
+                                    </div>
                                     </div>
                                 </>
                             )}
@@ -912,29 +926,89 @@ export default function Dashboard() {
                             </div>
                         </motion.div>
 
-                        <motion.div variants={itemVariants} className="glass-panel p-5 sm:p-6 flex flex-col border-primary/20 bg-gradient-to-b from-primary/[0.02] to-transparent w-full text-left h-full">
-                            <div className="flex items-center gap-2.5 mb-5">
-                                <div className="w-8 h-8 rounded-lg bg-gradient-animated flex items-center justify-center shadow-[0_0_15px_rgba(59,130,246,0.3)] flex-shrink-0">
-                                    <BrainCircuit className="w-4 h-4 text-white" />
+                        <motion.div variants={itemVariants} className="glass-panel p-5 sm:p-6 flex flex-col theme-tint-border w-full text-left h-full">
+                            <div className="flex items-center justify-between gap-2 mb-4">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="w-8 h-8 rounded-lg theme-tint-bg border theme-tint-border flex items-center justify-center flex-shrink-0">
+                                        <Brain className="w-4 h-4 text-primary" />
+                                    </div>
+                                    <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white truncate">AI Coach</h3>
                                 </div>
-                                <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">AI Coach</h3>
+                                {topDirective && (
+                                    <span className={clsx(
+                                        'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider shrink-0 border',
+                                        topDirective.severity === 'critical'
+                                            ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30'
+                                            : topDirective.severity === 'high'
+                                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                                                : topDirective.severity === 'low'
+                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                                    : 'theme-tint-bg theme-tint-border text-slate-700 dark:text-gray-200'
+                                    )}>
+                                        {topDirective.severity === 'low' ? 'Optimal' : topDirective.severity}
+                                    </span>
+                                )}
                             </div>
 
-                            <div className="flex-1 flex flex-col gap-3.5 w-full">
-                                <div className="bg-white/40 dark:bg-white/5 border border-slate-100 dark:border-white/5 rounded-xl p-4 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer group" onClick={() => navigate('/coach')}>
-                                    <div className="text-xs sm:text-sm text-primary font-bold mb-1 transition-colors group-hover:text-slate-900 dark:group-hover:text-white">Lookahead Plateau Detected</div>
-                                    <p className="text-[11px] sm:text-xs text-slate-500 dark:text-gray-400 leading-relaxed">Your F2L transitions are averaging +1.2s. Focus on OLL algorithms 21-25 to reduce hesitation.</p>
-                                </div>
+                            <div className="flex-1 flex flex-col gap-3 w-full">
+                                {topDirective && (
+                                    <div className="bg-slate-50/80 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 rounded-xl p-4 space-y-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-xs sm:text-sm text-slate-900 dark:text-white font-bold leading-snug">
+                                                {topDirective.title}
+                                            </span>
+                                        </div>
+                                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-gray-300 leading-relaxed whitespace-normal">
+                                            {topDirective.summary}
+                                        </p>
+                                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                            <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full theme-tint-bg theme-tint-border text-slate-800 dark:text-white">
+                                                {topDirective.metricBadge}
+                                            </span>
+                                            {topDirective.recoverableMs && topDirective.recoverableMs >= 100 && !topDirective.metricBadge.toLowerCase().includes('save') && (
+                                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300">
+                                                    ~{formatSec(topDirective.recoverableMs)} recoverable
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
 
-                                <div className="bg-white/40 dark:bg-white/5 border border-slate-100 dark:border-white/5 rounded-xl p-4 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer group" onClick={() => navigate('/coach')}>
-                                    <div className="text-xs sm:text-sm text-tertiary font-bold mb-1 transition-colors group-hover:text-slate-900 dark:group-hover:text-white">Cross Optimization</div>
-                                    <p className="text-[11px] sm:text-xs text-slate-500 dark:text-gray-400 leading-relaxed">In 3 of your last 5 solves, your cross could have been completed in 6 moves instead of 8.</p>
+                                <div className="grid grid-cols-3 gap-2 text-center">
+                                    <div className="rounded-xl px-2 py-2 bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10">
+                                        <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500 dark:text-gray-400">Grade</div>
+                                        <div className="text-xs font-bold font-mono text-slate-900 dark:text-white mt-0.5">{coachReport.consistencyGrade}</div>
+                                    </div>
+                                    <div className="rounded-xl px-2 py-2 bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10">
+                                        <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500 dark:text-gray-400">CV%</div>
+                                        <div className="text-xs font-bold font-mono text-slate-900 dark:text-white mt-0.5">
+                                            {coachReport.validSolves >= 3 ? `${coachReport.cvPercent.toFixed(1)}%` : '--'}
+                                        </div>
+                                    </div>
+                                    <div className="rounded-xl px-2 py-2 bg-slate-50/70 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/10">
+                                        <div className="text-[9px] font-mono uppercase tracking-wider text-slate-500 dark:text-gray-400">Target</div>
+                                        <div className="text-xs font-bold font-mono text-slate-900 dark:text-white mt-0.5 truncate">{coachReport.nextBarrierLabel}</div>
+                                    </div>
                                 </div>
                             </div>
 
-                            <Button variant="glow" className="w-full mt-5 bg-primary/10 h-10 min-h-[40px] text-xs font-bold uppercase tracking-wider justify-center" onClick={() => navigate('/coach')}>
-                                View Analysis Hub
-                            </Button>
+                            <div className="flex flex-col gap-2 mt-4">
+                                <Button
+                                    variant="glow"
+                                    className="w-full h-10 min-h-[40px] text-xs font-bold uppercase tracking-wider justify-center gap-1.5"
+                                    onClick={() => navigate(topDirective?.targetRoute || '/practice')}
+                                >
+                                    <span>Start Targeted Drill</span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                </Button>
+                                <Button
+                                    variant="secondary"
+                                    className="w-full h-9 min-h-[36px] text-xs font-bold justify-center"
+                                    onClick={() => navigate('/coach')}
+                                >
+                                    Open Neural Coach
+                                </Button>
+                            </div>
                         </motion.div>
                     </div>
 
@@ -954,14 +1028,14 @@ export default function Dashboard() {
                             </button>
                         </div>
 
-                        <div className="w-full overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1">
-                            <table className="w-full text-left border-collapse min-w-[320px]">
+                        <div className="w-full overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                            <table className="w-full text-left border-collapse">
                                 <thead>
                                     <tr className="border-b border-slate-200 dark:border-white/10 text-[10px] font-bold text-slate-500 dark:text-gray-500 uppercase tracking-wider">
                                         <th className="pb-3 pl-2 sm:pl-4">Time</th>
                                         <th className="pb-3">Session</th>
                                         <th className="pb-3">Method</th>
-                                        <th className="pb-3">Penalty</th>
+                                        <th className="pb-3 hidden md:table-cell">Penalty</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -974,8 +1048,20 @@ export default function Dashboard() {
                                     ) : (
                                         solves.filter(s => !s.isDeleted).slice(0, 4).map((solve) => (
                                             <tr key={solve._id || solve.id} className="border-b border-slate-100 dark:border-white/5 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition-colors group">
-                                                <td className="py-3.5 pl-2 sm:pl-4 font-display font-bold text-slate-900 dark:text-white text-base sm:text-lg transition-colors group-hover:text-primary">
-                                                    {solve.penalty === '+2' ? formatTime(solve.timeMs + 2000) + '+' : formatTime(solve.timeMs)}
+                                                <td className="py-3.5 pl-2 sm:pl-4 font-display font-bold text-slate-900 dark:text-white text-base sm:text-lg transition-colors group-hover:text-primary whitespace-nowrap">
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        <span>{solve.penalty === '+2' ? formatTime(solve.timeMs + 2000) + '+' : formatTime(solve.timeMs)}</span>
+                                                        {(solve.penalty === '+2' || solve.penalty === 'DNF') && (
+                                                            <span className={clsx(
+                                                                "md:hidden text-[9px] px-1.5 py-0.5 rounded-full font-mono font-bold uppercase",
+                                                                solve.penalty === '+2'
+                                                                    ? "bg-yellow-500/15 text-yellow-600 dark:text-yellow-400 border border-yellow-500/20"
+                                                                    : "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/20"
+                                                            )}>
+                                                                {solve.penalty}
+                                                            </span>
+                                                        )}
+                                                    </span>
                                                 </td>
                                                 <td className="py-3.5 text-xs sm:text-sm text-slate-500 dark:text-gray-400 font-semibold">
                                                     <span className="inline-flex items-center gap-1.5 bg-slate-100 dark:bg-white/5 px-2 py-0.5 rounded-md border border-slate-200/50 dark:border-white/5 w-max">
@@ -983,13 +1069,13 @@ export default function Dashboard() {
                                                             className="w-2 h-2 rounded-full shrink-0" 
                                                             style={{ backgroundColor: sessionColors[solve.sessionId || 'Session 1'] }} 
                                                         />
-                                                        <span className="truncate max-w-[80px] sm:max-w-[120px]">
+                                                        <span className="truncate max-w-[78px] sm:max-w-[120px]">
                                                             {solve.sessionId || 'Session 1'}
                                                         </span>
                                                     </span>
                                                 </td>
-                                                <td className="py-3.5 text-xs sm:text-sm text-slate-700 dark:text-gray-300 font-medium">{solve.method || 'CFOP'}</td>
-                                                <td className="py-3.5">
+                                                <td className="py-3.5 text-xs sm:text-sm text-slate-700 dark:text-gray-300 font-medium whitespace-nowrap">{solve.method || 'CFOP'}</td>
+                                                <td className="py-3.5 hidden md:table-cell">
                                                     <span className={`text-[10px] sm:text-xs px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wide ${
                                                         solve.penalty === 'None' || !solve.penalty
                                                             ? 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-gray-400' 
@@ -1070,14 +1156,14 @@ export default function Dashboard() {
                                                                     transition={{ duration: 0.3, ease: "easeInOut" }}
                                                                     className="overflow-hidden w-full"
                                                                 >
-                                                                    <div className="p-4 flex items-center justify-start sm:justify-center gap-3 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full">
+                                                                    <div className="p-2.5 sm:p-4 grid grid-cols-6 gap-1.5 sm:flex sm:items-center sm:justify-center sm:gap-3 w-full">
                                                                         {['F', 'R', 'B', 'L', 'U', 'D'].map(faceId => (
-                                                                            <div key={faceId} className="flex flex-col items-center gap-1.5 shrink-0 bg-slate-100 dark:bg-white/5 p-2.5 rounded-xl border border-slate-200 dark:border-white/10">
-                                                                                <span className="text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest leading-none">{faceId}</span>
+                                                                            <div key={faceId} className="flex flex-col items-center gap-1 sm:gap-1.5 shrink-0 bg-slate-100 dark:bg-white/5 p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl border border-slate-200 dark:border-white/10">
+                                                                                <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest leading-none">{faceId}</span>
                                                                                 
-                                                                                <div className="grid grid-cols-3 bg-zinc-300 dark:bg-zinc-800 p-[3px] rounded-md w-fit shrink-0">
+                                                                                <div className="grid grid-cols-3 bg-zinc-300 dark:bg-zinc-800 p-[2px] sm:p-[3px] rounded-[4px] sm:rounded-md w-fit shrink-0">
                                                                                     {scan.cubeState[faceId].map((color: string, idx: number) => (
-                                                                                        <div key={idx} className={clsx("w-[10px] h-[10px] sm:w-[12px] sm:h-[12px] rounded-[3px] shadow-[0_1px_2px_rgba(0,0,0,0.1)] shrink-0 border border-zinc-300 dark:border-zinc-800", MINI_COLOR_MAP[color])} />
+                                                                                        <div key={idx} className={clsx("w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] sm:rounded-[3px] shadow-[0_1px_2px_rgba(0,0,0,0.1)] shrink-0 border border-zinc-300 dark:border-zinc-800", MINI_COLOR_MAP[color])} />
                                                                                     ))}
                                                                                 </div>
 

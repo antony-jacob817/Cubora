@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { API_BASE_URL as ROOT_API_URL } from '@/utils/api';
 
 export interface MasteredAlgorithm {
   algId: string;
@@ -18,7 +19,7 @@ export interface LearningProgressData {
   lastActiveLesson: string;
 }
 
-const API_BASE_URL = 'http://localhost:5000/api/learning';
+const API_BASE_URL = `${ROOT_API_URL}/learning`;
 
 export function useLearningProgress() {
   const { token, getAuthHeaders } = useAuth();
@@ -40,6 +41,11 @@ export function useLearningProgress() {
       const data = await res.json();
       if (data.success) {
         setProgress(data.data);
+        if (Array.isArray(data.newNotifications) && data.newNotifications.length > 0) {
+          window.dispatchEvent(new CustomEvent('cubora_notification_update', {
+            detail: { newNotifications: data.newNotifications }
+          }));
+        }
       } else {
         setError(data.error || 'Failed to fetch learning progress');
       }
@@ -80,6 +86,11 @@ export function useLearningProgress() {
       const data = await res.json();
       if (data.success) {
         setProgress(data.data);
+        if (Array.isArray(data.newNotifications) && data.newNotifications.length > 0) {
+          window.dispatchEvent(new CustomEvent('cubora_notification_update', {
+            detail: { newNotifications: data.newNotifications }
+          }));
+        }
       } else {
         setError(data.error || 'Failed to complete lesson');
       }
@@ -112,6 +123,11 @@ export function useLearningProgress() {
       const data = await res.json();
       if (data.success) {
         setProgress(data.data);
+        if (Array.isArray(data.newNotifications) && data.newNotifications.length > 0) {
+          window.dispatchEvent(new CustomEvent('cubora_notification_update', {
+            detail: { newNotifications: data.newNotifications }
+          }));
+        }
       } else {
         setError(data.error || 'Failed to unmark lesson');
       }
@@ -145,6 +161,11 @@ export function useLearningProgress() {
       const data = await res.json();
       if (data.success) {
         setProgress(data.data);
+        if (Array.isArray(data.newNotifications) && data.newNotifications.length > 0) {
+          window.dispatchEvent(new CustomEvent('cubora_notification_update', {
+            detail: { newNotifications: data.newNotifications }
+          }));
+        }
       } else {
         setError(data.error || 'Failed to update algorithm status');
       }
@@ -168,6 +189,11 @@ export function useLearningProgress() {
       const data = await res.json();
       if (data.success) {
         setProgress(data.data);
+        if (Array.isArray(data.newNotifications) && data.newNotifications.length > 0) {
+          window.dispatchEvent(new CustomEvent('cubora_notification_update', {
+            detail: { newNotifications: data.newNotifications }
+          }));
+        }
       } else {
         setError(data.error || 'Failed to update current path');
       }

@@ -12,10 +12,18 @@ dist
 dist-ssr
 *.local
 
-# Local environments
+# Local environments & secrets
 .env
 .env.*
 *.env
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
 
 # OS generated files (Windows equivalent to .DS_Store)
 Thumbs.db
@@ -47,4 +55,9 @@ coverage/
 
 # Cubing tutorial PDFs
 *.pdf
+
+# Local scratch & Python cache
+scratch/
+__pycache__/
+*.py[cod]
 

@@ -1,18 +1,49 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { API_BASE_URL } from '@/utils/api';
+import { flushSync } from 'react-dom';
 import { useAuth } from './AuthContext';
 
 export type Theme = 'light' | 'dark' | 'system';
 export type Accent = 'graphite' | 'blue' | 'purple' | 'matte-black';
 
+export interface ThemeTransitionOrigin {
+  x: number;
+  y: number;
+}
+
+interface ViewTransitionLike {
+  ready: Promise<void>;
+  finished: Promise<void>;
+}
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (updateCallback: () => void) => ViewTransitionLike;
+};
+
 interface ThemeContextType {
   theme: Theme;
-  setTheme: (theme: Theme) => void;
+  setTheme: (theme: Theme, origin?: ThemeTransitionOrigin) => void;
   isDarkMode: boolean;
   accent: Accent;
   setAccent: (accent: Accent) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+
+function applyRootThemeClass(isDark: boolean) {
+  const root = window.document.documentElement;
+  const body = window.document.body;
+
+  if (isDark) {
+    root.classList.add('dark');
+    body.classList.add('dark');
+    root.style.colorScheme = 'dark';
+  } else {
+    root.classList.remove('dark');
+    body.classList.remove('dark');
+    root.style.colorScheme = 'light';
+  }
+}
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { token, getAuthHeaders } = useAuth();
@@ -39,7 +70,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       let isMounted = true;
       const fetchBackendTheme = async () => {
         try {
-          const res = await fetch('http://localhost:5000/api/settings', {
+          const res = await fetch(`${API_BASE_URL}/settings`, {
             headers: getAuthHeaders(),
           });
           const data = await res.json();
@@ -66,15 +97,81 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [token]);
 
-  const setTheme = async (newTheme: Theme) => {
+  const isTransitioningRef = React.useRef<boolean>(false);
+
+  const setTheme = useCallback(async (newTheme: Theme, origin?: ThemeTransitionOrigin) => {
     hasUserToggledRef.current = true;
-    setThemeState(newTheme);
     localStorage.setItem('cubora_theme', newTheme);
+
+    const nextSystemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const nextIsDark = newTheme === 'system' ? nextSystemDark : newTheme === 'dark';
+    const currentIsDark = theme === 'system' ? systemDark : theme === 'dark';
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const vtDoc = document as ViewTransitionDocument;
+
+    if (
+      origin &&
+      nextIsDark !== currentIsDark &&
+      !prefersReducedMotion &&
+      !isTransitioningRef.current &&
+      typeof vtDoc.startViewTransition === 'function'
+    ) {
+      const root = window.document.documentElement;
+      const x = Math.max(0, Math.min(window.innerWidth, origin.x));
+      const y = Math.max(0, Math.min(window.innerHeight, origin.y));
+      const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
+
+      isTransitioningRef.current = true;
+      root.classList.add('theme-transitioning');
+
+      try {
+        const transition = vtDoc.startViewTransition(() => {
+          flushSync(() => {
+            setThemeState(newTheme);
+          });
+          applyRootThemeClass(nextIsDark);
+        });
+
+        transition.ready
+          .then(() => {
+            root.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${x}px ${y}px)`,
+                  `circle(${endRadius}px at ${x}px ${y}px)`
+                ]
+              },
+              {
+                duration: 1100,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                pseudoElement: '::view-transition-new(root)'
+              }
+            );
+          })
+          .catch(() => {});
+
+        transition.finished.finally(() => {
+          root.classList.remove('theme-transitioning');
+          isTransitioningRef.current = false;
+        });
+      } catch {
+        root.classList.remove('theme-transitioning');
+        isTransitioningRef.current = false;
+        setThemeState(newTheme);
+        applyRootThemeClass(nextIsDark);
+      }
+    } else {
+      setThemeState(newTheme);
+      applyRootThemeClass(nextIsDark);
+    }
 
     // If logged in, sync with backend settings asynchronously
     if (token) {
       try {
-        await fetch('http://localhost:5000/api/settings', {
+        await fetch(`${API_BASE_URL}/settings`, {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
@@ -86,30 +183,19 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.error('Failed to sync theme with backend:', err);
       }
     }
-  };
+  }, [theme, systemDark, token, getAuthHeaders]);
 
-  const setAccent = (newAccent: Accent) => {
+  const setAccent = useCallback((newAccent: Accent) => {
     setAccentState(newAccent);
     localStorage.setItem('themeAccent', newAccent);
-  };
+  }, []);
 
   // Derive isDarkMode instantly during render
   const isDarkMode = theme === 'system' ? systemDark : theme === 'dark';
 
   // Apply root dark/light classes on changes
   useEffect(() => {
-    const root = window.document.documentElement;
-    const body = window.document.body;
-
-    if (isDarkMode) {
-      root.classList.add('dark');
-      body.classList.add('dark');
-      root.style.colorScheme = 'dark';
-    } else {
-      root.classList.remove('dark');
-      body.classList.remove('dark');
-      root.style.colorScheme = 'light';
-    }
+    applyRootThemeClass(isDarkMode);
   }, [isDarkMode]);
 
   // Apply accent class to document element and update browser favicon dynamically
@@ -166,8 +252,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [theme]);
 
+  const contextValue = useMemo(
+    () => ({ theme, setTheme, isDarkMode, accent, setAccent }),
+    [theme, setTheme, isDarkMode, accent, setAccent]
+  );
+
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, isDarkMode, accent, setAccent }}>
+    <ThemeContext.Provider value={contextValue}>
       {children}
     </ThemeContext.Provider>
   );

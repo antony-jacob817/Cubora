@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Scan, BrainCircuit, Cuboid, Zap, 
@@ -11,23 +12,6 @@ import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { getSlideUpVariants, getStaggerContainer } from '@/animations/variants';
 
 // --- SECTIONS ---
-
-const TrustedBy = () => (
-  <section className="w-full py-8 sm:py-10 border-y border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.01]">
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center">
-      <p className="text-[10px] sm:text-sm font-medium text-slate-500 dark:text-gray-500 mb-4 sm:mb-6 uppercase tracking-widest">
-        Powered by Advanced Technologies
-      </p>
-      <div className="flex flex-wrap justify-center items-center gap-6 sm:gap-8 lg:gap-16 opacity-50 grayscale dark:opacity-30">
-        {['React', 'TensorFlow', 'OpenCV', 'Three.js', 'Vite'].map((tech) => (
-          <span key={tech} className="font-display font-bold text-base sm:text-xl text-slate-900 dark:text-white select-none">
-            {tech}
-          </span>
-        ))}
-      </div>
-    </div>
-  </section>
-);
 
 const FeaturesGrid = () => {
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -55,11 +39,11 @@ const FeaturesGrid = () => {
         initial="hidden" whileInView="visible" viewport={{ once: true }} variants={staggerContainer}
         className="-mx-4 sm:-mx-6 md:mx-0 relative z-10 -mb-20 md:mb-0"
       >
-        <div className="py-6 flex md:grid overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none gap-4 sm:gap-6 w-full md:grid-cols-2 lg:grid-cols-3 px-4 sm:px-6 md:p-0 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        <div className="py-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 w-full px-4 sm:px-6 md:p-0">
 
           {/* Feature 1: Scanner */}
-          <motion.div variants={fadeInUp} className="glass-panel glass-scroll-safe p-5 sm:p-8 group hover:border-primary/50 transition-colors duration-500 text-left w-[85vw] md:w-auto shrink-0 snap-center md:snap-align-none">
-            <div className="w-5 h-8 sm:w-12 sm:h-12 rounded-xl bg-primary/20 flex items-center justify-center mb-5 sm:mb-6 text-primary group-hover:scale-110 transition-transform">
+          <motion.div variants={fadeInUp} className="glass-panel glass-scroll-safe p-5 sm:p-8 group hover:border-primary/50 transition-colors duration-500 text-left">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-primary/20 flex items-center justify-center mb-5 sm:mb-6 text-primary group-hover:scale-110 transition-transform">
               <Scan className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mb-2 sm:mb-3">AI Vision Scanner</h3>
@@ -69,8 +53,8 @@ const FeaturesGrid = () => {
           </motion.div>
 
           {/* Feature 2: 3D Engine */}
-          <motion.div variants={fadeInUp} className="glass-panel glass-scroll-safe p-5 sm:p-8 group hover:border-tertiary/50 transition-colors duration-500 text-left w-[85vw] md:w-auto shrink-0 snap-center md:snap-align-none">
-            <div className="w-5 h-8 sm:w-12 sm:h-12 rounded-xl bg-tertiary/20 flex items-center justify-center mb-5 sm:mb-6 text-tertiary group-hover:scale-110 transition-transform">
+          <motion.div variants={fadeInUp} className="glass-panel glass-scroll-safe p-5 sm:p-8 group hover:border-tertiary/50 transition-colors duration-500 text-left">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-tertiary/20 flex items-center justify-center mb-5 sm:mb-6 text-tertiary group-hover:scale-110 transition-transform">
               <Cuboid className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mb-2 sm:mb-3">3D Solver Engine</h3>
@@ -80,8 +64,8 @@ const FeaturesGrid = () => {
           </motion.div>
 
           {/* Feature 3: Coach */}
-          <motion.div variants={fadeInUp} className="glass-panel glass-scroll-safe p-5 sm:p-8 group hover:border-secondary/50 transition-colors duration-500 text-left w-[85vw] md:w-auto shrink-0 snap-center md:snap-align-none">
-            <div className="w-5 h-8 sm:w-12 sm:h-12 rounded-xl bg-secondary/20 flex items-center justify-center mb-5 sm:mb-6 text-secondary group-hover:scale-110 transition-transform">
+          <motion.div variants={fadeInUp} className="glass-panel glass-scroll-safe p-5 sm:p-8 group hover:border-secondary/50 transition-colors duration-500 text-left sm:col-span-2 lg:col-span-1">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-secondary/20 flex items-center justify-center mb-5 sm:mb-6 text-secondary group-hover:scale-110 transition-transform">
               <BrainCircuit className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mb-2 sm:mb-3">AI Coach Insights</h3>
@@ -109,7 +93,7 @@ const SupportedMethods = () => {
   ];
 
   return (
-    <section className="section-container border-t border-slate-200 dark:border-white/5 pt-16 sm:pt-24 px-4 sm:px-6">
+    <section className="section-container border-t border-black/[0.08] dark:border-white/[0.06] pt-16 sm:pt-24 px-4 sm:px-6">
       <motion.div initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeInUp} className="text-center mb-10 sm:mb-16">
         <h2 className="font-display text-2xl sm:text-4xl font-bold text-slate-900 dark:text-white mb-3 sm:mb-4 tracking-tight">
           Master Any Methodology
@@ -143,7 +127,7 @@ const Pricing = () => {
   const fadeInUp = getSlideUpVariants(prefersReducedMotion, 30);
 
   return (
-    <section id="pricing" className="section-container border-t border-slate-200 dark:border-white/5 pt-16 sm:pt-24 px-4 sm:px-6 relative overflow-hidden">
+    <section id="pricing" className="section-container border-t border-black/[0.08] dark:border-white/[0.06] pt-16 sm:pt-24 px-4 sm:px-6 relative overflow-x-clip">
       {/* Cinematic background glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-[320px] sm:max-w-[600px] h-[240px] sm:h-[400px] bg-secondary/15 blur-[80px] sm:blur-[120px] rounded-full pointer-events-none" />
       
@@ -186,6 +170,15 @@ const Pricing = () => {
 };
 
 const FAQ = () => {
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [openIndices, setOpenIndices] = useState<number[]>([]);
+
+  const toggleFaq = (idx: number) => {
+    setOpenIndices((prev) =>
+      prev.includes(idx) ? prev.filter((item) => item !== idx) : [...prev, idx]
+    );
+  };
+
   const faqs = [
     { q: "How accurate is the AI scanner?", a: "Our computer vision engine is 99.8% accurate across standard lighting conditions, automatically calibrating white balance to detect ambiguous colors." },
     { q: "Does it work with non-standard cubes?", a: "Currently, Cubora is optimized for standard 3x3 speedcubes. Support for 2x2, 4x4, Megaminx, etc. is on the roadmap." },
@@ -193,22 +186,49 @@ const FAQ = () => {
   ];
 
   return (
-    <section id="faq" className="section-container py-16 sm:py-24 px-4 sm:px-6">
+    <section id="faq" className="section-container border-t border-black/[0.08] dark:border-white/[0.06] py-16 sm:py-24 px-4 sm:px-6 bg-background">
       <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white text-center mb-8 sm:mb-12 tracking-tight">
         Frequently Asked Questions
       </h2>
       <div className="max-w-3xl mx-auto space-y-3 sm:space-y-4">
-        {faqs.map((faq, i) => (
-          <details key={i} className="glass-panel p-5 sm:p-6 group cursor-pointer [&_summary::-webkit-details-marker]:hidden text-left">
-            <summary className="flex items-center justify-between font-semibold text-sm sm:text-lg text-slate-900 dark:text-white gap-4 selection:bg-transparent">
-              {faq.q}
-              <ChevronDown className="w-4 h-4 sm:w-5 h-5 transition-transform duration-300 group-open:rotate-180 text-slate-500 dark:text-gray-400 flex-shrink-0" />
-            </summary>
-            <p className="mt-3 sm:mt-4 text-xs sm:text-sm text-slate-600 dark:text-gray-400 leading-relaxed">
-              {faq.a}
-            </p>
-          </details>
-        ))}
+        {faqs.map((faq, i) => {
+          const isOpen = openIndices.includes(i);
+          const panelId = `faq-panel-${i}`;
+          return (
+            <div
+              key={i}
+              className="glass-panel text-left overflow-visible transition-colors duration-300"
+            >
+              <button
+                type="button"
+                onClick={() => toggleFaq(i)}
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                className="w-full p-5 sm:p-6 flex items-center justify-between gap-4 text-left font-semibold text-sm sm:text-lg text-slate-900 dark:text-white cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-2xl"
+              >
+                <span>{faq.q}</span>
+                <ChevronDown
+                  className={`w-4 h-4 sm:w-5 sm:h-5 text-slate-500 dark:text-gray-400 flex-shrink-0 ${
+                    prefersReducedMotion ? '' : 'transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]'
+                  } ${isOpen ? 'rotate-180 text-primary' : ''}`}
+                />
+              </button>
+              <div
+                id={panelId}
+                role="region"
+                className={`grid ${
+                  prefersReducedMotion ? '' : 'transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]'
+                } ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+              >
+                <div className="overflow-hidden min-h-0">
+                  <p className="px-5 sm:px-6 pb-5 sm:pb-6 pt-0 text-xs sm:text-sm text-slate-600 dark:text-gray-400 leading-relaxed">
+                    {faq.a}
+                  </p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -223,29 +243,38 @@ const CTA = ({ navigate }: CTAProps) => {
   const fadeInUp = getSlideUpVariants(prefersReducedMotion, 30);
 
   return (
-    <section className="relative w-full py-20 sm:py-32 overflow-hidden border-t border-slate-200 dark:border-white/5 px-4 sm:px-6">
-      <div className="absolute inset-0 bg-gradient-animated opacity-5 sm:opacity-10 pointer-events-none" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl h-[280px] sm:h-[400px] bg-primary/20 blur-[100px] sm:blur-[150px] rounded-full pointer-events-none" />
-      
-      <div className="relative z-10 max-w-4xl mx-auto text-center flex flex-col items-center">
-        <motion.h2 
-          initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeInUp}
-          className="font-display text-3xl sm:text-5xl md:text-6xl font-bold text-slate-900 dark:text-white mb-4 sm:mb-6 tracking-tight"
-        >
-          Ready to solve smarter?
-        </motion.h2>
-        <motion.p 
-          initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeInUp}
-          className="text-xs sm:text-base md:text-lg lg:text-xl text-slate-600 dark:text-gray-300 mb-8 sm:mb-10 max-w-xl leading-relaxed"
-        >
-          Join thousands of cubers improving their times with AI precision. No credit card required to start.
-        </motion.p>
-        <div className="w-full sm:w-auto px-4 sm:px-0">
-          <Magnetic pullFactor={0.15}>
-            <Button variant="glow" size="lg" className="w-full sm:w-auto min-h-[44px] justify-center text-sm font-bold tracking-wide" onClick={() => navigate('/dashboard')}>
-              Start Solving Free
-            </Button>
-          </Magnetic>
+    <section className="relative w-full py-16 sm:py-24 border-t border-black/[0.08] dark:border-white/[0.06] bg-background px-4 sm:px-6">
+      <div className="max-w-5xl mx-auto">
+        <div className="glass-panel rounded-3xl overflow-visible relative py-14 sm:py-20 px-6 sm:px-12 border border-black/[0.08] dark:border-white/[0.06] text-center flex flex-col items-center">
+          <div className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden" aria-hidden="true">
+            <div className="absolute inset-0 bg-gradient-animated opacity-[0.04] dark:opacity-[0.07]" />
+            <div
+              className="absolute -top-24 left-1/2 -translate-x-1/2 w-full max-w-2xl h-[260px] rounded-full blur-[90px] sm:blur-[120px] opacity-60"
+              style={{ background: 'radial-gradient(circle, var(--accent-glow-intense, var(--primary)) 0%, transparent 70%)' }}
+            />
+          </div>
+
+          <div className="relative z-10 max-w-3xl mx-auto flex flex-col items-center">
+            <motion.h2 
+              initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeInUp}
+              className="font-display text-3xl sm:text-5xl md:text-6xl font-bold text-slate-900 dark:text-white mb-4 sm:mb-6 tracking-tight"
+            >
+              Ready to solve smarter?
+            </motion.h2>
+            <motion.p 
+              initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeInUp}
+              className="text-xs sm:text-base md:text-lg lg:text-xl text-slate-600 dark:text-gray-300 mb-8 sm:mb-10 max-w-xl leading-relaxed"
+            >
+              Join thousands of cubers improving their times with AI precision. No credit card required to start.
+            </motion.p>
+            <div className="w-full sm:w-auto px-2 sm:px-0">
+              <Magnetic pullFactor={0.15}>
+                <Button variant="glow" size="lg" className="w-full sm:w-auto min-h-[44px] justify-center text-sm font-bold tracking-wide" onClick={() => navigate('/dashboard')}>
+                  Start Solving Free
+                </Button>
+              </Magnetic>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -273,11 +302,10 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background relative selection:bg-primary/30 selection:text-white overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-background relative selection:bg-primary/30 selection:text-white overflow-x-clip">
       
       <main className="w-full">
         <Hero />
-        <TrustedBy />
         <FeaturesGrid />
         <SupportedMethods />
         <Pricing />
@@ -286,7 +314,7 @@ export default function LandingPage() {
       </main>
       
       {/* Minimal Footer */}
-      <footer className="w-full py-8 border-t border-slate-200 dark:border-white/5 text-center bg-slate-100 dark:bg-[#050A14] px-4">
+      <footer className="w-full py-10 border-t border-black/[0.08] dark:border-white/[0.06] text-center bg-background px-4">
         <div className="flex items-center justify-center gap-2 mb-3 select-none">
           <div className="w-8 h-8 rounded bg-gradient-animated flex items-center justify-center overflow-hidden shadow-sm">
             <img 

@@ -13,35 +13,82 @@ interface AnimatedCubeProps {
   initialScramble?: string[];
 }
 
+// Module-level scratch objects to prevent per-frame GC allocations inside useFrame
+const _scratchWorldPos = new THREE.Vector3();
+const _scratchEuler = new THREE.Euler();
+
 const parseMove = (move: string) => {
-  let axis = new THREE.Vector3(1, 0, 0); 
-  let layer = 99; 
+  const axis = new THREE.Vector3(1, 0, 0); 
+  let layers: number[] = [99]; 
   let angle = 0; 
 
-  if (!move || typeof move !== 'string') return { axis, layer, angle };
+  if (!move || typeof move !== 'string') return { axis, layers, angle };
 
   const face = move.charAt(0);
+  const isWide = ['r', 'l', 'u', 'd', 'f', 'b'].includes(face) || move.includes('w');
   const isPrime = move.includes("'");
   const isDouble = move.includes("2");
   
   angle = (Math.PI / 2) * (isPrime ? 1 : -1) * (isDouble ? 2 : 1);
 
   switch (face) {
-    case 'R': axis.set(1, 0, 0); layer = 1; break;
-    case 'L': axis.set(1, 0, 0); layer = -1; angle *= -1; break;
-    case 'U': axis.set(0, 1, 0); layer = 1; break;
-    case 'D': axis.set(0, 1, 0); layer = -1; angle *= -1; break;
-    case 'F': axis.set(0, 0, 1); layer = 1; break;
-    case 'B': axis.set(0, 0, 1); layer = -1; angle *= -1; break;
-    case 'M': axis.set(1, 0, 0); layer = 0; angle *= -1; break; 
-    case 'E': axis.set(0, 1, 0); layer = 0; angle *= -1; break; 
-    case 'S': axis.set(0, 0, 1); layer = 0; break;              
-    case 'x': case 'X': axis.set(1, 0, 0); layer = 99; break;             
-    case 'y': case 'Y': axis.set(0, 1, 0); layer = 99; break;             
-    case 'z': case 'Z': axis.set(0, 0, 1); layer = 99; break; 
-    default: angle = 0; 
+    case 'R': case 'r':
+      axis.set(1, 0, 0);
+      layers = isWide ? [0, 1] : [1];
+      break;
+    case 'L': case 'l':
+      axis.set(1, 0, 0);
+      layers = isWide ? [-1, 0] : [-1];
+      angle *= -1;
+      break;
+    case 'U': case 'u':
+      axis.set(0, 1, 0);
+      layers = isWide ? [0, 1] : [1];
+      break;
+    case 'D': case 'd':
+      axis.set(0, 1, 0);
+      layers = isWide ? [-1, 0] : [-1];
+      angle *= -1;
+      break;
+    case 'F': case 'f':
+      axis.set(0, 0, 1);
+      layers = isWide ? [0, 1] : [1];
+      break;
+    case 'B': case 'b':
+      axis.set(0, 0, 1);
+      layers = isWide ? [-1, 0] : [-1];
+      angle *= -1;
+      break;
+    case 'M':
+      axis.set(1, 0, 0);
+      layers = [0];
+      angle *= -1;
+      break;
+    case 'E':
+      axis.set(0, 1, 0);
+      layers = [0];
+      angle *= -1;
+      break;
+    case 'S':
+      axis.set(0, 0, 1);
+      layers = [0];
+      break;
+    case 'x': case 'X':
+      axis.set(1, 0, 0);
+      layers = [99];
+      break;
+    case 'y': case 'Y':
+      axis.set(0, 1, 0);
+      layers = [99];
+      break;
+    case 'z': case 'Z':
+      axis.set(0, 0, 1);
+      layers = [99];
+      break;
+    default:
+      angle = 0;
   }
-  return { axis, layer, angle };
+  return { axis, layers, angle };
 };
 
 export function AnimatedCube({ action, speed, setControlsEnabled, isLocked, initialScramble }: AnimatedCubeProps) {
@@ -204,7 +251,7 @@ export function AnimatedCube({ action, speed, setControlsEnabled, isLocked, init
     }
 
     const nextMove = moveQueue.current[0];
-    const { axis, layer, angle } = parseMove(nextMove);
+    const { axis, layers, angle } = parseMove(nextMove);
 
     if (angle === 0) {
       moveQueue.current.shift();
@@ -219,7 +266,7 @@ export function AnimatedCube({ action, speed, setControlsEnabled, isLocked, init
       const worldPos = new THREE.Vector3();
       child.getWorldPosition(worldPos);
       const posOnAxis = Math.round(worldPos.dot(axis));
-      if (layer === 99 || posOnAxis === layer) activeCubies.push(child);
+      if (layers.includes(99) || layers.includes(posOnAxis)) activeCubies.push(child);
     });
 
     activeCubies.forEach(c => pivotRef.current!.attach(c));
@@ -253,16 +300,15 @@ export function AnimatedCube({ action, speed, setControlsEnabled, isLocked, init
 
           if (initialScramble.length > 0) {
             initialScramble.forEach(move => {
-              const { axis, layer, angle } = parseMove(move);
+              const { axis, layers, angle } = parseMove(move);
               if (angle === 0) return;
 
               const activeCubies: THREE.Object3D[] = [];
               
               cubeGroupRef.current!.children.forEach(child => {
-                const worldPos = new THREE.Vector3();
-                child.getWorldPosition(worldPos);
-                const posOnAxis = Math.round(worldPos.dot(axis));
-                if (layer === 99 || posOnAxis === layer) activeCubies.push(child);
+                child.getWorldPosition(_scratchWorldPos);
+                const posOnAxis = Math.round(_scratchWorldPos.dot(axis));
+                if (layers.includes(99) || layers.includes(posOnAxis)) activeCubies.push(child);
               });
               
               activeCubies.forEach(c => pivotRef.current!.attach(c));
@@ -274,11 +320,11 @@ export function AnimatedCube({ action, speed, setControlsEnabled, isLocked, init
                 cubeGroupRef.current!.attach(child);
                 child.position.set(Math.round(child.position.x), Math.round(child.position.y), Math.round(child.position.z));
                 
-                const euler = new THREE.Euler().setFromQuaternion(child.quaternion);
-                euler.x = Math.round(euler.x / (Math.PI / 2)) * (Math.PI / 2);
-                euler.y = Math.round(euler.y / (Math.PI / 2)) * (Math.PI / 2);
-                euler.z = Math.round(euler.z / (Math.PI / 2)) * (Math.PI / 2);
-                child.quaternion.setFromEuler(euler);
+                _scratchEuler.setFromQuaternion(child.quaternion);
+                _scratchEuler.x = Math.round(_scratchEuler.x / (Math.PI / 2)) * (Math.PI / 2);
+                _scratchEuler.y = Math.round(_scratchEuler.y / (Math.PI / 2)) * (Math.PI / 2);
+                _scratchEuler.z = Math.round(_scratchEuler.z / (Math.PI / 2)) * (Math.PI / 2);
+                child.quaternion.setFromEuler(_scratchEuler);
               });
               
               pivotRef.current!.rotation.set(0, 0, 0);
@@ -339,11 +385,11 @@ export function AnimatedCube({ action, speed, setControlsEnabled, isLocked, init
       [...pivotRef.current.children].forEach(child => {
         cubeGroupRef.current!.attach(child);
         child.position.set(Math.round(child.position.x), Math.round(child.position.y), Math.round(child.position.z));
-        const euler = new THREE.Euler().setFromQuaternion(child.quaternion);
-        euler.x = Math.round(euler.x / (Math.PI / 2)) * (Math.PI / 2);
-        euler.y = Math.round(euler.y / (Math.PI / 2)) * (Math.PI / 2);
-        euler.z = Math.round(euler.z / (Math.PI / 2)) * (Math.PI / 2);
-        child.quaternion.setFromEuler(euler);
+        _scratchEuler.setFromQuaternion(child.quaternion);
+        _scratchEuler.x = Math.round(_scratchEuler.x / (Math.PI / 2)) * (Math.PI / 2);
+        _scratchEuler.y = Math.round(_scratchEuler.y / (Math.PI / 2)) * (Math.PI / 2);
+        _scratchEuler.z = Math.round(_scratchEuler.z / (Math.PI / 2)) * (Math.PI / 2);
+        child.quaternion.setFromEuler(_scratchEuler);
       });
       pivotRef.current.rotation.set(0, 0, 0); 
       pivotRef.current.updateMatrixWorld(true);

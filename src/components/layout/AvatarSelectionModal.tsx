@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion, type Variants } from 'framer-motion';
 import { useAuth } from '@/context/AuthContext';
+import { api, type ApiError } from '@/utils/api';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Sparkles, Loader2 } from 'lucide-react';
@@ -22,12 +23,12 @@ export const AVATAR_PRESETS = [
 ];
 
 export function AvatarSelectionModal() {
-  const { user, getAuthHeaders, refetchUser } = useAuth();
+  const { user, refetchUser } = useAuth();
   const [selectedAvatar, setSelectedAvatar] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!user) {
+  if (!user || user.needsOnboarding || user.isAdmin) {
     return null;
   }
 
@@ -41,24 +42,16 @@ export function AvatarSelectionModal() {
     setError(null);
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/avatar', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeaders()
-        },
-        body: JSON.stringify({ avatar: selectedAvatar })
-      });
-
-      const data = await response.json();
-      if (data.success) {
+      const response = await api.put('/auth/avatar', { avatar: selectedAvatar });
+      if (response.data?.success) {
         await refetchUser();
       } else {
-        setError(data.error || 'Failed to save avatar settings.');
+        setError(response.data?.error || 'Failed to save avatar settings.');
       }
     } catch (err) {
-      console.error('Error saving avatar:', err);
-      setError('A connection issue occurred. Please try again.');
+      const apiErr = err as ApiError;
+      console.error('Error saving avatar:', apiErr);
+      setError(apiErr.message || 'A connection issue occurred. Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -68,7 +61,7 @@ export function AvatarSelectionModal() {
     <Modal
       isOpen={!!user && !user.avatar}
       onClose={() => {}} // Mandatory selection on onboarding, no-op for close
-      className="max-w-xl p-5 xs:p-6 sm:p-8 flex flex-col items-center gap-5 sm:gap-6 rounded-[24px] sm:rounded-[32px] max-h-[88vh] overflow-y-auto hide-scrollbar border-slate-200 dark:border-white/10 shadow-[0_0_50px_rgba(59,130,246,0.15)]"
+      className="max-w-xl p-5 xs:p-6 sm:p-8 flex flex-col items-center gap-4 sm:gap-6 rounded-[24px] sm:rounded-[32px] max-h-[90dvh] overflow-y-auto hide-scrollbar border-slate-200 dark:border-white/10 shadow-[0_0_50px_rgba(59,130,246,0.15)]"
     >
       {/* Top glowing ambient decor */}
       <div className="absolute top-[-100px] left-1/2 -translate-x-1/2 w-64 h-64 bg-primary/20 blur-[60px] rounded-full pointer-events-none z-0" />
@@ -87,7 +80,7 @@ export function AvatarSelectionModal() {
 
       {/* Grid of Avatars */}
       <motion.div 
-        className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4 w-full my-1 sm:my-2 relative z-10"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 w-full my-1 sm:my-2 relative z-10"
         variants={{
           visible: { transition: { staggerChildren: 0.04 } }
         }}
@@ -118,6 +111,7 @@ export function AvatarSelectionModal() {
                   alt={preset.name} 
                   className="w-full h-full object-cover" 
                   loading="lazy"
+                  decoding="async"
                 />
               </div>
               <span className={`text-[10px] font-bold tracking-tight text-center leading-snug w-full truncate ${

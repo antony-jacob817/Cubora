@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { type CubeColor } from '@/services/colorDetector';
 import { type SolveStep } from '@/hooks/useSolvePlayback';
 
@@ -19,36 +19,39 @@ export const SolverProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [solution, setSolutionState] = useState<{ steps: SolveStep[]; totalMoves: number } | null>(null);
   const [activeScanId, setActiveScanIdState] = useState<string | null>(null);
 
-  const setScannedFaces = (faces: Record<string, CubeColor[]>) => {
+  const setScannedFaces = useCallback((faces: Record<string, CubeColor[]>) => {
     setScannedFacesState(faces);
-  };
+  }, []);
 
-  const setSolution = (sol: { steps: SolveStep[]; totalMoves: number }) => {
+  const setSolution = useCallback((sol: { steps: SolveStep[]; totalMoves: number }) => {
     setSolutionState(sol);
-  };
+  }, []);
 
-  const setActiveScanId = (id: string | null) => {
+  const setActiveScanId = useCallback((id: string | null) => {
     setActiveScanIdState(id);
-  };
+  }, []);
 
-  const clearScanState = () => {
+  const clearScanState = useCallback(() => {
     setScannedFacesState(null);
     setSolutionState(null);
     setActiveScanIdState(null);
-  };
+  }, []);
+
+  const contextValue = useMemo(
+    () => ({
+      scannedFaces,
+      solution,
+      activeScanId,
+      setScannedFaces,
+      setSolution,
+      setActiveScanId,
+      clearScanState,
+    }),
+    [scannedFaces, solution, activeScanId, setScannedFaces, setSolution, setActiveScanId, clearScanState]
+  );
 
   return (
-    <SolverContext.Provider
-      value={{
-        scannedFaces,
-        solution,
-        activeScanId,
-        setScannedFaces,
-        setSolution,
-        setActiveScanId,
-        clearScanState,
-      }}
-    >
+    <SolverContext.Provider value={contextValue}>
       {children}
     </SolverContext.Provider>
   );

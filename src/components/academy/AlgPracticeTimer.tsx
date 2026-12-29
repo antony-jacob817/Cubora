@@ -60,14 +60,25 @@ export function AlgPracticeTimer({ lessonId, className }: AlgPracticeTimerProps)
   const [timerState, setTimerState] = useState<'idle' | 'holding' | 'ready' | 'running' | 'stopped'>('idle');
   const [time, setTime] = useState<number>(0);
   const [stats, setStats] = useState<AlgDrillData>(() => getStoredStats(lessonId));
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(pointer: coarse)').matches : false
+  );
 
   const startTimeRef = useRef<number>(0);
+  const timeDisplayRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
   const holdTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timerStateRef = useRef(timerState);
   timerStateRef.current = timerState;
 
-  // Reload stats & reset live timer display cleanly whenever lessonId switches
+  useEffect(() => {
+    const mq = window.matchMedia('(pointer: coarse)');
+    const update = () => setIsTouchDevice(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
   useEffect(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     if (holdTimeoutRef.current) clearTimeout(holdTimeoutRef.current);
@@ -76,7 +87,6 @@ export function AlgPracticeTimer({ lessonId, className }: AlgPracticeTimerProps)
     setStats(getStoredStats(lessonId));
   }, [lessonId]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -102,10 +112,15 @@ export function AlgPracticeTimer({ lessonId, className }: AlgPracticeTimerProps)
     setTimerState('running');
     const start = performance.now();
     startTimeRef.current = start;
-    setTime(0);
+    if (timeDisplayRef.current) {
+      timeDisplayRef.current.textContent = '0.00s';
+    }
 
     const update = () => {
-      setTime(performance.now() - start);
+      if (timeDisplayRef.current) {
+        // Zero-re-render 60Hz update directly on DOM ref
+        timeDisplayRef.current.textContent = formatTime(performance.now() - start);
+      }
       rafRef.current = requestAnimationFrame(update);
     };
     rafRef.current = requestAnimationFrame(update);
@@ -143,16 +158,26 @@ export function AlgPracticeTimer({ lessonId, className }: AlgPracticeTimerProps)
     }
   }, [startTimer]);
 
-  // Keyboard Guardrails: Spacebar hold-to-ready, any-key stop
   useEffect(() => {
+    const isEditable = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target instanceof HTMLInputElement || 
-        target instanceof HTMLTextAreaElement || 
-        target?.isContentEditable
-      ) {
-        return;
+      if (isEditable(e.target)) return;
+
+      const isSpace = e.code === 'Space' || e.key === ' ';
+      if (isSpace) {
+        // Always block page scroll & default button click BEFORE any early returns
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (e.repeat) return;
+        if (document.activeElement instanceof HTMLButtonElement) {
+          document.activeElement.blur();
+        }
       }
 
       if (timerStateRef.current === 'running') {
@@ -162,41 +187,30 @@ export function AlgPracticeTimer({ lessonId, className }: AlgPracticeTimerProps)
         return;
       }
 
-      if (e.code === 'Space' && !e.repeat) {
-        e.preventDefault();
-        e.stopPropagation();
+      if (isSpace) {
         handleStartHold();
       }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target instanceof HTMLInputElement || 
-        target instanceof HTMLTextAreaElement || 
-        target?.isContentEditable
-      ) {
-        return;
-      }
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      if (isEditable(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
 
-      if (e.code === 'Space') {
-        e.preventDefault();
-        e.stopPropagation();
-        handleReleaseHold();
-      }
+      handleReleaseHold();
     };
 
-    window.addEventListener('keydown', handleKeyDown, { capture: true });
-    window.addEventListener('keyup', handleKeyUp, { capture: true });
+    window.addEventListener('keydown', handleKeyDown, { capture: true, passive: false });
+    window.addEventListener('keyup', handleKeyUp, { capture: true, passive: false });
     return () => {
       window.removeEventListener('keydown', handleKeyDown, { capture: true });
       window.removeEventListener('keyup', handleKeyUp, { capture: true });
     };
   }, [handleStartHold, handleReleaseHold, stopTimer]);
 
-  // Touch / Pointer handlers
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -241,7 +255,6 @@ export function AlgPracticeTimer({ lessonId, className }: AlgPracticeTimerProps)
     }
   };
 
-  // Ao5 (or Session Mean when < 5 reps)
   const ao5 = useMemo(() => {
     if (stats.recentTimes.length < 5) return null;
     const last5 = stats.recentTimes.slice(0, 5);
@@ -261,113 +274,113 @@ export function AlgPracticeTimer({ lessonId, className }: AlgPracticeTimerProps)
     return '--';
   }, [ao5, sessionMean]);
 
-  // Status Hint Text
   const statusHint = useMemo(() => {
     switch (timerState) {
       case 'idle':
-        return 'Hold Space or Tap & Hold';
+        return isTouchDevice ? 'Tap & Hold to Time' : 'Hold Space to Time';
       case 'holding':
-        return 'Hold for ready...';
+        return 'Hold...';
       case 'ready':
-        return 'READY! Release to Start';
+        return 'Ready — Release';
       case 'running':
-        return 'STOP: Tap or press Space';
+        return isTouchDevice ? 'Tap to Stop' : 'Press Any Key';
       case 'stopped':
-        return 'Tap & Hold to Drill Again';
+        return isTouchDevice ? 'Tap & Hold Again' : 'Hold Space Again';
     }
-  }, [timerState]);
+  }, [timerState, isTouchDevice]);
 
   return (
-    <div className={clsx("w-full h-[52px] sm:h-[56px] px-2.5 py-1.5 rounded-xl bg-slate-100/70 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-2 shrink-0 select-none", className)}>
-      
-      {/* Left Zone: Interactive Timer Pad */}
-      <div
-        role="button"
-        tabIndex={0}
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        className={clsx(
-          "flex-1 h-full rounded-lg px-2.5 py-1 flex flex-col justify-center cursor-pointer transition-all duration-150 select-none touch-none text-left outline-none border",
-          timerState === 'idle' && "bg-white/70 hover:bg-white dark:bg-black/20 dark:hover:bg-black/40 border-slate-200/60 dark:border-white/5 text-slate-800 dark:text-white",
-          timerState === 'holding' && "bg-amber-500/15 border-amber-500/40 text-amber-500 scale-[0.99]",
-          timerState === 'ready' && "bg-emerald-500/15 border-emerald-500 text-emerald-600 dark:text-emerald-400 scale-[1.01] shadow-[0_0_12px_rgba(16,185,129,0.25)]",
-          timerState === 'running' && "bg-primary/10 border-primary text-primary shadow-[0_0_12px_var(--btn-glow-shadow)]",
-          timerState === 'stopped' && "bg-white/70 hover:bg-white dark:bg-black/20 dark:hover:bg-black/40 border-slate-200/60 dark:border-white/5 text-slate-900 dark:text-white"
-        )}
-      >
-        <div className="flex flex-col gap-0.5 justify-center">
-          <div className={clsx(
-            "font-mono tabular-nums text-lg font-bold tracking-tight leading-none",
-            timerState === 'ready' && "text-emerald-600 dark:text-emerald-400",
-            timerState === 'holding' && "text-amber-500",
-            timerState === 'running' && "text-primary",
-            (timerState === 'idle' || timerState === 'stopped') && "text-slate-900 dark:text-white"
-          )}>
-            {formatTime(time)}
-          </div>
-          <span className={clsx(
-            "text-[10px] font-semibold leading-none truncate",
-            timerState === 'ready' && "text-emerald-600 dark:text-emerald-400 font-bold",
-            timerState === 'holding' && "text-amber-500 font-bold",
-            timerState === 'running' && "text-primary font-bold animate-pulse",
-            (timerState === 'idle' || timerState === 'stopped') && "text-slate-500 dark:text-gray-400"
-          )}>
-            {statusHint}
-          </span>
+    <div
+      role="button"
+      tabIndex={0}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      className={clsx(
+        'w-full min-h-[54px] px-3.5 py-2 rounded-2xl border flex items-center justify-between gap-3 shrink-0 cursor-pointer select-none touch-none transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        (timerState === 'idle' || timerState === 'stopped') &&
+          'bg-slate-100/80 dark:bg-white/5 border-slate-200/80 dark:border-white/10 hover:bg-slate-200/60 dark:hover:bg-white/[0.08]',
+        timerState === 'holding' &&
+          'bg-amber-500/15 border-amber-500/45',
+        timerState === 'ready' &&
+          'bg-emerald-500/15 border-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.28),inset_0_0_14px_rgba(16,185,129,0.16)]',
+        timerState === 'running' &&
+          'theme-tint-bg border-primary shadow-[0_0_8px_var(--btn-glow-shadow),inset_0_0_14px_var(--accent-glow-intense)]',
+        className
+      )}
+    >
+      {/* Left Zone: Readout + Dynamic Hint (no nested box) */}
+      <div className="flex flex-col gap-0.5 min-w-0">
+        <div
+          ref={timeDisplayRef}
+          className={clsx(
+            'font-mono tabular-nums text-lg sm:text-xl font-bold tracking-tight leading-none',
+            timerState === 'ready' && 'text-emerald-600 dark:text-emerald-400',
+            timerState === 'holding' && 'text-amber-600 dark:text-amber-400',
+            timerState === 'running' && 'text-primary',
+            (timerState === 'idle' || timerState === 'stopped') && 'text-slate-900 dark:text-white'
+          )}
+        >
+          {formatTime(time)}
         </div>
+        <span
+          className={clsx(
+            'text-[10px] font-medium leading-none truncate',
+            timerState === 'ready' && 'text-emerald-600 dark:text-emerald-400 font-semibold',
+            timerState === 'holding' && 'text-amber-600 dark:text-amber-400 font-semibold',
+            timerState === 'running' && 'text-primary font-semibold animate-pulse',
+            (timerState === 'idle' || timerState === 'stopped') && 'text-slate-500 dark:text-gray-400'
+          )}
+        >
+          {statusHint}
+        </span>
       </div>
 
-      {/* Right Zone: Micro Stats + Reset Button */}
-      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 pr-1">
-        {/* Best (PB) */}
+      {/* Right Zone: Micro Stats + Reset */}
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <div className="flex flex-col items-end leading-none">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 flex items-center gap-0.5">
-            <Trophy className="w-2.5 h-2.5 text-yellow-500 shrink-0" />
+          <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400 flex items-center gap-0.5">
+            <Trophy className="w-2.5 h-2.5 shrink-0" />
             <span>Best</span>
           </span>
-          <span className="font-mono text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white mt-0.5">
+          <span className="font-mono text-[11px] font-bold text-slate-900 dark:text-white mt-0.5">
             {stats.bestTime !== null ? formatTime(stats.bestTime) : '--'}
           </span>
         </div>
 
-        {/* Divider */}
         <div className="h-5 w-px bg-slate-200 dark:bg-white/10" />
 
-        {/* Ao5 / Avg */}
         <div className="flex flex-col items-end leading-none">
-          <span className="text-[9px] font-mono font-bold text-slate-500 dark:text-gray-400">
+          <span className="text-[9px] font-mono font-semibold text-slate-500 dark:text-gray-400">
             {stats.recentTimes.length >= 5 ? 'Ao5' : 'Avg'}
           </span>
-          <span className="font-mono text-[11px] sm:text-xs font-bold text-slate-700 dark:text-gray-300 mt-0.5">
+          <span className="font-mono text-[11px] font-bold text-slate-700 dark:text-gray-300 mt-0.5">
             {averageDisplay}
           </span>
         </div>
 
-        {/* Divider */}
         <div className="h-5 w-px bg-slate-200 dark:bg-white/10" />
 
-        {/* Reps */}
         <div className="flex flex-col items-end leading-none font-mono">
-          <span className="text-[9px] font-bold text-slate-500 dark:text-gray-400">
+          <span className="text-[9px] font-semibold text-slate-500 dark:text-gray-400">
             Reps
           </span>
-          <span className="text-[11px] sm:text-xs font-bold text-primary mt-0.5">
+          <span className="text-[11px] font-bold text-slate-900 dark:text-white mt-0.5">
             {stats.reps}
           </span>
         </div>
 
-        {/* Reset Button */}
         <button
           type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
           onClick={handleResetStats}
           title="Reset drill stats for this algorithm"
-          className="w-6 h-6 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-500 dark:text-gray-500 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0 ml-0.5"
+          className="w-7 h-7 rounded-xl flex items-center justify-center text-slate-500 hover:text-rose-500 dark:text-gray-400 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
       </div>
-
     </div>
   );
 }

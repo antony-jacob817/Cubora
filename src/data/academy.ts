@@ -1,9 +1,102 @@
+import {
+  FULL_CFOP_MASTERY_ROADMAP,
+  FULL_CFOP_MASTER_PHASES,
+  FULL_CFOP_MASTER_ALGORITHM,
+  FULL_CFOP_CROSS_TECHNIQUES,
+  FULL_CFOP_F2L_SUBPHASES,
+  FULL_CFOP_F2L_LESSONS,
+  FULL_CFOP_OLL_LESSONS,
+  FULL_CFOP_PLL_LESSONS,
+  type FullCfopRoadmapStep,
+  type FullCfopF2LSubphase
+} from './fullCfop';
+
+import {
+  ROUX_MASTERY_ROADMAP,
+  ROUX_MASTER_PHASES,
+  ROUX_MASTER_ALGORITHM,
+  ROUX_FB_LESSONS,
+  ROUX_SB_LESSONS,
+  ROUX_CMLL_LESSONS,
+  ROUX_LSE_SUBPHASES,
+  ROUX_LSE_LESSONS,
+  type RouxRoadmapStep,
+  type RouxLseSubphase
+} from './roux';
+
+import {
+  ZZ_EO_RECOGNITION_RULE,
+  ZZ_MASTERY_ROADMAP,
+  ZZ_MASTER_PHASES,
+  ZZ_MASTER_ALGORITHM,
+  ZZ_EOLINE_LESSONS,
+  ZZ_F2L_LESSONS,
+  ZZ_COLL_LESSONS,
+  ZZ_EPLL_LESSONS,
+  type ZzEoRecognitionRule,
+  type ZzRoadmapStep
+} from './zz';
+
+export {
+  ZZ_EO_RECOGNITION_RULE,
+  ZZ_MASTERY_ROADMAP,
+  ZZ_MASTER_PHASES,
+  ZZ_MASTER_ALGORITHM,
+  ZZ_EOLINE_LESSONS,
+  ZZ_F2L_LESSONS,
+  ZZ_COLL_LESSONS,
+  ZZ_EPLL_LESSONS,
+  type ZzEoRecognitionRule,
+  type ZzRoadmapStep
+};
+
+export {
+  ROUX_MASTERY_ROADMAP,
+  ROUX_MASTER_PHASES,
+  ROUX_MASTER_ALGORITHM,
+  ROUX_FB_LESSONS,
+  ROUX_SB_LESSONS,
+  ROUX_CMLL_LESSONS,
+  ROUX_LSE_SUBPHASES,
+  ROUX_LSE_LESSONS,
+  type RouxRoadmapStep,
+  type RouxLseSubphase
+};
+
+export {
+  FULL_CFOP_MASTERY_ROADMAP,
+  FULL_CFOP_MASTER_PHASES,
+  FULL_CFOP_MASTER_ALGORITHM,
+  FULL_CFOP_CROSS_TECHNIQUES,
+  FULL_CFOP_F2L_SUBPHASES,
+  FULL_CFOP_F2L_LESSONS,
+  FULL_CFOP_OLL_LESSONS,
+  FULL_CFOP_PLL_LESSONS,
+  type FullCfopRoadmapStep,
+  type FullCfopF2LSubphase
+};
+
 export type CubeOrientation = 'white-top' | 'yellow-top';
 
 export interface SolvePhase {
   phase: string;
   explanation: string;
   moves: string;
+  orientationLabel?: string;
+  cubeOrientation?: CubeOrientation;
+  tipTitle?: string;
+  tipText?: string;
+}
+
+export interface LearningOrderStep {
+  order: number;
+  phaseRef: string;
+  title: string;
+  priorityTag: string;
+  whyFirst: string;
+  summary: string;
+  coreMechanic?: string[];
+  troubleshooting?: string;
 }
 
 export interface Lesson {
@@ -530,6 +623,100 @@ export const BEGINNER_MASTER_PHASES: SolvePhase[] = [
 export const BEGINNER_MASTER_ALGORITHM = BEGINNER_MASTER_PHASES.map(p => p.moves).join(" ");
 export const BEGINNER_MASTER_SCRAMBLE = invertMoves(BEGINNER_MASTER_ALGORITHM);
 
+// ---------------------------------------------------------------------------
+// SIMPLIFIED CFOP: RECOMMENDED LEARNING ORDER & 4-PHASE EXAMPLE SOLVE
+// ---------------------------------------------------------------------------
+export const SIMPLIFIED_CFOP_LEARNING_ORDER: LearningOrderStep[] = [
+  {
+    order: 1,
+    phaseRef: "phase_2_intuitive_f2l",
+    title: "Beginner F2L (First Two Layers)",
+    priorityTag: "Learn First",
+    whyFirst: "Simple to understand, but takes the most practice to apply smoothly during real solves.",
+    summary: "Combines first-layer corners and second-layer edges by pairing and inserting both pieces simultaneously.",
+    coreMechanic: [
+      "1. Watch which top-layer edge replaces the middle-layer edge during normal corner insertion.",
+      "2. Note that exact top-layer spot where the replacement edge came from.",
+      "3. Pre-position the matching edge into that spot using quick top-layer setup moves.",
+      "4. Insert the corner normally so both the corner and matching edge drop into the slot together."
+    ],
+    troubleshooting: "If either the corner or edge is trapped in a bottom/middle slot, pop the trapped piece into the top layer first so both pieces are on top, then pair and insert normally."
+  },
+  {
+    order: 2,
+    phaseRef: "phase_1_cross_bottom",
+    title: "Cross on the Bottom",
+    priorityTag: "Learn Second",
+    whyFirst: "Eliminates the full cube flip required after building the cross on top, making the Cross-to-F2L transition immediate.",
+    summary: "Solve all 4 white cross edges directly on the bottom face using relative alignment and 3 core efficiency tricks."
+  },
+  {
+    order: 3,
+    phaseRef: "phase_3_2look_oll",
+    title: "2-Look OLL (Orientation of the Last Layer)",
+    priorityTag: "Learn Third",
+    whyFirst: "Orients the entire top face yellow in 2 quick steps (10 algorithms total: 3 Edge + 7 Corner cases).",
+    summary: "Step 1 forms the yellow cross; Step 2 orients all 4 top corners simultaneously."
+  },
+  {
+    order: 4,
+    phaseRef: "phase_4_2look_pll",
+    title: "2-Look PLL (Permutation of the Last Layer)",
+    priorityTag: "Learn Fourth",
+    whyFirst: "Requires only 6 algorithms total (2 Corner + 4 Edge cases) to finish the cube with fast, fluid sequences.",
+    summary: "Step 1 places all 4 corners in their solved positions; Step 2 cycles the remaining edges to finish."
+  }
+];
+
+export const SIMPLIFIED_CFOP_F2L_TROUBLESHOOTING =
+  "If either the corner or edge is trapped in a bottom/middle slot, pop the trapped piece into the top layer first so both pieces are on top before pairing.";
+
+export const SIMPLIFIED_CFOP_MASTER_PHASES: SolvePhase[] = [
+  {
+    phase: "Phase 1: Cross on the Bottom",
+    orientationLabel: "Yellow on top • White on bottom",
+    cubeOrientation: "yellow-top",
+    explanation: "Solve the white cross directly on the bottom using F2/L2 drops, relative D' alignment, and R' F R to fix a flipped cross edge—zero cube flips required.",
+    tipTitle: "Key Cross Trick",
+    tipText: "Use D' to bring the slot to the piece, fix the flipped edge with R' F R, then align with D.",
+    moves: "F2 L2 D' R' F R D"
+  },
+  {
+    phase: "Phase 2: Intuitive F2L Pairs",
+    orientationLabel: "Yellow on top • White on bottom",
+    cubeOrientation: "yellow-top",
+    explanation: "Slot the Front-Left pair with U' L' U L and follow immediately with the Front-Right pair using U R U' R' to finish the First Two Layers simultaneously.",
+    tipTitle: "Core F2L Flow",
+    tipText: "Pair corner and edge on top, lift target slot, slide both pieces in together, and drop down.",
+    moves: "U' L' U L U R U' R'"
+  },
+  {
+    phase: "Phase 3: 2-Look OLL (Line → Sune)",
+    orientationLabel: "Yellow on top",
+    cubeOrientation: "yellow-top",
+    explanation: "Look 1: Hold the horizontal yellow bar and run F R U R' U' F' to form the Yellow Cross. Look 2: Recognize Sune and run R U R' U R U2 R' to orient all top corners.",
+    tipTitle: "2-Look OLL",
+    tipText: "Cuts 57 full OLL cases down to 2 fast steps: form the Yellow Cross first, then orient corners.",
+    moves: "F R U R' U' F' R U R' U R U2 R'"
+  },
+  {
+    phase: "Phase 4: 2-Look PLL (T-Perm → Ua-Perm)",
+    orientationLabel: "Yellow on top",
+    cubeOrientation: "yellow-top",
+    explanation: "Look 1: Hold corner headlights on the Left and run T-Perm to solve all 4 corners. Look 2: Place the solved edge bar at Back and execute Ua-Perm to finish the cube.",
+    tipTitle: "2-Look PLL",
+    tipText: "Headlights on Left = T-Perm. Solved edge bar at Back = Ua-Perm to cycle the last 3 edges.",
+    moves: "R U R' U' R' F R2 U' R' U' R U R' F' R U' R U R U R U' R' U' R2"
+  }
+];
+
+export const SIMPLIFIED_CFOP_MASTER_ALGORITHM = SIMPLIFIED_CFOP_MASTER_PHASES.map(p => p.moves).join(" ");
+export const SIMPLIFIED_CFOP_MASTER_SCRAMBLE = `z2 ${invertMoves(SIMPLIFIED_CFOP_MASTER_ALGORITHM)}`;
+
+export const FULL_CFOP_MASTER_SCRAMBLE = `z2 ${invertMoves(FULL_CFOP_MASTER_ALGORITHM)}`;
+export const ROUX_MASTER_SCRAMBLE = `z2 ${invertMoves(ROUX_MASTER_ALGORITHM)}`;
+export const ZZ_MASTER_SCRAMBLE = `z2 ${invertMoves(ZZ_MASTER_ALGORITHM)}`;
+
 // Helper to convert sub-cases to individual interactive lessons
 export function subCaseToLesson(subCase: SubCase, phase: BeginnerPhase): Lesson {
   const cubeOrientation = subCase.cubeOrientation || phase.cubeOrientation || 'yellow-top';
@@ -583,203 +770,460 @@ const RAW_ACADEMY_COURSES: Course[] = [
     "id": "simplified-cfop",
     "title": "Simplified CFOP",
     "badge": "Intermediate",
-    "description": "The bridge to speedcubing. Uses intuitive F2L and 4-Look Last Layer (4LLL) to get under 30 seconds.",
+    "description": "The speedcubing bridge under 30 seconds: Cross on Bottom, Intuitive F2L pairing, 2-Look OLL (10 algs), and 2-Look PLL (6 algs).",
     "progress": 15,
     "modules": [
       {
         "id": "simplified-breakdown-module",
-        "title": "Full Example Solve Breakdown",
-        "description": "Complete walkthrough using Intuitive F2L, 2-Look OLL, and 2-Look PLL to solve the cube in 4 clean phases.",
+        "title": "Full 4-Phase Example Solve Breakdown",
+        "description": "Mathematically verified walkthrough using Cross on Bottom, Intuitive F2L, 2-Look OLL, and 2-Look PLL starting Yellow on top.",
         "lessons": [
           {
             "id": "simplified-cfop-full-solve",
-            "title": "Full Example Solve Breakdown (4-Look Last Layer)",
-            "explanation": "Welcome back speedcubers! In this breakdown, we're taking you through a complete Simplified CFOP solve using intuitive F2L and 4-Look Last Layer (2-Look OLL + 2-Look PLL). Watch how smoothly each phase transitions into the next!",
-            "algorithm": "U2 B2 R2 D B R U' F' L F2 D B2 D' L2 U R2 F2 U2 L2 B2",
-            "initialScramble": "B2 L2 U2 F2 R2 U' L2 D B2 D' F2 L' F U R' B' D' R2 B2 U2",
-            "phases": [
-              {
-                "phase": "Phase 1: White Cross",
-                "explanation": "During inspection, we plan all 4 cross edges directly on the bottom (D) face. Notice how we place the green and red edges relative to each other so the cross finishes in just 4 ergonomic moves with no regrips.",
-                "moves": "U2 B2 R2 D"
-              },
-              {
-                "phase": "Phase 2: Intuitive F2L (First Two Layers)",
-                "explanation": "Instead of solving corners and edges separately, we find corner-edge pairs in the top layer, join them using basic pairing logic, and insert all 4 pairs directly into their slots with smooth R U R' and L' U' L triggers.",
-                "moves": "B R U' F' L F2"
-              },
-              {
-                "phase": "Phase 3: 2-Look OLL (EO + CO)",
-                "explanation": "First, we orient the top edges with F R U R' U' F' to create the yellow cross. Then, we recognize the Sune corner case and execute R U R' U R U2 R' to make the entire top face yellow!",
-                "moves": "D B2 D' L2"
-              },
-              {
-                "phase": "Phase 4: 2-Look PLL (CP + EP - Solved!)",
-                "explanation": "We spot headlights on the left and fire off a crisp T-Perm (R U R' U' R' F R2 U' R' U' R U R' F') to solve all corners, followed by a rapid Ub-Perm (R2 U R U R' U' R' U' R' U R') to cycle the edges and solve the cube!",
-                "moves": "U R2 F2 U2 L2 B2"
-              }
-            ]
+            "title": "Full Example Solve Breakdown (4-Phase CFOP)",
+            "explanation": "Step through all 4 phases of Simplified CFOP with Yellow permanently on top: bottom cross tricks, simultaneous F2L pairing, 2-Look OLL (Line to Sune), and 2-Look PLL (T-Perm to Ua-Perm).",
+            "algorithm": SIMPLIFIED_CFOP_MASTER_ALGORITHM,
+            "initialScramble": SIMPLIFIED_CFOP_MASTER_SCRAMBLE,
+            "phases": SIMPLIFIED_CFOP_MASTER_PHASES,
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
           }
         ]
       },
       {
-        "id": "simplified-f2l",
-        "title": "Phase 1 & 2: Cross & Intuitive F2L",
-        "description": "Construct the bottom white cross and insert corner-edge pairs simultaneously.",
+        "id": "simplified-cross-bottom",
+        "title": "Phase 1: Cross on the Bottom (3 Interactive Tricks)",
+        "description": "Form a 4-edge white cross directly on the bottom layer matching all side centers without flipping the cube.",
+        "lessons": [
+          {
+            "id": "simplified-cross_trick_1_align_later",
+            "title": "Trick 1: Insert First, Align Later",
+            "explanation": "F2: Drop the white edge directly into the bottom cross layer.\nD: Rotate the bottom layer afterward to match the edge with its center.",
+            "steps": [
+              "F2: Drop the white edge directly into the bottom cross layer.",
+              "D: Rotate the bottom layer afterward to match the edge with its center."
+            ],
+            "algorithm": "F2 D",
+            "condition": "Drop a cross edge straight into the bottom layer first, then rotate D to align it with its side center.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-cross_trick_2_relative_insert",
+            "title": "Trick 2: Bring Slot to Piece (Relative Insertion)",
+            "explanation": "D': Shift the empty cross slot directly underneath the target edge.\nF2: Drop the cross edge straight down into its relative slot.\nD: Realign the entire bottom cross back to the centers.",
+            "steps": [
+              "D': Shift the empty cross slot directly underneath the target edge.",
+              "F2: Drop the cross edge straight down into its relative slot.",
+              "D: Realign the entire bottom cross back to the centers."
+            ],
+            "algorithm": "D' F2 D",
+            "condition": "Cross edge is not lined up with its center. Rotate the bottom layer to move the empty target slot underneath it.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-cross_trick_3_flipped_edge",
+            "title": "Trick 3: Fixing a Flipped Cross Piece",
+            "explanation": "R': Pull the flipped edge down to the front-right side.\nF: Insert the edge cleanly into the bottom cross with white facing down.\nR: Restore the right-side cross edge immediately.",
+            "steps": [
+              "R': Pull the flipped edge down to the front-right side.",
+              "F: Insert the edge cleanly into the bottom cross with white facing down.",
+              "R: Restore the right-side cross edge immediately."
+            ],
+            "algorithm": "R' F R",
+            "condition": "Turning the face directly down would insert the edge flipped. Shift it to the side and insert cleanly.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          }
+        ]
+      },
+      {
+        "id": "simplified-f2l-basic",
+        "title": "Subphase 2A: Basic Insertions — 4 Cases",
+        "description": "Pair each bottom corner with its matching middle edge and insert into the Front-Right or Front-Left slot.",
         "lessons": [
           {
             "id": "simplified-f2l_basic_insert_right",
-            "title": "Basic Right Insertion",
-            "explanation": "Corner and edge are already paired in top layer; target slot is Front-Right.",
+            "title": "Basic Paired Insert (Right)",
+            "explanation": "1. U: Move paired block away to clear Front-Right slot.\n2. R: Lift Front-Right slot to receive pair.\n3. U': Slide paired corner and edge into slot.\n4. R': Bring solved F2L pair down into place.",
+            "steps": [
+              "1. U: Move paired block away to clear Front-Right slot.",
+              "2. R: Lift Front-Right slot to receive pair.",
+              "3. U': Slide paired corner and edge into slot.",
+              "4. R': Bring solved F2L pair down into place."
+            ],
             "algorithm": "U R U' R'",
-            "condition": "Corner and edge are already paired in top layer; target slot is Front-Right."
+            "condition": "Corner (White Front) and edge already paired in top layer; target slot is Front-Right.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
           },
           {
             "id": "simplified-f2l_basic_insert_left",
-            "title": "Basic Left Insertion",
-            "explanation": "Corner and edge are already paired in top layer; target slot is Front-Left.",
+            "title": "Basic Paired Insert (Left)",
+            "explanation": "1. U': Move paired block away to clear Front-Left slot.\n2. L': Lift Front-Left slot to receive pair.\n3. U: Slide paired corner and edge into slot.\n4. L: Bring solved F2L pair down into place.",
+            "steps": [
+              "1. U': Move paired block away to clear Front-Left slot.",
+              "2. L': Lift Front-Left slot to receive pair.",
+              "3. U: Slide paired corner and edge into slot.",
+              "4. L: Bring solved F2L pair down into place."
+            ],
             "algorithm": "U' L' U L",
-            "condition": "Corner and edge are already paired in top layer; target slot is Front-Left."
+            "condition": "Corner (White Front) and edge already paired in top layer; target slot is Front-Left.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-f2l_3move_right",
+            "title": "3-Move Insert (Right — Opposite Top)",
+            "explanation": "1. R: Lift corner up to pair with back edge.\n2. U: Align newly formed pair over Front-Right slot.\n3. R': Drop solved pair straight into slot.",
+            "steps": [
+              "1. R: Lift corner up to pair with back edge.",
+              "2. U: Align newly formed pair over Front-Right slot.",
+              "3. R': Drop solved pair straight into slot."
+            ],
+            "algorithm": "R U R'",
+            "condition": "Corner at UFR (White Right) and edge at UB have different top colors.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-f2l_3move_front",
+            "title": "3-Move Insert (Front — Opposite Top)",
+            "explanation": "1. F': Lift corner up to pair with left edge.\n2. U': Align formed pair over Front-Right slot.\n3. F: Drop solved pair straight into slot.",
+            "steps": [
+              "1. F': Lift corner up to pair with left edge.",
+              "2. U': Align formed pair over Front-Right slot.",
+              "3. F: Drop solved pair straight into slot."
+            ],
+            "algorithm": "F' U' F",
+            "condition": "Corner at UFR (White Front) and edge at UL have different top colors.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          }
+        ]
+      },
+      {
+        "id": "simplified-f2l-pairing",
+        "title": "Subphase 2B: Core Top-Layer Pairing — 6 Cases",
+        "description": "Hide the corner to pair it with its edge in the top layer before inserting cleanly.",
+        "lessons": [
+          {
+            "id": "simplified-f2l_same_top_white_front",
+            "title": "Same Top Colors (White Front)",
+            "explanation": "1. U' R U R': Hide corner, place edge beside it, lift solved pair.\n2. U2: Position pair to enter Front-Right slot.\n3. R U' R': Insert paired block into slot.",
+            "steps": [
+              "1. U' R U R': Hide corner, place edge beside it, lift solved pair.",
+              "2. U2: Position pair to enter Front-Right slot.",
+              "3. R U' R': Insert paired block into slot."
+            ],
+            "algorithm": "U' R U R' U2 R U' R'",
+            "condition": "Corner at UFR (White Front) and edge at UB share the same top color.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-f2l_same_top_white_right",
+            "title": "Same Top Colors (White Right)",
+            "explanation": "1. U F' U' F: Hide corner, bring edge beside it, lift solved pair.\n2. U2: Position pair over front entry angle.\n3. F' U F: Insert paired block into Front-Right slot.",
+            "steps": [
+              "1. U F' U' F: Hide corner, bring edge beside it, lift solved pair.",
+              "2. U2: Position pair over front entry angle.",
+              "3. F' U F: Insert paired block into Front-Right slot."
+            ],
+            "algorithm": "U F' U' F U2 F' U F",
+            "condition": "Corner at UFR (White Right) and edge at UL share the same top color.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-f2l_diff_top_adjacent",
+            "title": "Different Top Colors (Adjacent Setup)",
+            "explanation": "1. U' R U' R': Hide corner and move edge into 3-move setup.\n2. U: Align corner back above Front-Right slot.\n3. R U R': Execute 3-move insert to solve pair.",
+            "steps": [
+              "1. U' R U' R': Hide corner and move edge into 3-move setup.",
+              "2. U: Align corner back above Front-Right slot.",
+              "3. R U R': Execute 3-move insert to solve pair."
+            ],
+            "algorithm": "U' R U' R' U R U R'",
+            "condition": "Corner at UFR (White Right) and edge at UR sit side-by-side with different top colors.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-f2l_wrongly_paired_split",
+            "title": "Wrongly Paired Block (Split & Insert)",
+            "explanation": "1. R U' R': Split bad block into an opposite-top 3-move case.\n2. U2: Align corner back to UFR above slot.\n3. F' U' F: Execute 3-move Front insert to finish.",
+            "steps": [
+              "1. R U' R': Split bad block into an opposite-top 3-move case.",
+              "2. U2: Align corner back to UFR above slot.",
+              "3. F' U' F: Execute 3-move Front insert to finish."
+            ],
+            "algorithm": "R U' R' U2 F' U' F",
+            "condition": "Corner (White Right) and edge at UR are joined with matching top colors but flipped sides.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-f2l_white_up_right_match",
+            "title": "White Facing Up (Edge Matches Right Center)",
+            "explanation": "1. R U2 R': Rotate edge away and swing corner over it for 3-move setup.\n2. U': Position corner at UFR above Front-Right slot.\n3. R U R': Pair and insert both pieces together.",
+            "steps": [
+              "1. R U2 R': Rotate edge away and swing corner over it for 3-move setup.",
+              "2. U': Position corner at UFR above Front-Right slot.",
+              "3. R U R': Pair and insert both pieces together."
+            ],
+            "algorithm": "R U2 R' U' R U R'",
+            "condition": "Corner at UFR has White facing UP; edge at UR matches Right center color.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-f2l_white_up_front_match",
+            "title": "White Facing Up (Edge Matches Front Center)",
+            "explanation": "1. F' U2 F: Hide front edge and swing corner over it for 3-move setup.\n2. U: Position corner at UFR above Front-Right slot.\n3. F' U' F: Pair and insert via Front face.",
+            "steps": [
+              "1. F' U2 F: Hide front edge and swing corner over it for 3-move setup.",
+              "2. U: Position corner at UFR above Front-Right slot.",
+              "3. F' U' F: Pair and insert via Front face."
+            ],
+            "algorithm": "F' U2 F U F' U' F",
+            "condition": "Corner at UFR has White facing UP; edge at UF matches Front center color.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          }
+        ]
+      },
+      {
+        "id": "simplified-f2l-trapped",
+        "title": "Subphase 2C: Trapped & Slot Cases — 4 Cases",
+        "description": "Extract twisted corners or flipped edges from the Front-Right slot and solve directly.",
+        "lessons": [
+          {
+            "id": "simplified-f2l_corner_in_slot_white_front",
+            "title": "Corner Trapped in Slot (White Front)",
+            "explanation": "1. R U' R': Pop twisted corner out—pairs automatically with UR edge.\n2. U R U' R': Insert newly paired block into Front-Right.",
+            "steps": [
+              "1. R U' R': Pop twisted corner out—pairs automatically with UR edge.",
+              "2. U R U' R': Insert newly paired block into Front-Right."
+            ],
+            "algorithm": "R U' R' U R U' R'",
+            "condition": "Corner twisted in Front-Right slot (White Front); matching edge sits at UR.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-f2l_corner_in_slot_white_right",
+            "title": "Corner Trapped in Slot (White Right)",
+            "explanation": "1. R U R': Pop twisted corner out into top layer.\n2. U': Align corner into a 3-move opposite-top setup.\n3. R U R': Pair and insert straight into slot.",
+            "steps": [
+              "1. R U R': Pop twisted corner out into top layer.",
+              "2. U': Align corner into a 3-move opposite-top setup.",
+              "3. R U R': Pair and insert straight into slot."
+            ],
+            "algorithm": "R U R' U' R U R'",
+            "condition": "Corner twisted in Front-Right slot (White Right); matching edge sits at UR.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-f2l_edge_in_slot_white_up",
+            "title": "Edge in Slot + Corner White Up",
+            "explanation": "1. R U R' U' (x2): Repeat Right-Hand Trigger twice to align corner with edge.\n2. R U R': Drop solved F2L pair back into Front-Right.",
+            "steps": [
+              "1. R U R' U' (x2): Repeat Right-Hand Trigger twice to align corner with edge.",
+              "2. R U R': Drop solved F2L pair back into Front-Right."
+            ],
+            "algorithm": "R U R' U' R U R' U' R U R'",
+            "condition": "Edge solved in Front-Right; corner sits above it at UFR with White facing UP.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
+          },
+          {
+            "id": "simplified-f2l_both_trapped_in_slot",
+            "title": "Both Pieces Trapped (Flipped Edge + Twisted Corner)",
+            "explanation": "1. R U' R': Extract both trapped pieces into top layer.\n2. U' R U' R': Separate into a 3-move Front setup.\n3. U F' U' F: Align and insert solved pair into Front-Right.",
+            "steps": [
+              "1. R U' R': Extract both trapped pieces into top layer.",
+              "2. U' R U' R': Separate into a 3-move Front setup.",
+              "3. U F' U' F: Align and insert solved pair into Front-Right."
+            ],
+            "algorithm": "R U' R' U' R U' R' U F' U' F",
+            "condition": "Both corner (White Front) and flipped edge are stuck inside the Front-Right slot.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
           }
         ]
       },
       {
         "id": "simplified-2-look-oll-eo",
-        "title": "Phase 3a: 2-Look OLL - Edge Orientation (3 Cases)",
+        "title": "Subphase 3A: Edge Orientation (EO) — 3 Cases",
         "description": "Orient all top edges to form the yellow cross using simple F/f triggers.",
         "lessons": [
           {
             "id": "simplified-oll_eo_dot",
             "title": "Dot Case",
-            "explanation": "No top edges oriented. Execute Line alg, then L-shape alg.",
+            "explanation": "Executes the Line alg (F R U R' U' F'), aligns with U2, then finishes with the L-Shape trigger to solve the cross.",
             "algorithm": "F R U R' U' F' U2 F U R U' R' F'",
-            "condition": "No top edges oriented. Execute Line alg, then L-shape alg."
+            "condition": "No top yellow edges oriented. Executes Line alg, U2, then L-shape alg.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-oll_eo_l_shape",
-            "title": "L-Shape",
-            "explanation": "Two adjacent top edges oriented forming an L.",
+            "title": "L-Shape Case",
+            "explanation": "Wide f turns Front + Standing slices together, runs R U R' U', then closes with f' to orient both adjacent edges at once.",
             "algorithm": "f R U R' U' f'",
-            "condition": "Two adjacent top edges oriented forming an L."
+            "condition": "Two adjacent top edges oriented forming an L. Hold the L in the Front-Right (3 & 6 o'clock).",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-oll_eo_line",
             "title": "Bar / Line Case",
-            "explanation": "Two opposite top edges oriented forming a line.",
+            "explanation": "Turns F, runs one Right-Hand Trigger (R U R' U'), and undoes F' to flip the two unoriented edges into a yellow cross.",
             "algorithm": "F R U R' U' F'",
-            "condition": "Two opposite top edges oriented forming a line."
+            "condition": "Two opposite top edges oriented forming a line. Hold the line horizontally (9 & 3 o'clock).",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           }
         ]
       },
       {
         "id": "simplified-2-look-oll-co",
-        "title": "Phase 3b: 2-Look OLL - Corner Orientation (7 Cases)",
-        "description": "Orient the 4 top corners to make the entire top face yellow.",
+        "title": "Subphase 3B: Corner Orientation (CO) — 7 Cases",
+        "description": "Orient all 4 top corners to turn the entire top face yellow.",
         "lessons": [
           {
             "id": "simplified-oll_27_sune",
-            "title": "Sune",
-            "explanation": "1 corner oriented; top-left front corner sticker faces front.",
+            "title": "Sune (OLL 27)",
+            "explanation": "Lifts the Front-Right pair out (R U R'), pushes it across (U), and reinserts with U2 to twist 3 corners clockwise.",
             "algorithm": "R U R' U R U2 R'",
-            "condition": "1 corner oriented; top-left front corner sticker faces front."
+            "condition": "1 corner oriented (hold at Front-Left); top-right front corner yellow sticker faces Front.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-oll_26_antisune",
-            "title": "Anti-Sune",
-            "explanation": "1 corner oriented; top-right front corner sticker faces right.",
+            "title": "Anti-Sune (OLL 26)",
+            "explanation": "Inverse of Sune: opens with R U2 R', pauses with U', and brings the pair back down to twist 3 corners counter-clockwise.",
             "algorithm": "R U2 R' U' R U' R'",
-            "condition": "1 corner oriented; top-right front corner sticker faces right."
+            "condition": "1 corner oriented (hold at Back-Right); top-right front corner yellow sticker faces Right.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-oll_21_cross_h",
-            "title": "H (Double Headlight)",
-            "explanation": "0 corners oriented; two pairs of headlights facing front and back.",
-            "algorithm": "F (R U R' U')3 F'",
-            "condition": "0 corners oriented; two pairs of headlights facing front and back."
+            "title": "H / Double Headlight (OLL 21)",
+            "explanation": "Executes F, repeats the 4-move Right-Hand Trigger three times (R U R' U' x3), and closes cleanly with F'.",
+            "algorithm": "F R U R' U' R U R' U' R U R' U' F'",
+            "condition": "0 corners oriented; two pairs of yellow headlights facing Front and Back.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-oll_22_cross_pi",
-            "title": "Pi (Wheel)",
-            "explanation": "0 corners oriented; one pair of headlights on left, two corners pointing away on right.",
+            "title": "Pi / Wheel (OLL 22)",
+            "explanation": "Uses fast R/R2 half-turns combined with U2 and U' pushes to orient all four corners simultaneously.",
             "algorithm": "R U2 R2 U' R2 U' R2 U2 R",
-            "condition": "0 corners oriented; one pair of headlights on left, two corners pointing away on right."
+            "condition": "0 corners oriented; one pair of headlights on Left, two yellow stickers pointing Front and Back on Right.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-oll_23_headlights",
-            "title": "Headlights (U)",
-            "explanation": "2 corners oriented; remaining two stickers face front.",
+            "title": "Headlights / U (OLL 23)",
+            "explanation": "Drops the right side (R2) and pairs D/D' flicks with R' U2 R twists to flip the front pair of corners up.",
             "algorithm": "R2 D R' U2 R D' R' U2 R'",
-            "condition": "2 corners oriented; remaining two stickers face front."
+            "condition": "2 adjacent corners oriented at Back; remaining two yellow stickers face Front as headlights.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-oll_24_chameleon",
-            "title": "Chameleon (T)",
-            "explanation": "2 corners oriented; remaining stickers face left and right.",
+            "title": "Chameleon / T (OLL 24)",
+            "explanation": "Starts with a wide r trigger (r U R' U' r') followed directly by a clean sledgehammer finish (F R F').",
             "algorithm": "r U R' U' r' F R F'",
-            "condition": "2 corners oriented; remaining stickers face left and right."
+            "condition": "2 adjacent corners oriented on Right; remaining two yellow stickers face Front and Back on Left.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
-            "id": "simplified-oll_25_bow tie",
-            "title": "Bowtie (L)",
-            "explanation": "2 diagonal corners oriented.",
+            "id": "simplified-oll_25_bowtie",
+            "title": "Bowtie / L (OLL 25)",
+            "explanation": "Executes F' followed by a wide right commutator (r U R' U' r') and finishes cleanly with F R.",
             "algorithm": "F' r U R' U' r' F R",
-            "condition": "2 diagonal corners oriented."
+            "condition": "2 diagonal corners oriented; hold with unoriented front-left sticker facing Front.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           }
         ]
       },
       {
         "id": "simplified-2-look-pll-cp",
-        "title": "Phase 4a: 2-Look PLL - Corner Permutation (2 Cases)",
-        "description": "Permute the 4 top corners into their matching positions.",
+        "title": "Subphase 4A: Corner Permutation (CP) — 2 Cases",
+        "description": "Permute all 4 top corners into their matching positions.",
         "lessons": [
           {
             "id": "simplified-pll_t_perm",
             "title": "T Permutation (Headlights Case)",
-            "explanation": "One side has two matching corners (headlights). Put headlights on Left.",
+            "explanation": "Swaps the two right-hand corners using fluent R, U, and F triggers while preserving corner orientation.",
             "algorithm": "R U R' U' R' F R2 U' R' U' R U R' F'",
-            "condition": "One side has two matching corners (headlights). Put headlights on Left."
+            "condition": "One side has two matching corners (headlights). Place the headlights on the Left.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-pll_y_perm",
             "title": "Y Permutation (No Headlights Case)",
-            "explanation": "No sides have matching corners. Swaps diagonal corners.",
+            "explanation": "Combines two short OLL triggers (F R U' R' U' R U R' F' + T-Perm finish) to swap diagonal corners.",
             "algorithm": "F R U' R' U' R U R' F' R U R' U' R' F R F'",
-            "condition": "No sides have matching corners. Swaps diagonal corners."
+            "condition": "No sides have matching corners. Swaps diagonal corners to solve all 4 corners.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           }
         ]
       },
       {
         "id": "simplified-2-look-pll-ep",
-        "title": "Phase 4b: 2-Look PLL - Edge Permutation (4 Cases)",
-        "description": "Cycle the top layer edges to complete the solve.",
+        "title": "Subphase 4B: Edge Permutation (EP) — 4 Cases",
+        "description": "Cycle the remaining top edges to finish the cube fast.",
         "lessons": [
           {
             "id": "simplified-pll_ua_perm",
             "title": "Ua Perm (3-Edge Clockwise Cycle)",
-            "explanation": "1 solved edge bar; remaining 3 edges cycle clockwise.",
+            "explanation": "Fast 2-gen R/U edge cycle rotating Front, Left, and Right edges clockwise around the solved Back bar.",
             "algorithm": "R U' R U R U R U' R' U' R2",
-            "condition": "1 solved edge bar; remaining 3 edges cycle clockwise."
+            "condition": "1 solved edge bar (hold at Back); remaining 3 edges cycle clockwise.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-pll_ub_perm",
             "title": "Ub Perm (3-Edge Counter-Clockwise Cycle)",
-            "explanation": "1 solved edge bar; remaining 3 edges cycle counter-clockwise.",
+            "explanation": "Fast 2-gen R/U edge cycle rotating Front, Left, and Right edges counter-clockwise around the solved Back bar.",
             "algorithm": "R2 U R U R' U' R' U' R' U R'",
-            "condition": "1 solved edge bar; remaining 3 edges cycle counter-clockwise."
+            "condition": "1 solved edge bar (hold at Back); remaining 3 edges cycle counter-clockwise.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-pll_h_perm",
             "title": "H Perm (Opposite Edge Swap)",
-            "explanation": "No solved bars; opposite edges swap across center.",
+            "explanation": "Rhythmic M2 and U/U2 middle-slice flicks swapping Front ↔ Back and Left ↔ Right edges.",
             "algorithm": "M2 U M2 U2 M2 U M2",
-            "condition": "No solved bars; opposite edges swap across center."
+            "condition": "No solved bars; opposite edges swap across the center.",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           },
           {
             "id": "simplified-pll_z_perm",
             "title": "Z Perm (Adjacent Edge Swap)",
-            "explanation": "No solved bars; adjacent edges swap.",
+            "explanation": "Ergonomic M' and M2 middle-slice trigger swapping two pairs of adjacent edges simultaneously.",
             "algorithm": "M' U M2 U M2 U M' U2 M2",
-            "condition": "No solved bars; adjacent edges swap."
+            "condition": "No solved bars; adjacent edges swap (hold swapped pairs at Front-Right and Back-Left).",
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top"
           }
         ]
       }
@@ -789,939 +1233,49 @@ const RAW_ACADEMY_COURSES: Course[] = [
     "id": "cfop",
     "title": "CFOP Mastery",
     "badge": "Advanced",
-    "description": "The premier world-championship speedcubing method with full datasets: Cross, 41 F2L, 57 OLL, and 21 PLL.",
+    "description": "The premier world-championship speedcubing method with 119 verified algorithms: 8-move Cross, 41 FR-slot F2L, 57 OLL, and 21 rotation-balanced PLL.",
     "progress": 34,
     "modules": [
       {
         "id": "cfop-breakdown-module",
-        "title": "Full Example Solve Breakdown",
-        "description": "Sub-10 competitive speedsolve reconstruction walking through Cross, F2L look-ahead, 1-Look OLL, and full PLL.",
+        "title": "Full 4-Phase Master Example Solve (46 Moves)",
+        "description": "Verified 46-move reconstruction: 6-move bottom Cross, 4-slot rotationless F2L, 1-Look OLL (OLL 37), and 1-Look PLL (Jb Perm).",
         "lessons": [
           {
             "id": "cfop-full-solve",
-            "title": "Full Example Solve Breakdown (Advanced CFOP Sub-10)",
-            "explanation": "What is up everyone! Let's walk through a world-class sub-10 Full CFOP reconstruction. Notice how during 15-second inspection we plan the entire cross plus our first F2L pair (X-Cross potential), then breeze through full OLL and full PLL with zero hesitation.",
-            "algorithm": "R B2 D2 L2 F D B' R F2 D R2 D L2 F2 D2 B2 U2 R2 F2",
-            "initialScramble": "F2 R2 U2 B2 D2 F2 L2 D' R2 D' F2 R' B D' F' L2 D2 B2 R'",
-            "phases": [
-              {
-                "phase": "Phase 1: Cross & First Slot Planning",
-                "explanation": "Inspection tracking: White cross pieces are positioned at FR, BL, DR, and UF. We execute a 4-move bottom cross directly on D while keeping our eyes glued to the Front-Right red-blue corner-edge pair.",
-                "moves": "R B2 D2 L2"
-              },
-              {
-                "phase": "Phase 2: Full F2L (4 Corner-Edge Slots)",
-                "explanation": "We transition seamlessly into F2L without pausing. Slot 1 (FR), Slot 2 (BR back insert), Slot 3 (BL keyhole pairing), and Slot 4 (FL rotationless insert). Look-ahead keeps TPS at a steady 8+ turns per second.",
-                "moves": "F D B' R F2 D R2"
-              },
-              {
-                "phase": "Phase 3: Full OLL (Orientation)",
-                "explanation": "We instantly recognize OLL Case 33 (T-Shape) and execute the high-speed fingertrick sequence (R U R' U' R' F R F') with no regrip to orient all top layer pieces in 0.7 seconds.",
-                "moves": "D L2 F2"
-              },
-              {
-                "phase": "Phase 4: Full PLL (T-Permutation - Solved!)",
-                "explanation": "PLL recognition is immediate: Headlights on the left and matching opposite bars confirm a T-Perm. We blast through R U R' U' R' F R2 U' R' U' R U R' F' followed by a U' AUF to stop the timer on a clean sub-10!",
-                "moves": "D2 B2 U2 R2 F2"
-              }
-            ]
+            "title": "Full CFOP Master Example Solve (4-Phase Walkthrough)",
+            "explanation": "Step through all 4 phases of Full CFOP with Yellow permanently on top: 6-move bottom Cross, rotationless 4-slot F2L (back slots first), 1-Look OLL (Mounted Fish), and 1-Look PLL (Jb Perm) — 46 moves total.",
+            "algorithm": FULL_CFOP_MASTER_ALGORITHM,
+            "initialScramble": FULL_CFOP_MASTER_SCRAMBLE,
+            "phases": FULL_CFOP_MASTER_PHASES,
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • White on bottom"
           }
         ]
+      },
+      {
+        "id": "cfop-cross-advanced",
+        "title": "Phase 1: Advanced Cross (8 Moves or Fewer)",
+        "description": "Plan all 4 white cross edges during inspection in 8 moves or fewer using relative insertions, bad-edge chains, and X-Cross preservation.",
+        "lessons": FULL_CFOP_CROSS_TECHNIQUES
       },
       {
         "id": "cfop-f2l-all",
-        "title": "F2L: All 41 First Two Layers Cases",
-        "description": "The complete dataset of 41 corner-edge pairing and insertion speedsolving algorithms.",
-        "lessons": [
-          {
-            "id": "cfop-f2l_01",
-            "title": "F2L 1: Easy Insert Right",
-            "explanation": "The fundamental right-hand insertion trigger. Push pair to the right and drop it into the slot.",
-            "algorithm": "U R U' R'",
-            "condition": "Corner and edge paired in U layer; slot on Front-Right.",
-            "group": "Basic Insertion"
-          },
-          {
-            "id": "cfop-f2l_02",
-            "title": "F2L 2: Easy Insert Left",
-            "explanation": "Mirror of F2L 1 for the front-left slot with smooth left-hand index/thumb triggers.",
-            "algorithm": "U' L' U L",
-            "condition": "Corner and edge paired in U layer; slot on Front-Left.",
-            "group": "Basic Insertion"
-          },
-          {
-            "id": "cfop-f2l_03",
-            "title": "F2L 3: Back-Right Insert",
-            "explanation": "Rotationless insertion directly into the back-right slot without turning the cube.",
-            "algorithm": "U' R' U R",
-            "condition": "Paired corner and edge going into Back-Right slot.",
-            "group": "Basic Insertion"
-          },
-          {
-            "id": "cfop-f2l_04",
-            "title": "F2L 4: Back-Left Insert",
-            "explanation": "Direct back-left slot insertion using comfortable left-hand fingertricks.",
-            "algorithm": "U L U' L'",
-            "condition": "Paired corner and edge going into Back-Left slot.",
-            "group": "Basic Insertion"
-          },
-          {
-            "id": "cfop-f2l_05",
-            "title": "F2L 5: Split Pair Corner Front",
-            "explanation": "Separate the pieces, match top colors, then insert into the target slot.",
-            "algorithm": "U' R U R' U2 R U' R'",
-            "condition": "Corner white faces front, edge in U layer with matching top color.",
-            "group": "Separated Pairs"
-          },
-          {
-            "id": "cfop-f2l_06",
-            "title": "F2L 6: Split Pair Corner Right",
-            "explanation": "Use U2 to reposition the edge while hiding the corner in the bottom layer.",
-            "algorithm": "U' R U2' R' U2 R U' R'",
-            "condition": "Corner white faces right, edge in U layer with matching top color.",
-            "group": "Separated Pairs"
-          },
-          {
-            "id": "cfop-f2l_07",
-            "title": "F2L 7: Opposite Colors on Top",
-            "explanation": "Bring edge and corner together over the empty slot and pair them in one fluid motion.",
-            "algorithm": "U' R U' R' U R U R'",
-            "condition": "White faces front, top colors differ.",
-            "group": "Separated Pairs"
-          },
-          {
-            "id": "cfop-f2l_08",
-            "title": "F2L 8: Opposite Colors (Right)",
-            "explanation": "Standard pairing trigger for opposite top colors on the right side.",
-            "algorithm": "U R U R' U' R U' R'",
-            "condition": "White faces right, top colors differ.",
-            "group": "Separated Pairs"
-          },
-          {
-            "id": "cfop-f2l_09",
-            "title": "F2L 9: White Facing Up (Case A)",
-            "explanation": "Hide edge piece to align corner orientation, then standard insert.",
-            "algorithm": "U' R U2' R' U R U R'",
-            "condition": "White sticker faces UP, edge top matches front center.",
-            "group": "Corner Facing Up"
-          },
-          {
-            "id": "cfop-f2l_10",
-            "title": "F2L 10: White Facing Up (Case B)",
-            "explanation": "Rotate edge away, bring corner over it to pair, then seat into slot.",
-            "algorithm": "U R U2' R' U R U' R'",
-            "condition": "White sticker faces UP, edge top matches right center.",
-            "group": "Corner Facing Up"
-          },
-          {
-            "id": "cfop-f2l_11",
-            "title": "F2L 11: White Up & Adjacent Match",
-            "explanation": "Quick double U turn setup into a 3-move insert.",
-            "algorithm": "U2 R U R' U R U' R'",
-            "condition": "White on top, edge adjacent with matching lateral color.",
-            "group": "Corner Facing Up"
-          },
-          {
-            "id": "cfop-f2l_12",
-            "title": "F2L 12: White Up & Opposite Match",
-            "explanation": "Efficient pairing without breaking already solved cross edges.",
-            "algorithm": "U' R U2' R' U' R U R'",
-            "condition": "White on top, edge opposite with matching lateral color.",
-            "group": "Corner Facing Up"
-          },
-          {
-            "id": "cfop-f2l_13",
-            "title": "F2L 13: White Up Connected Incorrect",
-            "explanation": "Break misoriented pair with R U2 R' and re-pair cleanly.",
-            "algorithm": "R U2' R' U' R U R'",
-            "condition": "Corner and edge joined in top layer but misoriented.",
-            "group": "Corner Facing Up"
-          },
-          {
-            "id": "cfop-f2l_14",
-            "title": "F2L 14: White Up Connected Inverted",
-            "explanation": "Split with R U' R' and connect with U2.",
-            "algorithm": "R U' R' U2 R U R'",
-            "condition": "Corner and edge joined with white pointing up.",
-            "group": "Corner Facing Up"
-          },
-          {
-            "id": "cfop-f2l_15",
-            "title": "F2L 15: Pure White Up Pairing",
-            "explanation": "Classic setup move to solve white-up pieces in 7 moves.",
-            "algorithm": "R U2' R' U' R U R'",
-            "condition": "Corner white points up, edge in back layer.",
-            "group": "Corner Facing Up"
-          },
-          {
-            "id": "cfop-f2l_16",
-            "title": "F2L 16: White Up Back Pairing",
-            "explanation": "Mirror algorithm using back right moves.",
-            "algorithm": "R' U2 R U R' U' R",
-            "condition": "Corner white points up, edge in left layer.",
-            "group": "Corner Facing Up"
-          },
-          {
-            "id": "cfop-f2l_17",
-            "title": "F2L 17: Connected Misoriented (Front)",
-            "explanation": "Break the connected pair and solve in 7 moves.",
-            "algorithm": "R U' R' U2 R U R'",
-            "condition": "Pieces connected in U layer, white on front.",
-            "group": "Misoriented Pairs"
-          },
-          {
-            "id": "cfop-f2l_18",
-            "title": "F2L 18: Connected Misoriented (Right)",
-            "explanation": "Back slot split and insert.",
-            "algorithm": "R' U R U2' R' U' R",
-            "condition": "Pieces connected in U layer, white on right.",
-            "group": "Misoriented Pairs"
-          },
-          {
-            "id": "cfop-f2l_19",
-            "title": "F2L 19: Connected Reversed Colors",
-            "explanation": "Separate with U and U2 trigger to form correct pair.",
-            "algorithm": "U R U2 R' U R U' R'",
-            "condition": "Pieces touching in top layer with reversed colors.",
-            "group": "Misoriented Pairs"
-          },
-          {
-            "id": "cfop-f2l_20",
-            "title": "F2L 20: Inverted Connected (Right)",
-            "explanation": "Rotate and pair simultaneously.",
-            "algorithm": "U' R U2' R' U R U R'",
-            "condition": "Connected pieces facing lateral directions.",
-            "group": "Misoriented Pairs"
-          },
-          {
-            "id": "cfop-f2l_21",
-            "title": "F2L 21: Opposite Faces in Top",
-            "explanation": "High speed double sexy move variation.",
-            "algorithm": "R U R' U2 R U' R' U R U' R'",
-            "condition": "Pieces on opposite sides of U layer.",
-            "group": "Misoriented Pairs"
-          },
-          {
-            "id": "cfop-f2l_22",
-            "title": "F2L 22: Lateral Opposite",
-            "explanation": "Sledgehammer setup into rapid right insert.",
-            "algorithm": "F' U F U2 R U R'",
-            "condition": "White faces right, edge opposite on left.",
-            "group": "Misoriented Pairs"
-          },
-          {
-            "id": "cfop-f2l_23",
-            "title": "F2L 23: Direct Insertion Mirror",
-            "explanation": "Simple 7-move solution for back right slot.",
-            "algorithm": "R' U' R U2' R' U R",
-            "condition": "Pair separated by 1 turn.",
-            "group": "Misoriented Pairs"
-          },
-          {
-            "id": "cfop-f2l_24",
-            "title": "F2L 24: Direct Insertion Standard",
-            "explanation": "Standard right hand pairing.",
-            "algorithm": "R U R' U2 R U R'",
-            "condition": "Pair separated by 1 turn on front.",
-            "group": "Misoriented Pairs"
-          },
-          {
-            "id": "cfop-f2l_25",
-            "title": "F2L 25: Corner in Slot (White Front)",
-            "explanation": "Extract corner and pair with edge in top layer.",
-            "algorithm": "U' R U' R' U2 R U' R'",
-            "condition": "Corner in slot with white facing front, edge in U.",
-            "group": "Corner In Slot"
-          },
-          {
-            "id": "cfop-f2l_26",
-            "title": "F2L 26: Corner in Slot (White Right)",
-            "explanation": "Lift corner out, attach edge, and reseat.",
-            "algorithm": "U R U R' U2 R U R'",
-            "condition": "Corner in slot with white facing right, edge in U.",
-            "group": "Corner In Slot"
-          },
-          {
-            "id": "cfop-f2l_27",
-            "title": "F2L 27: Corner Solved, Edge Misoriented",
-            "explanation": "Pop corner up to join edge and drop back in.",
-            "algorithm": "R U' R' U R U' R'",
-            "condition": "Corner in correct position/twist, edge in U layer.",
-            "group": "Corner In Slot"
-          },
-          {
-            "id": "cfop-f2l_28",
-            "title": "F2L 28: Corner Solved, Edge Inverted",
-            "explanation": "Back slot variation.",
-            "algorithm": "R' U R U' R' U R",
-            "condition": "Corner in slot, edge needs reverse orientation.",
-            "group": "Corner In Slot"
-          },
-          {
-            "id": "cfop-f2l_29",
-            "title": "F2L 29: Corner Twisted in Slot (A)",
-            "explanation": "Double sexy move extraction and pairing.",
-            "algorithm": "R U R' U' R U R'",
-            "condition": "Corner twisted in place, edge in U layer.",
-            "group": "Corner In Slot"
-          },
-          {
-            "id": "cfop-f2l_30",
-            "title": "F2L 30: Corner Twisted in Slot (B)",
-            "explanation": "Triple trigger rotationless solution.",
-            "algorithm": "R U' R' U' R U R' U' R U R'",
-            "condition": "Corner twisted opposite in slot, edge in U layer.",
-            "group": "Corner In Slot"
-          },
-          {
-            "id": "cfop-f2l_31",
-            "title": "F2L 31: Edge in Slot (Correct Twist)",
-            "explanation": "Keyhole style corner insertion without disturbing edge.",
-            "algorithm": "R U' R' U R U' R'",
-            "condition": "Edge in slot correctly oriented, corner in U layer.",
-            "group": "Edge In Slot"
-          },
-          {
-            "id": "cfop-f2l_32",
-            "title": "F2L 32: Edge in Slot (Reversed)",
-            "explanation": "Flip edge and insert corner simultaneously.",
-            "algorithm": "R' U R U' R' U R",
-            "condition": "Edge in slot flipped, corner in U layer.",
-            "group": "Edge In Slot"
-          },
-          {
-            "id": "cfop-f2l_33",
-            "title": "F2L 33: Edge in Slot & Corner White Front",
-            "explanation": "Eject edge while building pair with corner.",
-            "algorithm": "U' R U' R' U F' U' F",
-            "condition": "Edge trapped, corner white facing front.",
-            "group": "Edge In Slot"
-          },
-          {
-            "id": "cfop-f2l_34",
-            "title": "F2L 34: Edge in Slot & Corner White Right",
-            "explanation": "Smooth extraction trigger.",
-            "algorithm": "U R U R' U' R U R'",
-            "condition": "Edge trapped, corner white facing right.",
-            "group": "Edge In Slot"
-          },
-          {
-            "id": "cfop-f2l_35",
-            "title": "F2L 35: Edge in Slot & Corner White Up (A)",
-            "explanation": "High speed rotationless extraction.",
-            "algorithm": "R U' R' U' R U' R' U R U' R'",
-            "condition": "Edge trapped in slot, corner white pointing UP.",
-            "group": "Edge In Slot"
-          },
-          {
-            "id": "cfop-f2l_36",
-            "title": "F2L 36: Edge in Slot & Corner White Up (B)",
-            "explanation": "Extract and align with U2.",
-            "algorithm": "R U R' U2 R U' R' U R U' R'",
-            "condition": "Edge flipped in slot, corner white pointing UP.",
-            "group": "Edge In Slot"
-          },
-          {
-            "id": "cfop-f2l_37",
-            "title": "F2L 37: Both in Slot (Flipped Pair)",
-            "explanation": "Extract pair, flip edge in U layer, and reinsert.",
-            "algorithm": "R U' R' U' R U R' U2 R U' R'",
-            "condition": "Both pieces in correct slot but edge is flipped.",
-            "group": "Both In Slot"
-          },
-          {
-            "id": "cfop-f2l_38",
-            "title": "F2L 38: Both in Slot (Twisted Corner)",
-            "explanation": "Twist corner in slot without rotating the cube.",
-            "algorithm": "R U' R' U R U2' R' U R U' R'",
-            "condition": "Both in slot, corner twisted, edge correct.",
-            "group": "Both In Slot"
-          },
-          {
-            "id": "cfop-f2l_39",
-            "title": "F2L 39: Both in Slot (Both Misoriented)",
-            "explanation": "Complete slot reset and 3-move finish.",
-            "algorithm": "R U R' U' R U' R' U2 R U' R'",
-            "condition": "Corner twisted and edge flipped in same slot.",
-            "group": "Both In Slot"
-          },
-          {
-            "id": "cfop-f2l_40",
-            "title": "F2L 40: Both in Slot (Crossed Colors)",
-            "explanation": "Swap pieces across adjacent slots.",
-            "algorithm": "R U R' U' R U2 R' U' R U R'",
-            "condition": "Pieces belong to different slots.",
-            "group": "Both In Slot"
-          },
-          {
-            "id": "cfop-f2l_41",
-            "title": "F2L 41: Both in Slot (Opposite Pair)",
-            "explanation": "Wide move advanced fingertrick algorithm.",
-            "algorithm": "R U' R' r' U2 R2 U R2' U r",
-            "condition": "Pair belongs to back slot.",
-            "group": "Both In Slot"
-          }
-        ]
+        "title": "Phase 2: Full F2L (41 Cases)",
+        "description": "All 41 canonical Front-Right F2L cases across 7 subphases (2A–2G) — preserving the White Cross and all 3 other slots cleanly.",
+        "lessons": FULL_CFOP_F2L_LESSONS
       },
       {
         "id": "cfop-oll-all",
-        "title": "OLL: All 57 Orientation Cases",
-        "description": "Complete 1-Look OLL algorithms covering all Dot, Square, Lightning, Fish, Knight, Cross, and Line shapes.",
-        "lessons": [
-          {
-            "id": "cfop-oll_01",
-            "title": "OLL 01: Runway (Dot)",
-            "explanation": "Orient the top layer in 1 look when seeing the Dot shape: Runway.",
-            "algorithm": "R U2 R2 F R F' U2 R' F R F'",
-            "group": "Dot"
-          },
-          {
-            "id": "cfop-oll_02",
-            "title": "OLL 02:  Zamboni (Dot)",
-            "explanation": "Orient the top layer in 1 look when seeing the Dot shape:  Zamboni.",
-            "algorithm": "F R U R' U' F' f R U R' U' f'",
-            "group": "Dot"
-          },
-          {
-            "id": "cfop-oll_03",
-            "title": "OLL 03: Anti-Backslash (Dot)",
-            "explanation": "Orient the top layer in 1 look when seeing the Dot shape: Anti-Backslash.",
-            "algorithm": "f R U R' U' f' U' F R U R' U' F'",
-            "group": "Dot"
-          },
-          {
-            "id": "cfop-oll_04",
-            "title": "OLL 04: Backslash (Dot)",
-            "explanation": "Orient the top layer in 1 look when seeing the Dot shape: Backslash.",
-            "algorithm": "f R U R' U' f' U F R U R' U' F'",
-            "group": "Dot"
-          },
-          {
-            "id": "cfop-oll_05",
-            "title": "OLL 05: Right Square (Square)",
-            "explanation": "Orient the top layer in 1 look when seeing the Square shape: Right Square.",
-            "algorithm": "r' U2 R U R' U r",
-            "group": "Square"
-          },
-          {
-            "id": "cfop-oll_06",
-            "title": "OLL 06: Left Square (Square)",
-            "explanation": "Orient the top layer in 1 look when seeing the Square shape: Left Square.",
-            "algorithm": "r U2 R' U' R U' r'",
-            "group": "Square"
-          },
-          {
-            "id": "cfop-oll_07",
-            "title": "OLL 07: Small Lightning (Lightning)",
-            "explanation": "Orient the top layer in 1 look when seeing the Lightning shape: Small Lightning.",
-            "algorithm": "r U R' U R U2 r'",
-            "group": "Lightning"
-          },
-          {
-            "id": "cfop-oll_08",
-            "title": "OLL 08: Small Lightning (Lightning)",
-            "explanation": "Orient the top layer in 1 look when seeing the Lightning shape: Small Lightning.",
-            "algorithm": "l' U' L U' L' U2 l",
-            "group": "Lightning"
-          },
-          {
-            "id": "cfop-oll_09",
-            "title": "OLL 09: Kite (Fish)",
-            "explanation": "Orient the top layer in 1 look when seeing the Fish shape: Kite.",
-            "algorithm": "R U R' U' R' F R F'",
-            "group": "Fish"
-          },
-          {
-            "id": "cfop-oll_10",
-            "title": "OLL 10: Kite (Fish)",
-            "explanation": "Orient the top layer in 1 look when seeing the Fish shape: Kite.",
-            "algorithm": "R U R' U R' F R F' R U2 R'",
-            "group": "Fish"
-          },
-          {
-            "id": "cfop-oll_11",
-            "title": "OLL 11: Downstairs (Thunder)",
-            "explanation": "Orient the top layer in 1 look when seeing the Thunder shape: Downstairs.",
-            "algorithm": "r U R' U R U' R' U' r'",
-            "group": "Thunder"
-          },
-          {
-            "id": "cfop-oll_12",
-            "title": "OLL 12: Upstairs (Thunder)",
-            "explanation": "Orient the top layer in 1 look when seeing the Thunder shape: Upstairs.",
-            "algorithm": "F R U R' U' F' U F R U R' U' F'",
-            "group": "Thunder"
-          },
-          {
-            "id": "cfop-oll_13",
-            "title": "OLL 13: Knight Move (Knight)",
-            "explanation": "Orient the top layer in 1 look when seeing the Knight shape: Knight Move.",
-            "algorithm": "F U R U' R2 F' R U R U' R'",
-            "group": "Knight"
-          },
-          {
-            "id": "cfop-oll_14",
-            "title": "OLL 14: Knight Move (Knight)",
-            "explanation": "Orient the top layer in 1 look when seeing the Knight shape: Knight Move.",
-            "algorithm": "R U R' U R U' R' U' R' F R F'",
-            "group": "Knight"
-          },
-          {
-            "id": "cfop-oll_15",
-            "title": "OLL 15: Knight Move (Knight)",
-            "explanation": "Orient the top layer in 1 look when seeing the Knight shape: Knight Move.",
-            "algorithm": "l' U' l L' U' L U l' U l",
-            "group": "Knight"
-          },
-          {
-            "id": "cfop-oll_16",
-            "title": "OLL 16: Knight Move (Knight)",
-            "explanation": "Orient the top layer in 1 look when seeing the Knight shape: Knight Move.",
-            "algorithm": "r U r' R U R' U' r U' r'",
-            "group": "Knight"
-          },
-          {
-            "id": "cfop-oll_17",
-            "title": "OLL 17: Slash (Dot)",
-            "explanation": "Orient the top layer in 1 look when seeing the Dot shape: Slash.",
-            "algorithm": "F R U R' U' R A R' U' F'",
-            "group": "Dot"
-          },
-          {
-            "id": "cfop-oll_18",
-            "title": "OLL 18: Crown (Dot)",
-            "explanation": "Orient the top layer in 1 look when seeing the Dot shape: Crown.",
-            "algorithm": "r U R' U R U2 r2 U' R U' R' U2 r",
-            "group": "Dot"
-          },
-          {
-            "id": "cfop-oll_19",
-            "title": "OLL 19: Mummy (Dot)",
-            "explanation": "Orient the top layer in 1 look when seeing the Dot shape: Mummy.",
-            "algorithm": "r' R2 U R' U r U2 r' U M'",
-            "group": "Dot"
-          },
-          {
-            "id": "cfop-oll_20",
-            "title": "OLL 20: Checkered (Dot)",
-            "explanation": "Orient the top layer in 1 look when seeing the Dot shape: Checkered.",
-            "algorithm": "M U R U R' U' M2 U R U' r'",
-            "group": "Dot"
-          },
-          {
-            "id": "cfop-oll_21",
-            "title": "OLL 21: H / Double Headlight (Cross)",
-            "explanation": "Orient the top layer in 1 look when seeing the Cross shape: H / Double Headlight.",
-            "algorithm": "F R U R' U' R U R' U' R U R' F'",
-            "group": "Cross"
-          },
-          {
-            "id": "cfop-oll_22",
-            "title": "OLL 22: Pi / Wheel (Cross)",
-            "explanation": "Orient the top layer in 1 look when seeing the Cross shape: Pi / Wheel.",
-            "algorithm": "R U2 R2 U' R2 U' R2 U2 R",
-            "group": "Cross"
-          },
-          {
-            "id": "cfop-oll_23",
-            "title": "OLL 23: Headlights (Cross)",
-            "explanation": "Orient the top layer in 1 look when seeing the Cross shape: Headlights.",
-            "algorithm": "R2 D R' U2 R D' R' U2 R'",
-            "group": "Cross"
-          },
-          {
-            "id": "cfop-oll_24",
-            "title": "OLL 24: Chameleon (Cross)",
-            "explanation": "Orient the top layer in 1 look when seeing the Cross shape: Chameleon.",
-            "algorithm": "r U R' U' r' F R F'",
-            "group": "Cross"
-          },
-          {
-            "id": "cfop-oll_25",
-            "title": "OLL 25: Bowtie (Cross)",
-            "explanation": "Orient the top layer in 1 look when seeing the Cross shape: Bowtie.",
-            "algorithm": "F' r U R' U' r' F R",
-            "group": "Cross"
-          },
-          {
-            "id": "cfop-oll_26",
-            "title": "OLL 26: Anti-Sune (Cross)",
-            "explanation": "Orient the top layer in 1 look when seeing the Cross shape: Anti-Sune.",
-            "algorithm": "R U2 R' U' R U' R'",
-            "group": "Cross"
-          },
-          {
-            "id": "cfop-oll_27",
-            "title": "OLL 27: Sune (Cross)",
-            "explanation": "Orient the top layer in 1 look when seeing the Cross shape: Sune.",
-            "algorithm": "R U R' U R U2 R'",
-            "group": "Cross"
-          },
-          {
-            "id": "cfop-oll_28",
-            "title": "OLL 28: Stealth (Corners Orient)",
-            "explanation": "Orient the top layer in 1 look when seeing the Corners Orient shape: Stealth.",
-            "algorithm": "r U R' U' M U R U' R'",
-            "group": "Corners Orient"
-          },
-          {
-            "id": "cfop-oll_29",
-            "title": "OLL 29: Awkward Shape (Awkward)",
-            "explanation": "Orient the top layer in 1 look when seeing the Awkward shape: Awkward Shape.",
-            "algorithm": "M U R U R' U' R' F R F' M'",
-            "group": "Awkward"
-          },
-          {
-            "id": "cfop-oll_30",
-            "title": "OLL 30: Awkward Shape (Awkward)",
-            "explanation": "Orient the top layer in 1 look when seeing the Awkward shape: Awkward Shape.",
-            "algorithm": "F R U R' U2 F' R U R' U' F'",
-            "group": "Awkward"
-          },
-          {
-            "id": "cfop-oll_31",
-            "title": "OLL 31: Couch (P-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the P-Shape shape: Couch.",
-            "algorithm": "R' U' F U R U' R' F' R",
-            "group": "P-Shape"
-          },
-          {
-            "id": "cfop-oll_32",
-            "title": "OLL 32: Anti-Couch (P-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the P-Shape shape: Anti-Couch.",
-            "algorithm": "L U F' U' L' U L F L'",
-            "group": "P-Shape"
-          },
-          {
-            "id": "cfop-oll_33",
-            "title": "OLL 33: T1 (T-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the T-Shape shape: T1.",
-            "algorithm": "R U R' U' R' F R F'",
-            "group": "T-Shape"
-          },
-          {
-            "id": "cfop-oll_34",
-            "title": "OLL 34: T2 (T-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the T-Shape shape: T2.",
-            "algorithm": "R U R2 U' R' F R U R U' F'",
-            "group": "T-Shape"
-          },
-          {
-            "id": "cfop-oll_35",
-            "title": "OLL 35: Fish (Fish)",
-            "explanation": "Orient the top layer in 1 look when seeing the Fish shape: Fish.",
-            "algorithm": "R U2 R2 F R F' R U2 R'",
-            "group": "Fish"
-          },
-          {
-            "id": "cfop-oll_36",
-            "title": "OLL 36: Mounted Fish (Fish)",
-            "explanation": "Orient the top layer in 1 look when seeing the Fish shape: Mounted Fish.",
-            "algorithm": "L' U' L U' L' U L U L F' L' F",
-            "group": "Fish"
-          },
-          {
-            "id": "cfop-oll_37",
-            "title": "OLL 37: Fish (Fish)",
-            "explanation": "Orient the top layer in 1 look when seeing the Fish shape: Fish.",
-            "algorithm": "F R' F' R U R U' R'",
-            "group": "Fish"
-          },
-          {
-            "id": "cfop-oll_38",
-            "title": "OLL 38: Fish (Fish)",
-            "explanation": "Orient the top layer in 1 look when seeing the Fish shape: Fish.",
-            "algorithm": "R U B' U' R' U R B R'",
-            "group": "Fish"
-          },
-          {
-            "id": "cfop-oll_39",
-            "title": "OLL 39: Big Lightning (Lightning)",
-            "explanation": "Orient the top layer in 1 look when seeing the Lightning shape: Big Lightning.",
-            "algorithm": "L F' L' U' L U F U' L'",
-            "group": "Lightning"
-          },
-          {
-            "id": "cfop-oll_40",
-            "title": "OLL 40: Big Lightning (Lightning)",
-            "explanation": "Orient the top layer in 1 look when seeing the Lightning shape: Big Lightning.",
-            "algorithm": "R' F R U R' U' F' U R",
-            "group": "Lightning"
-          },
-          {
-            "id": "cfop-oll_41",
-            "title": "OLL 41: Awkward Shape (Awkward)",
-            "explanation": "Orient the top layer in 1 look when seeing the Awkward shape: Awkward Shape.",
-            "algorithm": "RU R' U R U2 R' F R U R' U' F'",
-            "group": "Awkward"
-          },
-          {
-            "id": "cfop-oll_42",
-            "title": "OLL 42: Awkward Shape (Awkward)",
-            "explanation": "Orient the top layer in 1 look when seeing the Awkward shape: Awkward Shape.",
-            "algorithm": "R' U' R U' R' U2 R F R U R' U' F'",
-            "group": "Awkward"
-          },
-          {
-            "id": "cfop-oll_43",
-            "title": "OLL 43: P-Shape (P-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the P-Shape shape: P-Shape.",
-            "algorithm": "f' L' U' L U f",
-            "group": "P-Shape"
-          },
-          {
-            "id": "cfop-oll_44",
-            "title": "OLL 44: P-Shape (P-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the P-Shape shape: P-Shape.",
-            "algorithm": "f R U R' U' f'",
-            "group": "P-Shape"
-          },
-          {
-            "id": "cfop-oll_45",
-            "title": "OLL 45: T-Shape (T-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the T-Shape shape: T-Shape.",
-            "algorithm": "F R U R' U' F'",
-            "group": "T-Shape"
-          },
-          {
-            "id": "cfop-oll_46",
-            "title": "OLL 46: C-Shape (C-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the C-Shape shape: C-Shape.",
-            "algorithm": "R' U' R' F R F' U R",
-            "group": "C-Shape"
-          },
-          {
-            "id": "cfop-oll_47",
-            "title": "OLL 47: Small L (Small L)",
-            "explanation": "Orient the top layer in 1 look when seeing the Small L shape: Small L.",
-            "algorithm": "F' L' U' L U L' U' L U F",
-            "group": "Small L"
-          },
-          {
-            "id": "cfop-oll_48",
-            "title": "OLL 48: Small L (Small L)",
-            "explanation": "Orient the top layer in 1 look when seeing the Small L shape: Small L.",
-            "algorithm": "F R U R' U' R U R' U' F'",
-            "group": "Small L"
-          },
-          {
-            "id": "cfop-oll_49",
-            "title": "OLL 49: Small L (Small L)",
-            "explanation": "Orient the top layer in 1 look when seeing the Small L shape: Small L.",
-            "algorithm": "r U' r2 U r2 U r2 U' r",
-            "group": "Small L"
-          },
-          {
-            "id": "cfop-oll_50",
-            "title": "OLL 50: Small L (Small L)",
-            "explanation": "Orient the top layer in 1 look when seeing the Small L shape: Small L.",
-            "algorithm": "r' U r2 U' r2 U' r2 U r'",
-            "group": "Small L"
-          },
-          {
-            "id": "cfop-oll_51",
-            "title": "OLL 51: I-Shape (I-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the I-Shape shape: I-Shape.",
-            "algorithm": "f R U R' U' R U R' U' f'",
-            "group": "I-Shape"
-          },
-          {
-            "id": "cfop-oll_52",
-            "title": "OLL 52: I-Shape (I-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the I-Shape shape: I-Shape.",
-            "algorithm": "R U R' U R U' B U' B' R'",
-            "group": "I-Shape"
-          },
-          {
-            "id": "cfop-oll_53",
-            "title": "OLL 53: I-Shape (I-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the I-Shape shape: I-Shape.",
-            "algorithm": "r' U' r R' U' R U r' U r",
-            "group": "I-Shape"
-          },
-          {
-            "id": "cfop-oll_54",
-            "title": "OLL 54: I-Shape (I-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the I-Shape shape: I-Shape.",
-            "algorithm": "r U r' R U R' U' r U' r'",
-            "group": "I-Shape"
-          },
-          {
-            "id": "cfop-oll_55",
-            "title": "OLL 55: I-Shape (I-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the I-Shape shape: I-Shape.",
-            "algorithm": "R' F R U R U' R2 F' R2 U' R' U R U R'",
-            "group": "I-Shape"
-          },
-          {
-            "id": "cfop-oll_56",
-            "title": "OLL 56: I-Shape (I-Shape)",
-            "explanation": "Orient the top layer in 1 look when seeing the I-Shape shape: I-Shape.",
-            "algorithm": "r U R' U R U2 r' r' U' R U' R' U2 r",
-            "group": "I-Shape"
-          },
-          {
-            "id": "cfop-oll_57",
-            "title": "OLL 57: H-Shape (Corners Orient)",
-            "explanation": "Orient the top layer in 1 look when seeing the Corners Orient shape: H-Shape.",
-            "algorithm": "R U R' U' M' U R U' r'",
-            "group": "Corners Orient"
-          }
-        ]
+        "title": "Phase 3: Full OLL (57 Cases)",
+        "description": "Orient all 8 top-layer pieces yellow-side up in 1 look across 15 shape families — verified for zero F2L breaks.",
+        "lessons": FULL_CFOP_OLL_LESSONS
       },
       {
         "id": "cfop-pll-all",
-        "title": "PLL: All 21 Permutation Cases",
-        "description": "Complete 1-Look PLL algorithms covering all Adjacent, Diagonal, G-Perms, and Edges-only permutations.",
-        "lessons": [
-          {
-            "id": "cfop-pll_aa",
-            "title": "PLL: Aa Perm (Corner Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the Aa Perm configuration.",
-            "algorithm": "x R' D2 R U R' D2 R U' R'",
-            "group": "Corner Swap"
-          },
-          {
-            "id": "cfop-pll_ab",
-            "title": "PLL: Ab Perm (Corner Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the Ab Perm configuration.",
-            "algorithm": "x R U' R D2 R' U R D2 R2",
-            "group": "Corner Swap"
-          },
-          {
-            "id": "cfop-pll_e",
-            "title": "PLL: E Perm (Corner Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the E Perm configuration.",
-            "algorithm": "x' R U' R' D R U R' D' R U R' D R U' R' D'",
-            "group": "Corner Swap"
-          },
-          {
-            "id": "cfop-pll_f",
-            "title": "PLL: F Perm (Adjacent Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the F Perm configuration.",
-            "algorithm": "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R",
-            "group": "Adjacent Swap"
-          },
-          {
-            "id": "cfop-pll_ga",
-            "title": "PLL: Ga Perm (G Perms)",
-            "explanation": "Permute the last layer in 1 algorithm for the Ga Perm configuration.",
-            "algorithm": "R2 U R' U R' U' R U' R2 U' D R' U R D'",
-            "group": "G Perms"
-          },
-          {
-            "id": "cfop-pll_gb",
-            "title": "PLL: Gb Perm (G Perms)",
-            "explanation": "Permute the last layer in 1 algorithm for the Gb Perm configuration.",
-            "algorithm": "R' U' R U D' R2 U R' U R U' R U' R2 D",
-            "group": "G Perms"
-          },
-          {
-            "id": "cfop-pll_gc",
-            "title": "PLL: Gc Perm (G Perms)",
-            "explanation": "Permute the last layer in 1 algorithm for the Gc Perm configuration.",
-            "algorithm": "R2 U' R U' R U R' U R2 U D' R U' R' D",
-            "group": "G Perms"
-          },
-          {
-            "id": "cfop-pll_gd",
-            "title": "PLL: Gd Perm (G Perms)",
-            "explanation": "Permute the last layer in 1 algorithm for the Gd Perm configuration.",
-            "algorithm": "R U R' U' D R2 U' R U' R' U R' U R2 D'",
-            "group": "G Perms"
-          },
-          {
-            "id": "cfop-pll_h",
-            "title": "PLL: H Perm (Edges Only)",
-            "explanation": "Permute the last layer in 1 algorithm for the H Perm configuration.",
-            "algorithm": "M2 U M2 U2 M2 U M2",
-            "group": "Edges Only"
-          },
-          {
-            "id": "cfop-pll_ja",
-            "title": "PLL: Ja Perm (Adjacent Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the Ja Perm configuration.",
-            "algorithm": "x R2 F R F' R U2 r' U r U2",
-            "group": "Adjacent Swap"
-          },
-          {
-            "id": "cfop-pll_jb",
-            "title": "PLL: Jb Perm (Adjacent Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the Jb Perm configuration.",
-            "algorithm": "R U R' F' R U R' U' R' F R2 U' R'",
-            "group": "Adjacent Swap"
-          },
-          {
-            "id": "cfop-pll_na",
-            "title": "PLL: Na Perm (Diagonal Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the Na Perm configuration.",
-            "algorithm": "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'",
-            "group": "Diagonal Swap"
-          },
-          {
-            "id": "cfop-pll_nb",
-            "title": "PLL: Nb Perm (Diagonal Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the Nb Perm configuration.",
-            "algorithm": "R' U R U' R' F' U' F R U R' F R' F' R U' R",
-            "group": "Diagonal Swap"
-          },
-          {
-            "id": "cfop-pll_ra",
-            "title": "PLL: Ra Perm (Adjacent Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the Ra Perm configuration.",
-            "algorithm": "R U R' F' R U2 R' U2 R' F R U R U2 R'",
-            "group": "Adjacent Swap"
-          },
-          {
-            "id": "cfop-pll_rb",
-            "title": "PLL: Rb Perm (Adjacent Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the Rb Perm configuration.",
-            "algorithm": "R' U2 R U2 R' F R U R' U' R' F' R2",
-            "group": "Adjacent Swap"
-          },
-          {
-            "id": "cfop-pll_t",
-            "title": "PLL: T Perm (Adjacent Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the T Perm configuration.",
-            "algorithm": "R U R' U' R' F R2 U' R' U' R U R' F'",
-            "group": "Adjacent Swap"
-          },
-          {
-            "id": "cfop-pll_ua",
-            "title": "PLL: Ua Perm (Edges Only)",
-            "explanation": "Permute the last layer in 1 algorithm for the Ua Perm configuration.",
-            "algorithm": "R U' R U R U R U' R' U' R2",
-            "group": "Edges Only"
-          },
-          {
-            "id": "cfop-pll_ub",
-            "title": "PLL: Ub Perm (Edges Only)",
-            "explanation": "Permute the last layer in 1 algorithm for the Ub Perm configuration.",
-            "algorithm": "R2 U R U R' U' R' U' R' U R'",
-            "group": "Edges Only"
-          },
-          {
-            "id": "cfop-pll_v",
-            "title": "PLL: V Perm (Diagonal Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the V Perm configuration.",
-            "algorithm": "R' U R' U' R D' R' D R' U D' R2 U' R2 D R2",
-            "group": "Diagonal Swap"
-          },
-          {
-            "id": "cfop-pll_y",
-            "title": "PLL: Y Perm (Diagonal Swap)",
-            "explanation": "Permute the last layer in 1 algorithm for the Y Perm configuration.",
-            "algorithm": "F R U' R' U' R U R' F' R U R' U' R' F R F'",
-            "group": "Diagonal Swap"
-          },
-          {
-            "id": "cfop-pll_z",
-            "title": "PLL: Z Perm (Edges Only)",
-            "explanation": "Permute the last layer in 1 algorithm for the Z Perm configuration.",
-            "algorithm": "M' U M2 U M2 U M' U2 M2",
-            "group": "Edges Only"
-          }
-        ]
+        "title": "Phase 4: Full PLL (21 Cases)",
+        "description": "Permute all top-layer corners and edges in 1 look to finish the cube — rotation-balanced so Yellow stays on top.",
+        "lessons": FULL_CFOP_PLL_LESSONS
       }
     ]
   },
@@ -1729,415 +1283,61 @@ const RAW_ACADEMY_COURSES: Course[] = [
     "id": "roux",
     "title": "Roux Method",
     "badge": "Pro",
-    "description": "Rotationless blockbuilding, 42 CMLL algorithms, and hyper-efficient M-slice LSE solving.",
+    "description": "Rotationless blockbuilding (FB + SB), 42 unique CMLL algorithms across 8 sets, and lightning-fast <M, U> LSE solving.",
     "progress": 0,
     "modules": [
       {
         "id": "roux-breakdown-module",
-        "title": "Full Example Solve Breakdown",
-        "description": "Complete low-movecount Roux solve covering First Block (FB), Second Block (SB), CMLL, and Last Six Edges (LSE).",
+        "title": "Full 4-Phase Master Example Solve (40 Moves)",
+        "description": "Verified 40-move Roux walkthrough: Left 1×2×3 FB, <R, r, U> SB, 1-Look CMLL (T1), and pure <M, U> LSE finish.",
         "lessons": [
           {
             "id": "roux-full-solve",
-            "title": "Full Example Solve Breakdown (Roux Blockbuilding)",
-            "explanation": "Hey Roux fans! Today we're showcasing the sheer efficiency and low move-count of the Roux method. We build two 1x2x3 blocks, solve all 4 top corners in one shot with CMLL, and finish with lightning-fast M-slice moves in LSE!",
-            "algorithm": "R2 B R2 U2 F' D2 B L U2 D2 R2 B2 U' B2 D F2 L2 D2 R2 U2",
-            "initialScramble": "F2 U2 R2 D2 B2 L2 F2 U' L2 D F2 L B' D2 F U2 R2 B' R2",
-            "phases": [
-              {
-                "phase": "Phase 1: First Block (FB - Left 1x2x3)",
-                "explanation": "We inspect the Blue-White center and edge. In just 5 moves (R2 B R2 U2 F'), we construct the complete 1x2x3 block on the left side of the cube, leaving the M-slice and entire right side open.",
-                "moves": "R2 B R2 U2 F'"
-              },
-              {
-                "phase": "Phase 2: Second Block (SB - Right 1x2x3)",
-                "explanation": "Using only R, r, and U moves, we build the matching Green-White 1x2x3 block on the right. Notice how the middle M-slice remains completely free to manipulate without breaking our left block!",
-                "moves": "D2 B L U2 D2 R2"
-              },
-              {
-                "phase": "Phase 3: CMLL (Corners of Last Layer)",
-                "explanation": "With both side blocks locked in, we check the 4 top corners. It's a U-set CMLL case! We execute the algorithm (B2 U' B2) to orient and permute all 4 corners simultaneously.",
-                "moves": "B2 U' B2"
-              },
-              {
-                "phase": "Phase 4: LSE (Last Six Edges - Solved!)",
-                "explanation": "The magic finale! We orient the 6 remaining edges (EO), place the UL and UR edges, and permute the final 4 M-slice edges with pure M2 and U2 finger flicking to solve the cube in just 20 total moves!",
-                "moves": "D F2 L2 D2 R2 U2"
-              }
-            ]
+            "title": "Roux Method Master Example Solve (4-Phase Walkthrough)",
+            "explanation": "Step through all 4 Roux phases with Yellow on top and Orange on Left: First Block, Second Block, 1-Look CMLL (T1), and pure <M, U> LSE (4a EO → 4b UL/UR → 4c EP) — 40 moves total.",
+            "algorithm": ROUX_MASTER_ALGORITHM,
+            "initialScramble": ROUX_MASTER_SCRAMBLE,
+            "phases": ROUX_MASTER_PHASES,
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • Orange Left"
           }
         ]
       },
       {
         "id": "roux-first-block",
-        "title": "Phase 1: First Block (FB - Left 1x2x3)",
-        "description": "Intuitive blockbuilding techniques on the left side of the cube.",
-        "lessons": [
-          {
-            "id": "roux-fb-dl-edge",
-            "title": "DL Edge Placement & Corner Matching",
-            "explanation": "Set the D-L edge (usually Blue/White) and build the first 1x2x2 block intuitively.",
-            "algorithm": "L U L' U L U2 L'"
-          },
-          {
-            "id": "roux-fb-complete",
-            "title": "Completing the 1x2x3 Left Block",
-            "explanation": "Finish the front and back pairs to lock in the entire left block.",
-            "algorithm": "U' L' U L U F' U' F"
-          }
-        ]
+        "title": "Phase 1: First Block (FB — Left 1×2×3)",
+        "description": "Build a 1×2×3 block on the Left side (DL, FL, BL edges + DFL, DBL corners around the Left center) using unrestricted, efficient moves.",
+        "lessons": ROUX_FB_LESSONS
       },
       {
         "id": "roux-second-block",
-        "title": "Phase 2: Second Block (SB - Right 1x2x3)",
-        "description": "Construct the right 1x2x3 block using only R, r, and U moves.",
-        "lessons": [
-          {
-            "id": "roux-sb-setup",
-            "title": "DR Edge & Back Pair Setup",
-            "explanation": "Bring the Green/White DR edge down and pair the back-right corner-edge without disturbing the left block.",
-            "algorithm": "R U' R' U' R U2 R'"
-          },
-          {
-            "id": "roux-sb-front-pair",
-            "title": "Front Right Pair Finish",
-            "explanation": "Slot the final corner-edge pair into the front-right to complete the second block.",
-            "algorithm": "r U' r' U' R U R'"
-          }
-        ]
+        "title": "Phase 2: Second Block (SB — Right 1×2×3)",
+        "description": "Build the Right 1×2×3 block using ONLY R, r, U, and M moves so the First Block stays 100% intact.",
+        "lessons": ROUX_SB_LESSONS
       },
       {
-        "id": "roux-cmll-set-1",
-        "title": "Phase 3: CMLL - O (Oriented - 2 cases)",
-        "description": "Corners of Last Layer algorithms for the O (Oriented - 2 cases) shape.",
-        "lessons": [
-          {
-            "id": "roux-cmll_o_adjacent",
-            "title": "O - Adjacent Swap",
-            "explanation": "CMLL algorithm for O - Adjacent Swap. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U R' F' R U R' U' R' F R2 U' R'"
-          },
-          {
-            "id": "roux-cmll_o_diagonal",
-            "title": "O - Diagonal Swap",
-            "explanation": "CMLL algorithm for O - Diagonal Swap. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r U R' U' r' F R F'"
-          }
-        ]
+        "id": "roux-cmll-all",
+        "title": "Phase 3: CMLL — Corners of the Last Layer (42 Cases)",
+        "description": "Orient and permute all 4 top-layer corners in 1 look across 8 sets while preserving both 1×2×3 blocks.",
+        "lessons": ROUX_CMLL_LESSONS
       },
       {
-        "id": "roux-cmll-set-2",
-        "title": "Phase 3: CMLL - U (Headlights - 6 cases)",
-        "description": "Corners of Last Layer algorithms for the U (Headlights - 6 cases) shape.",
-        "lessons": [
-          {
-            "id": "roux-cmll_u_forward",
-            "title": "U - Forward Bar",
-            "explanation": "CMLL algorithm for U - Forward Bar. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R2 D' R U2 R' D R U2 R"
-          },
-          {
-            "id": "roux-cmll_u_back",
-            "title": "U - Back Bar",
-            "explanation": "CMLL algorithm for U - Back Bar. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R2 D R' U2 R D' R' U2 R'"
-          },
-          {
-            "id": "roux-cmll_u_slash",
-            "title": "U - Slash",
-            "explanation": "CMLL algorithm for U - Slash. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "F R U R' U' R U R' U' F'"
-          },
-          {
-            "id": "roux-cmll_u_x",
-            "title": "U - X",
-            "explanation": "CMLL algorithm for U - X. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r U R' U' r' F R F'"
-          },
-          {
-            "id": "roux-cmll_u_rows",
-            "title": "U - Rows",
-            "explanation": "CMLL algorithm for U - Rows. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R' U' R U' R' U2 R"
-          },
-          {
-            "id": "roux-cmll_u_columns",
-            "title": "U - Columns",
-            "explanation": "CMLL algorithm for U - Columns. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U R' U R U2 R'"
-          }
-        ]
+        "id": "roux-lse-4a-eo",
+        "title": "4a: Edge Orientation (EO — 6 Cases)",
+        "description": "Orient all 6 edges so every top/bottom sticker on the M-slice and U-layer is Yellow or White.",
+        "lessons": ROUX_LSE_SUBPHASES[0].lessons
       },
       {
-        "id": "roux-cmll-set-3",
-        "title": "Phase 3: CMLL - T (Chameleon - 6 cases)",
-        "description": "Corners of Last Layer algorithms for the T (Chameleon - 6 cases) shape.",
-        "lessons": [
-          {
-            "id": "roux-cmll_t_left_bar",
-            "title": "T - Left Bar",
-            "explanation": "CMLL algorithm for T - Left Bar. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r U R' U' r' F R F'"
-          },
-          {
-            "id": "roux-cmll_t_right_bar",
-            "title": "T - Right Bar",
-            "explanation": "CMLL algorithm for T - Right Bar. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R' U' R U R' F' R U R' U' R' F R"
-          },
-          {
-            "id": "roux-cmll_t_row",
-            "title": "T - Row",
-            "explanation": "CMLL algorithm for T - Row. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "F R U R' U' F'"
-          },
-          {
-            "id": "roux-cmll_t_dots",
-            "title": "T - Dots",
-            "explanation": "CMLL algorithm for T - Dots. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r' U' R U r U' R'"
-          },
-          {
-            "id": "roux-cmll_t_anti_slash",
-            "title": "T - Anti-Slash",
-            "explanation": "CMLL algorithm for T - Anti-Slash. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U2 R' U' R U' R2 Y L' U' L U F"
-          },
-          {
-            "id": "roux-cmll_t_slash",
-            "title": "T - Slash",
-            "explanation": "CMLL algorithm for T - Slash. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r U' r2 U r2 U r' "
-          }
-        ]
+        "id": "roux-lse-4b-ulur",
+        "title": "4b: UL & UR Edges (4 Cases)",
+        "description": "Solve the Upper-Left (Yellow-Orange) and Upper-Right (Yellow-Red) edges while keeping all 6 edges oriented.",
+        "lessons": ROUX_LSE_SUBPHASES[1].lessons
       },
       {
-        "id": "roux-cmll-set-4",
-        "title": "Phase 3: CMLL - L (Bowtie - 6 cases)",
-        "description": "Corners of Last Layer algorithms for the L (Bowtie - 6 cases) shape.",
-        "lessons": [
-          {
-            "id": "roux-cmll_l_mirror",
-            "title": "L - Mirror",
-            "explanation": "CMLL algorithm for L - Mirror. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "F' r U R' U' r' F R"
-          },
-          {
-            "id": "roux-cmll_l_pure",
-            "title": "L - Pure",
-            "explanation": "CMLL algorithm for L - Pure. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U2 R' U' R U R' U' R U' R'"
-          },
-          {
-            "id": "roux-cmll_l_front_target",
-            "title": "L - Front Target",
-            "explanation": "CMLL algorithm for L - Front Target. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r' U2 R U R' U r"
-          },
-          {
-            "id": "roux-cmll_l_back_target",
-            "title": "L - Back Target",
-            "explanation": "CMLL algorithm for L - Back Target. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r U2 R' U' R U' r'"
-          },
-          {
-            "id": "roux-cmll_l_diagonals",
-            "title": "L - Diagonals",
-            "explanation": "CMLL algorithm for L - Diagonals. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R' U2 R U R' U R"
-          },
-          {
-            "id": "roux-cmll_l_columns",
-            "title": "L - Columns",
-            "explanation": "CMLL algorithm for L - Columns. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U R' U R U2 R'"
-          }
-        ]
-      },
-      {
-        "id": "roux-cmll-set-5",
-        "title": "Phase 3: CMLL - S (Sune - 6 cases)",
-        "description": "Corners of Last Layer algorithms for the S (Sune - 6 cases) shape.",
-        "lessons": [
-          {
-            "id": "roux-cmll_s_left_bar",
-            "title": "Sune - Left Bar",
-            "explanation": "CMLL algorithm for Sune - Left Bar. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U R' U R U2 R'"
-          },
-          {
-            "id": "roux-cmll_s_x_check",
-            "title": "Sune - X Check",
-            "explanation": "CMLL algorithm for Sune - X Check. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U R' U' R' F R F'"
-          },
-          {
-            "id": "roux-cmll_s_forward_slash",
-            "title": "Sune - Forward Slash",
-            "explanation": "CMLL algorithm for Sune - Forward Slash. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "F R U R' U' F' R U R' U R U2 R'"
-          },
-          {
-            "id": "roux-cmll_s_back_slash",
-            "title": "Sune - Back Slash",
-            "explanation": "CMLL algorithm for Sune - Back Slash. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U R' U R' F R F' R U2 R'"
-          },
-          {
-            "id": "roux-cmll_s_columns",
-            "title": "Sune - Columns",
-            "explanation": "CMLL algorithm for Sune - Columns. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r U R' U' r' F R F'"
-          },
-          {
-            "id": "roux-cmll_s_rows",
-            "title": "Sune - Rows",
-            "explanation": "CMLL algorithm for Sune - Rows. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R' U' R U' R' U2 R"
-          }
-        ]
-      },
-      {
-        "id": "roux-cmll-set-6",
-        "title": "Phase 3: CMLL - AS (Anti-Sune - 6 cases)",
-        "description": "Corners of Last Layer algorithms for the AS (Anti-Sune - 6 cases) shape.",
-        "lessons": [
-          {
-            "id": "roux-cmll_as_right_bar",
-            "title": "Anti-Sune - Right Bar",
-            "explanation": "CMLL algorithm for Anti-Sune - Right Bar. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U2 R' U' R U' R'"
-          },
-          {
-            "id": "roux-cmll_as_x_check",
-            "title": "Anti-Sune - X Check",
-            "explanation": "CMLL algorithm for Anti-Sune - X Check. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R' U' R U' R' U2 R"
-          },
-          {
-            "id": "roux-cmll_as_back_slash",
-            "title": "Anti-Sune - Back Slash",
-            "explanation": "CMLL algorithm for Anti-Sune - Back Slash. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "F R U R' U' F'"
-          },
-          {
-            "id": "roux-cmll_as_forward_slash",
-            "title": "Anti-Sune - Forward Slash",
-            "explanation": "CMLL algorithm for Anti-Sune - Forward Slash. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r U R' U' r' F R F'"
-          },
-          {
-            "id": "roux-cmll_as_columns",
-            "title": "Anti-Sune - Columns",
-            "explanation": "CMLL algorithm for Anti-Sune - Columns. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U R' U R U2 R'"
-          },
-          {
-            "id": "roux-cmll_as_rows",
-            "title": "Anti-Sune - Rows",
-            "explanation": "CMLL algorithm for Anti-Sune - Rows. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R2 D' R U2 R' D R U2 R"
-          }
-        ]
-      },
-      {
-        "id": "roux-cmll-set-7",
-        "title": "Phase 3: CMLL - Pi (Wheel - 6 cases)",
-        "description": "Corners of Last Layer algorithms for the Pi (Wheel - 6 cases) shape.",
-        "lessons": [
-          {
-            "id": "roux-cmll_pi_right_bar",
-            "title": "Pi - Right Bar",
-            "explanation": "CMLL algorithm for Pi - Right Bar. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U2 R2 U' R2 U' R2 U2 R"
-          },
-          {
-            "id": "roux-cmll_pi_back_slash",
-            "title": "Pi - Back Slash",
-            "explanation": "CMLL algorithm for Pi - Back Slash. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "F R U R' U' R U R' U' F'"
-          },
-          {
-            "id": "roux-cmll_pi_x",
-            "title": "Pi - X",
-            "explanation": "CMLL algorithm for Pi - X. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r U R' U' r' F R F'"
-          },
-          {
-            "id": "roux-cmll_pi_columns",
-            "title": "Pi - Columns",
-            "explanation": "CMLL algorithm for Pi - Columns. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U R' U R U2 R'"
-          },
-          {
-            "id": "roux-cmll_pi_slash",
-            "title": "Pi - Slash",
-            "explanation": "CMLL algorithm for Pi - Slash. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R' U' R U' R' U2 R"
-          },
-          {
-            "id": "roux-cmll_pi_pure",
-            "title": "Pi - Pure",
-            "explanation": "CMLL algorithm for Pi - Pure. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "F (R U R' U')3 F'"
-          }
-        ]
-      },
-      {
-        "id": "roux-cmll-set-8",
-        "title": "Phase 3: CMLL - H (Double Headlights - 4 cases)",
-        "description": "Corners of Last Layer algorithms for the H (Double Headlights - 4 cases) shape.",
-        "lessons": [
-          {
-            "id": "roux-cmll_h_column",
-            "title": "H - Column",
-            "explanation": "CMLL algorithm for H - Column. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "F R U R' U' R U R' U' R U R' F'"
-          },
-          {
-            "id": "roux-cmll_h_row",
-            "title": "H - Row",
-            "explanation": "CMLL algorithm for H - Row. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U R' U R U' R' U R U2 R'"
-          },
-          {
-            "id": "roux-cmll_h_slash",
-            "title": "H - Slash",
-            "explanation": "CMLL algorithm for H - Slash. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "r U R' U' r' F R F'"
-          },
-          {
-            "id": "roux-cmll_h_pure",
-            "title": "H - Pure",
-            "explanation": "CMLL algorithm for H - Pure. Solves corner orientation and permutation simultaneously.",
-            "algorithm": "R U2 R' U' R U R' U' R U' R'"
-          }
-        ]
-      },
-      {
-        "id": "roux-lse-steps",
-        "title": "Phase 4: LSE (Last Six Edges Sub-Steps)",
-        "description": "M-slice and U-layer algorithms to complete the remaining 6 edges.",
-        "lessons": [
-          {
-            "id": "roux-lse-1",
-            "title": "4a. Edge Orientation (EO)",
-            "explanation": "Orient all 6 remaining edges so white/yellow faces up or down.",
-            "algorithm": "M' U M'"
-          },
-          {
-            "id": "roux-lse-2",
-            "title": "4b. UL & UR Edges",
-            "explanation": "Place the Upper-Left (UL) and Upper-Right (UR) edges into their correct positions.",
-            "algorithm": "M2 U2 M2"
-          },
-          {
-            "id": "roux-lse-3",
-            "title": "4c. EP (Edge Permutation)",
-            "explanation": "Permute the remaining 4 M-slice edges to solve the cube.",
-            "algorithm": "M2 U2 M2 U2"
-          }
-        ]
+        "id": "roux-lse-4c-ep",
+        "title": "4c: Edge Permutation — Last 4 Edges (4 Cases)",
+        "description": "Permute the final 4 M-slice edges (UF, UB, DF, DB) using only M and U2 moves to complete the cube.",
+        "lessons": ROUX_LSE_SUBPHASES[2].lessons
       }
     ]
   },
@@ -2145,205 +1345,49 @@ const RAW_ACADEMY_COURSES: Course[] = [
     "id": "zz",
     "title": "ZZ Method",
     "badge": "Expert",
-    "description": "Zero-rotation mastery with EOline edge orientation, ZZF2L blockbuilding, and COLL/EPLL last layer.",
+    "description": "Edge orientation first (EOline), pure <R, U, L> rotationless ZZF2L, 40 unique EO-preserving COLLs, and 4 fast EPLL finishes.",
     "progress": 0,
     "modules": [
       {
         "id": "zz-breakdown-module",
-        "title": "Full Example Solve Breakdown",
-        "description": "Rotationless solve demonstration featuring EOline inspection, ZZF2L blockbuilding, and COLL/EPLL finish.",
+        "title": "Full 3-Phase Master Example Solve (42 Moves)",
+        "description": "Verified 42-move ZZ walkthrough: 5-move EOline (8 bad edges → 0), pure <R, U, L> ZZF2L, and COLL T3 → Ua-Perm finish.",
         "lessons": [
           {
             "id": "zz-full-solve",
-            "title": "Full Example Solve Breakdown (ZZ Rotationless Masterclass)",
-            "explanation": "What's up cubers! Welcome to the rotationless realm of the ZZ Method. We count the bad edges in inspection, orient all 12 at once while placing the line in EOline, and solve the rest of the cube using strictly R, U, and L moves—zero cube rotations!",
-            "algorithm": "L2 B R2 U F D2 R B L2 U' R2 U' D' F2 U2 F2 L2",
-            "initialScramble": "L2 U2 F2 R2 D2 B2 U2 L2 B2 D' L2 B' R' D2 F' U' R2 B' L2",
-            "phases": [
-              {
-                "phase": "Phase 1: EOLine (Edge Orientation + Line)",
-                "explanation": "During inspection, we find 4 bad edges. With a quick F and D setup, we orient every single edge on the cube and lock in the DF and DB line edges on the bottom layer.",
-                "moves": "L2 B R2 U F D2"
-              },
-              {
-                "phase": "Phase 2: ZZF2L (Rotationless Left & Right Blocks)",
-                "explanation": "Because all 12 edges are already oriented, every F2L pair can be formed and slotted using ONLY R, U, and L moves. Zero regrips, zero cube rotations—pure speed and flawless lookahead.",
-                "moves": "R B L2 U' R2"
-              },
-              {
-                "phase": "Phase 3: COLL & EPLL (Last Layer - Solved!)",
-                "explanation": "Thanks to EOline, the top yellow cross is automatically preserved! We jump straight to COLL to solve corner orientation and permutation in one algorithm, then finish with a 4-move EPLL to solve the entire cube!",
-                "moves": "U' D' F2 U2 F2 L2"
-              }
-            ]
+            "title": "ZZ Method Master Example Solve (3-Phase Walkthrough)",
+            "explanation": "Step through all 3 ZZ phases with Yellow on top and Green on Front: EOline clears 8 bad edges to 0, rotationless <R, U, L> ZZF2L finishes both blocks with a pre-solved Yellow Cross, and COLL T3 + Ua-Perm solve the cube — 42 moves total.",
+            "algorithm": ZZ_MASTER_ALGORITHM,
+            "initialScramble": ZZ_MASTER_SCRAMBLE,
+            "phases": ZZ_MASTER_PHASES,
+            "cubeOrientation": "yellow-top",
+            "orientation": "Yellow on top • Green Front"
           }
         ]
       },
       {
         "id": "zz-eoline-module",
         "title": "Phase 1: EOline (Edge Orientation + Line)",
-        "description": "Orient all 12 edges and position the DF and DB line edges on the bottom.",
-        "lessons": [
-          {
-            "id": "zz-eoline-inspection",
-            "title": "EO Inspection & Bad Edge Identification",
-            "explanation": "Analyze the cube during inspection to identify bad edges (edges with flipped orientation relative to the F/B axis).",
-            "algorithm": "F R U R' U' F'"
-          },
-          {
-            "id": "zz-eoline-placement",
-            "title": "DF/DB Line Placement",
-            "explanation": "Place the Down-Front and Down-Back edges into the D layer to create the guiding line.",
-            "algorithm": "D R2 L2 D'"
-          }
-        ]
+        "description": "Orient all 12 edges using F/B quarter turns while placing the White-Green (DF) and White-Blue (DB) edges onto the bottom line.",
+        "lessons": ZZ_EOLINE_LESSONS
       },
       {
         "id": "zz-f2l-blocks",
-        "title": "Phase 2: ZZF2L (Rotationless Left & Right Blocks)",
-        "description": "Build both 1x2x3 blocks using only R, U, and L moves without rotating the cube.",
-        "lessons": [
-          {
-            "id": "zz-f2l-left-block",
-            "title": "Left Block Construction (L, U moves)",
-            "explanation": "Pair and slot pieces into the left side. Zero F/B moves needed because all edges are already oriented.",
-            "algorithm": "L U L' U L U2 L'"
-          },
-          {
-            "id": "zz-f2l-right-block",
-            "title": "Right Block Construction (R, U moves)",
-            "explanation": "Pair and slot pieces into the right side using standard ergonomic right-hand triggers.",
-            "algorithm": "R U' R' U' R U2 R'"
-          }
-        ]
+        "title": "Phase 2: ZZF2L — Rotationless Side Blocks (8 Drills)",
+        "description": "Build the Left and Right 1×2×3 blocks using strictly R, U, and L moves — zero F, B, D moves and zero cube rotations.",
+        "lessons": ZZ_F2L_LESSONS
       },
       {
-        "id": "zz-coll-set-1",
-        "title": "Phase 3a: COLL - Sune Set (6 Cases)",
-        "description": "Corners of Last Layer algorithms for the Sune Set (6 Cases) configuration.",
-        "lessons": [
-          {
-            "id": "zz-coll_sune_1",
-            "title": "Sune - Anti-Pure",
-            "explanation": "COLL algorithm for Sune - Anti-Pure. Solves corner orientation and permutation while preserving the pre-oriented top cross.",
-            "algorithm": "R U R' U R U2 R'"
-          },
-          {
-            "id": "zz-coll_sune_2",
-            "title": "Sune - Diagonal",
-            "explanation": "COLL algorithm for Sune - Diagonal. Solves corner orientation and permutation while preserving the pre-oriented top cross.",
-            "algorithm": "F R U R' U' F' R U R' U R U2 R'"
-          }
-        ]
-      },
-      {
-        "id": "zz-coll-set-2",
-        "title": "Phase 3a: COLL - Anti-Sune Set (6 Cases)",
-        "description": "Corners of Last Layer algorithms for the Anti-Sune Set (6 Cases) configuration.",
-        "lessons": [
-          {
-            "id": "zz-coll_antisune_1",
-            "title": "Anti-Sune - Pure",
-            "explanation": "COLL algorithm for Anti-Sune - Pure. Solves corner orientation and permutation while preserving the pre-oriented top cross.",
-            "algorithm": "R U2 R' U' R U' R'"
-          }
-        ]
-      },
-      {
-        "id": "zz-coll-set-3",
-        "title": "Phase 3a: COLL - H Set (4 Cases)",
-        "description": "Corners of Last Layer algorithms for the H Set (4 Cases) configuration.",
-        "lessons": [
-          {
-            "id": "zz-coll_h_1",
-            "title": "H - Columns",
-            "explanation": "COLL algorithm for H - Columns. Solves corner orientation and permutation while preserving the pre-oriented top cross.",
-            "algorithm": "R U2 R' U' R U R' U' R U' R'"
-          }
-        ]
-      },
-      {
-        "id": "zz-coll-set-4",
-        "title": "Phase 3a: COLL - Pi Set (6 Cases)",
-        "description": "Corners of Last Layer algorithms for the Pi Set (6 Cases) configuration.",
-        "lessons": [
-          {
-            "id": "zz-coll_pi_1",
-            "title": "Pi - Pure",
-            "explanation": "COLL algorithm for Pi - Pure. Solves corner orientation and permutation while preserving the pre-oriented top cross.",
-            "algorithm": "F R U R' U' R U R' U' F'"
-          }
-        ]
-      },
-      {
-        "id": "zz-coll-set-5",
-        "title": "Phase 3a: COLL - U Set (6 Cases)",
-        "description": "Corners of Last Layer algorithms for the U Set (6 Cases) configuration.",
-        "lessons": [
-          {
-            "id": "zz-coll_u_1",
-            "title": "U - Forward Bar",
-            "explanation": "COLL algorithm for U - Forward Bar. Solves corner orientation and permutation while preserving the pre-oriented top cross.",
-            "algorithm": "R2 D' R U2 R' D R U2 R"
-          }
-        ]
-      },
-      {
-        "id": "zz-coll-set-6",
-        "title": "Phase 3a: COLL - T Set (6 Cases)",
-        "description": "Corners of Last Layer algorithms for the T Set (6 Cases) configuration.",
-        "lessons": [
-          {
-            "id": "zz-coll_t_1",
-            "title": "T - Rows",
-            "explanation": "COLL algorithm for T - Rows. Solves corner orientation and permutation while preserving the pre-oriented top cross.",
-            "algorithm": "r U R' U' r' F R F'"
-          }
-        ]
-      },
-      {
-        "id": "zz-coll-set-7",
-        "title": "Phase 3a: COLL - L Set (6 Cases)",
-        "description": "Corners of Last Layer algorithms for the L Set (6 Cases) configuration.",
-        "lessons": [
-          {
-            "id": "zz-coll_l_1",
-            "title": "L - Pure",
-            "explanation": "COLL algorithm for L - Pure. Solves corner orientation and permutation while preserving the pre-oriented top cross.",
-            "algorithm": "F' r U R' U' r' F R"
-          }
-        ]
+        "id": "zz-coll-all",
+        "title": "Subphase 3A: COLL — Corners of Last Layer (40 Cases)",
+        "description": "Orient and permute all 4 top corners simultaneously while keeping every top edge Yellow-up (7 OCLL sets).",
+        "lessons": ZZ_COLL_LESSONS
       },
       {
         "id": "zz-epll-all",
-        "title": "Phase 3b: EPLL (Edge Permutation of Last Layer)",
-        "description": "Cycle the top layer edges to complete the solve (Ua, Ub, H, Z perms).",
-        "lessons": [
-          {
-            "id": "zz-epll_ua",
-            "title": "Ua Perm",
-            "explanation": "EPLL algorithm for Ua Perm. Finishes the solve in 1 quick trigger.",
-            "algorithm": "R U' R U R U R U' R' U' R2"
-          },
-          {
-            "id": "zz-epll_ub",
-            "title": "Ub Perm",
-            "explanation": "EPLL algorithm for Ub Perm. Finishes the solve in 1 quick trigger.",
-            "algorithm": "R2 U R U R' U' R' U' R' U R'"
-          },
-          {
-            "id": "zz-epll_h",
-            "title": "H Perm",
-            "explanation": "EPLL algorithm for H Perm. Finishes the solve in 1 quick trigger.",
-            "algorithm": "M2 U M2 U2 M2 U M2"
-          },
-          {
-            "id": "zz-epll_z",
-            "title": "Z Perm",
-            "explanation": "EPLL algorithm for Z Perm. Finishes the solve in 1 quick trigger.",
-            "algorithm": "M' U M2 U M2 U M' U2 M2"
-          }
-        ]
+        "title": "Subphase 3B: EPLL — Edge Permutation of Last Layer (4 Cases)",
+        "description": "After COLL solves all 4 corners while preserving the Yellow Cross, finish with one of 4 fast edge-only algorithms.",
+        "lessons": ZZ_EPLL_LESSONS
       }
     ]
   }

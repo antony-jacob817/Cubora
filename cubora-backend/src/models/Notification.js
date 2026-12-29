@@ -15,7 +15,16 @@ const notificationSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['mention', 'reply', 'like', 'streak', 'achievement'],
+    enum: [
+      'achievement',
+      'pb',
+      'rank_tier',
+      'academy_milestone',
+      'like',
+      'reply',
+      'mention',
+      'security'
+    ],
     required: true
   },
   title: {
@@ -25,6 +34,13 @@ const notificationSchema = new mongoose.Schema({
   content: {
     type: String,
     required: true
+  },
+  dedupeKey: {
+    type: String,
+    default: undefined
+  },
+  route: {
+    type: String
   },
   post: {
     type: mongoose.Schema.Types.ObjectId,
@@ -53,5 +69,12 @@ const notificationSchema = new mongoose.Schema({
 });
 
 notificationSchema.index({ recipient: 1, createdAt: -1 });
+notificationSchema.index(
+  { recipient: 1, dedupeKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { dedupeKey: { $type: 'string' } }
+  }
+);
 
 module.exports = mongoose.model('Notification', notificationSchema);

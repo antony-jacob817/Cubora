@@ -2,7 +2,14 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 
 type TimerState = 'PRE_INSPECTION' | 'PRE_INSPECTION_HOLD' | 'INSPECTION' | 'READY_WAIT' | 'READY' | 'RUNNING' | 'STOPPED';
 
-export function useTimer(useInspection = true, voiceEnabled = true, isPhaseMode = false, numPhases = 1) {
+export function useTimer(
+  useInspection = true,
+  voiceEnabled = true,
+  isPhaseMode = false,
+  numPhases = 1,
+  onTick?: (elapsedMs: number) => void,
+  onInspectionTick?: (display: string | number) => void
+) {
   const [state, setState] = useState<TimerState>('PRE_INSPECTION');
   const [time, setTime] = useState(0);
   const [inspectionTime, setInspectionTime] = useState<string | number>(0);
@@ -15,8 +22,14 @@ export function useTimer(useInspection = true, voiceEnabled = true, isPhaseMode 
   const startTimeRef = useRef(0);
   const animationFrameRef = useRef(0);
   const inspectionStartRef = useRef(0);
+  const lastInspectionDisplayRef = useRef<string | number>(0);
+  const lastPenaltyRef = useRef<'None' | '+2' | 'DNF'>('None');
   const readyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const preInspectionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onTickRef = useRef(onTick);
+  onTickRef.current = onTick;
+  const onInspectionTickRef = useRef(onInspectionTick);
+  onInspectionTickRef.current = onInspectionTick;
 
   const isHoldingRef = useRef(false);
 
@@ -36,8 +49,13 @@ export function useTimer(useInspection = true, voiceEnabled = true, isPhaseMode 
   }, []);
 
   const updateTime = useCallback(() => {
-    const now = performance.now();
-    setTime(now - startTimeRef.current);
+    const elapsed = performance.now() - startTimeRef.current;
+    if (onTickRef.current) {
+      // Zero-re-render path: update display DOM ref directly at 60Hz
+      onTickRef.current(elapsed);
+    } else {
+      setTime(elapsed);
+    }
     animationFrameRef.current = requestAnimationFrame(updateTime);
   }, []);
 
@@ -68,14 +86,30 @@ export function useTimer(useInspection = true, voiceEnabled = true, isPhaseMode 
       }
     }
 
+    let nextDisplay: string | number;
+    let nextPenalty: 'None' | '+2' | 'DNF' = 'None';
     if (elapsed >= 17) {
-      setPenalty('DNF');
-      setInspectionTime('DNF');
+      nextPenalty = 'DNF';
+      nextDisplay = 'DNF';
     } else if (elapsed >= 15) {
-      setPenalty('+2');
-      setInspectionTime('+2');
+      nextPenalty = '+2';
+      nextDisplay = '+2';
     } else {
-      setInspectionTime(Math.floor(elapsed));
+      nextDisplay = Math.floor(elapsed);
+    }
+
+    if (nextPenalty !== lastPenaltyRef.current) {
+      lastPenaltyRef.current = nextPenalty;
+      setPenalty(nextPenalty);
+    }
+
+    if (nextDisplay !== lastInspectionDisplayRef.current) {
+      lastInspectionDisplayRef.current = nextDisplay;
+      if (onInspectionTickRef.current) {
+        onInspectionTickRef.current(nextDisplay);
+      } else {
+        setInspectionTime(nextDisplay);
+      }
     }
 
     animationFrameRef.current = requestAnimationFrame(updateInspection);
@@ -89,6 +123,8 @@ export function useTimer(useInspection = true, voiceEnabled = true, isPhaseMode 
     // to prevent React Strict Mode from double-firing the phase taps.
     if (state === 'PRE_INSPECTION') {
         setTime(0);
+        lastInspectionDisplayRef.current = 0;
+        lastPenaltyRef.current = 'None';
         setInspectionTime(0);
         setPenalty('None');
         splitsRef.current = [];
@@ -99,6 +135,7 @@ export function useTimer(useInspection = true, voiceEnabled = true, isPhaseMode 
             preInspectionTimeoutRef.current = setTimeout(() => {
                 setState('INSPECTION');
                 inspectionStartRef.current = performance.now();
+                lastInspectionDisplayRef.current = 0;
                 eightSecRef.current = false; twelveSecRef.current = false;
                 if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
                 animationFrameRef.current = requestAnimationFrame(updateInspection);
@@ -132,7 +169,11 @@ export function useTimer(useInspection = true, voiceEnabled = true, isPhaseMode 
         }
     } 
     else if (state === 'STOPPED') {
-        setTime(0); setInspectionTime(0); setPenalty('None');
+        setTime(0);
+        lastInspectionDisplayRef.current = 0;
+        lastPenaltyRef.current = 'None';
+        setInspectionTime(0);
+        setPenalty('None');
         splitsRef.current = []; setActivePhaseIndex(0);
         eightSecRef.current = false; twelveSecRef.current = false;
 
@@ -141,6 +182,7 @@ export function useTimer(useInspection = true, voiceEnabled = true, isPhaseMode 
             preInspectionTimeoutRef.current = setTimeout(() => {
                 setState('INSPECTION');
                 inspectionStartRef.current = performance.now();
+                lastInspectionDisplayRef.current = 0;
                 eightSecRef.current = false; twelveSecRef.current = false;
                 if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
                 animationFrameRef.current = requestAnimationFrame(updateInspection);
@@ -174,19 +216,37 @@ export function useTimer(useInspection = true, voiceEnabled = true, isPhaseMode 
   }, [state, useInspection, updateTime]);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.repeat) return;
-      if ((e.target as HTMLElement).closest('input') || (e.target as HTMLElement).closest('textarea')) return;
-      e.preventDefault(); triggerPressStart();
-    };
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.code !== 'Space') return;
-      if ((e.target as HTMLElement).closest('input') || (e.target as HTMLElement).closest('textarea')) return;
-      e.preventDefault(); triggerPressEnd();
+    const isEditable = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      if (isEditable(e.target)) return;
+
+      // Always block page scroll & default button click BEFORE any early returns
+      e.preventDefault();
+
+      if (e.repeat) return;
+      if (document.activeElement instanceof HTMLButtonElement) {
+        document.activeElement.blur();
+      }
+
+      triggerPressStart();
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      if (isEditable(e.target)) return;
+      e.preventDefault();
+
+      triggerPressEnd();
+    };
+
+    window.addEventListener('keydown', handleKeyDown, { passive: false });
+    window.addEventListener('keyup', handleKeyUp, { passive: false });
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
 interface MagneticProps {
@@ -9,6 +9,21 @@ interface MagneticProps {
 export function Magnetic({ children, pullFactor = 0.15 }: MagneticProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [isFinePointer, setIsFinePointer] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(pointer: fine)').matches : true
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(pointer: fine)');
+    const update = () => setIsFinePointer(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  if (!isFinePointer) {
+    return <div className="inline-block w-full sm:w-auto relative z-10">{children}</div>;
+  }
 
   const handleMouse = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!ref.current) return;

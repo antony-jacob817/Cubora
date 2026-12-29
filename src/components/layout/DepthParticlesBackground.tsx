@@ -15,24 +15,51 @@ export const DepthParticlesBackground: React.FC = () => {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
-    let animationFrameId: number;
-    let particles: Particle[] = [];
-    const particleCount = 85;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
 
-    // Track normalized mouse targets [-0.5, 0.5]
-    const mouse = {
-      x: 0,
-      y: 0,
-      targetX: 0,
-      targetY: 0,
-    };
+    const isCoarseOrMobile =
+      window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+    const dpr = isCoarseOrMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    const particleCount = isCoarseOrMobile ? 20 : 42;
+    const connectionDist = isCoarseOrMobile ? 76 : 95;
+    const connectionDistSq = connectionDist * connectionDist;
+    const closeDistSq = connectionDistSq * 0.35;
+
+    let animationFrameId: number | null = null;
+    let isRunning = false;
+    let isDark = document.documentElement.classList.contains('dark');
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let particles: Particle[] = [];
+
+    const mouse = { x: 0, y: 0, targetX: 0, targetY: 0 };
+
+    // Keep track of dark/light mode changes without querying DOM every frame
+    const themeObserver = new MutationObserver(() => {
+      isDark = document.documentElement.classList.contains('dark');
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+
+    const isPaused = () =>
+      document.hidden ||
+      document.body.dataset.pauseParticles === 'true' ||
+      window.location.pathname === '/scanner';
 
     const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
     const initParticles = () => {
@@ -40,127 +67,195 @@ export const DepthParticlesBackground: React.FC = () => {
       particles = [];
       for (let i = 0; i < particleCount; i++) {
         particles.push({
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height,
-          vx: (Math.random() - 0.5) * 0.15, // Slow, ambient drift
-          vy: (Math.random() - 0.5) * 0.15,
-          radius: Math.random() * 1.5 + 0.6,
-          depth: 0.1 + Math.random() * 0.9, // Dynamic layer depth
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 0.16,
+          vy: (Math.random() - 0.5) * 0.16,
+          radius: Math.random() * 1.4 + 0.6,
+          depth: 0.15 + Math.random() * 0.85,
         });
       }
     };
 
     const handleMouseMove = (e: MouseEvent) => {
-      mouse.targetX = (e.clientX / window.innerWidth) - 0.5;
-      mouse.targetY = (e.clientY / window.innerHeight) - 0.5;
+      if (isCoarseOrMobile) return;
+      mouse.targetX = e.clientX / width - 0.5;
+      mouse.targetY = e.clientY / height - 0.5;
     };
 
-    const handleTouchMove = (e: TouchEvent) => {
-      if (e.touches.length > 0) {
-        mouse.targetX = (e.touches[0].clientX / window.innerWidth) - 0.5;
-        mouse.targetY = (e.touches[0].clientY / window.innerHeight) - 0.5;
-      }
-    };
+    const closeLines: number[] = [];
+    const farLines: number[] = [];
 
     const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (isPaused()) {
+        isRunning = false;
+        animationFrameId = null;
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
 
-      // Spring-loaded mouse interpolation
-      mouse.x += (mouse.targetX - mouse.x) * 0.06;
-      mouse.y += (mouse.targetY - mouse.y) * 0.06;
+      ctx.clearRect(0, 0, width, height);
 
-      const isDark = document.documentElement.classList.contains('dark');
+      if (!isCoarseOrMobile) {
+        mouse.x += (mouse.targetX - mouse.x) * 0.05;
+        mouse.y += (mouse.targetY - mouse.y) * 0.05;
+      }
 
-      // Sync color palettes based on active theme mode
-      const particleColor = isDark ? '245, 247, 250' : '15, 23, 42';
-      const connectionColor = isDark ? '255, 255, 255' : '15, 23, 42';
+      const particleRGB = isDark ? '245, 247, 250' : '15, 23, 42';
+      const lineRGB = isDark ? '255, 255, 255' : '15, 23, 42';
+      const count = particles.length;
 
-      particles.forEach((p, idx) => {
-        // 1. Ambient constant drift
+      closeLines.length = 0;
+      farLines.length = 0;
+
+      // Batch particle positions into two opacity buckets for fewer state changes
+      ctx.beginPath();
+      const dimAlpha = isDark ? 0.14 : 0.05;
+      ctx.fillStyle = `rgba(${particleRGB}, ${dimAlpha})`;
+      const brightParticles: number[] = [];
+
+      const drawXArr = new Float32Array(count);
+      const drawYArr = new Float32Array(count);
+
+      for (let i = 0; i < count; i++) {
+        const p = particles[i];
         p.x += p.vx;
         p.y += p.vy;
 
-        // 2. Parallax mouse displacement offset based on depth layers
-        // Deeper particles offset more, simulating genuine spatial depth
-        const offsetX = mouse.x * p.depth * 95;
-        const offsetY = mouse.y * p.depth * 95;
+        const offsetX = isCoarseOrMobile ? 0 : mouse.x * p.depth * 80;
+        const offsetY = isCoarseOrMobile ? 0 : mouse.y * p.depth * 80;
 
-        let drawX = p.x + offsetX;
-        let drawY = p.y + offsetY;
+        let dx = p.x + offsetX;
+        let dy = p.y + offsetY;
 
-        // Wrap coordinate bounds cleanly inside viewport constraints
-        if (drawX < -20) {
-          p.x = canvas.width + 20 - offsetX;
-          drawX = p.x + offsetX;
-        } else if (drawX > canvas.width + 20) {
+        if (dx < -20) {
+          p.x = width + 20 - offsetX;
+          dx = p.x + offsetX;
+        } else if (dx > width + 20) {
           p.x = -20 - offsetX;
-          drawX = p.x + offsetX;
+          dx = p.x + offsetX;
         }
-
-        if (drawY < -20) {
-          p.y = canvas.height + 20 - offsetY;
-          drawY = p.y + offsetY;
-        } else if (drawY > canvas.height + 20) {
+        if (dy < -20) {
+          p.y = height + 20 - offsetY;
+          dy = p.y + offsetY;
+        } else if (dy > height + 20) {
           p.y = -20 - offsetY;
-          drawY = p.y + offsetY;
+          dy = p.y + offsetY;
         }
 
-        // Draw particle sphere
-        const baseRadius = p.radius * (0.6 + p.depth * 0.6);
-        const opacity = isDark
-          ? (0.08 + p.depth * 0.22)
-          : (0.03 + p.depth * 0.07);
+        drawXArr[i] = dx;
+        drawYArr[i] = dy;
 
+        const r = p.radius * (0.6 + p.depth * 0.55);
+        if (p.depth > 0.6) {
+          brightParticles.push(dx, dy, r);
+        } else {
+          ctx.moveTo(dx + r, dy);
+          ctx.arc(dx, dy, r, 0, Math.PI * 2);
+        }
+      }
+      ctx.fill();
+
+      if (brightParticles.length > 0) {
         ctx.beginPath();
-        ctx.arc(drawX, drawY, baseRadius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${particleColor}, ${opacity})`;
+        ctx.fillStyle = `rgba(${particleRGB}, ${isDark ? 0.28 : 0.09})`;
+        for (let k = 0; k < brightParticles.length; k += 3) {
+          const bx = brightParticles[k];
+          const by = brightParticles[k + 1];
+          const br = brightParticles[k + 2];
+          ctx.moveTo(bx + br, by);
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
+        }
         ctx.fill();
+      }
 
-        // Connect extremely close neighbors (faint synaptic net constellation)
-        for (let j = idx + 1; j < particles.length; j++) {
-          const p2 = particles[j];
-          const p2OffsetX = mouse.x * p2.depth * 95;
-          const p2OffsetY = mouse.y * p2.depth * 95;
-          const p2DrawX = p2.x + p2OffsetX;
-          const p2DrawY = p2.y + p2OffsetY;
-
-          const dist = Math.hypot(drawX - p2DrawX, drawY - p2DrawY);
-          if (dist < 85) {
-            ctx.beginPath();
-            ctx.moveTo(drawX, drawY);
-            ctx.lineTo(p2DrawX, p2DrawY);
-            const lineOpacity = isDark
-              ? (1 - dist / 85) * 0.032
-              : (1 - dist / 85) * 0.015;
-            ctx.strokeStyle = `rgba(${connectionColor}, ${lineOpacity})`;
-            ctx.lineWidth = 0.5;
-            ctx.stroke();
+      // O(N^2) squared-distance checks (zero Math.sqrt / Math.hypot) batched per bucket
+      for (let i = 0; i < count; i++) {
+        const x1 = drawXArr[i];
+        const y1 = drawYArr[i];
+        for (let j = i + 1; j < count; j++) {
+          const ddx = x1 - drawXArr[j];
+          const ddy = y1 - drawYArr[j];
+          const distSq = ddx * ddx + ddy * ddy;
+          if (distSq < connectionDistSq) {
+            if (distSq < closeDistSq) {
+              closeLines.push(x1, y1, drawXArr[j], drawYArr[j]);
+            } else {
+              farLines.push(x1, y1, drawXArr[j], drawYArr[j]);
+            }
           }
         }
-      });
+      }
+
+      ctx.lineWidth = 0.5;
+      if (farLines.length > 0) {
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(${lineRGB}, ${isDark ? 0.018 : 0.008})`;
+        for (let k = 0; k < farLines.length; k += 4) {
+          ctx.moveTo(farLines[k], farLines[k + 1]);
+          ctx.lineTo(farLines[k + 2], farLines[k + 3]);
+        }
+        ctx.stroke();
+      }
+      if (closeLines.length > 0) {
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(${lineRGB}, ${isDark ? 0.036 : 0.016})`;
+        for (let k = 0; k < closeLines.length; k += 4) {
+          ctx.moveTo(closeLines[k], closeLines[k + 1]);
+          ctx.lineTo(closeLines[k + 2], closeLines[k + 3]);
+        }
+        ctx.stroke();
+      }
 
       animationFrameId = requestAnimationFrame(draw);
     };
 
-    window.addEventListener('resize', resize);
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('touchmove', handleTouchMove);
+    const syncLoopState = () => {
+      if (isPaused()) {
+        if (animationFrameId !== null) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = null;
+        }
+        isRunning = false;
+        ctx.clearRect(0, 0, width, height);
+      } else if (!isRunning) {
+        isRunning = true;
+        animationFrameId = requestAnimationFrame(draw);
+      }
+    };
+
+    const bodyObserver = new MutationObserver(syncLoopState);
+    bodyObserver.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['data-pause-particles'],
+    });
+
+    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    document.addEventListener('visibilitychange', syncLoopState);
+    window.addEventListener('popstate', syncLoopState);
+    window.addEventListener('cubora:particles-sync', syncLoopState);
 
     initParticles();
-    draw();
+    syncLoopState();
 
     return () => {
+      themeObserver.disconnect();
+      bodyObserver.disconnect();
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('touchmove', handleTouchMove);
-      cancelAnimationFrame(animationFrameId);
+      document.removeEventListener('visibilitychange', syncLoopState);
+      window.removeEventListener('popstate', syncLoopState);
+      window.removeEventListener('cubora:particles-sync', syncLoopState);
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
     };
   }, []);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="fixed inset-0 w-screen h-screen pointer-events-none z-0 bg-transparent block"
-    />
+    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden will-change-transform [contain:strict]" aria-hidden="true">
+      <canvas ref={canvasRef} className="w-full h-full bg-transparent block" />
+    </div>
   );
 };

@@ -1,14 +1,57 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { API_BASE_URL } from '@/utils/api';
+import { disconnectMultiplayerSocket, getMultiplayerSocket } from '@/services/multiplayerSocket';
 
-interface User {
+export interface WcaEventStat {
+  eventId: string;
+  label: string;
+  singleMs?: number | null;
+  avgMs?: number | null;
+  singleMoves?: number | null;
+  avgMoves?: number | null;
+  worldRankSingle?: number | null;
+  worldRankAvg?: number | null;
+  nationalRankSingle?: number | null;
+  nationalRankAvg?: number | null;
+}
+
+export interface WcaStats {
+  threeByThreeSingleMs?: number | null;
+  threeByThreeAvgMs?: number | null;
+  worldRankSingle?: number | null;
+  worldRankAvg?: number | null;
+  nationalRankSingle?: number | null;
+  nationalRankAvg?: number | null;
+  competitionsCount?: number | null;
+  events?: WcaEventStat[];
+  updatedAt?: string | null;
+}
+
+export interface User {
   _id: string;
   name: string;
   email: string;
   username?: string;
   about?: string;
   avatar?: string;
+  isAdmin?: boolean;
+  suspended?: boolean;
   elo?: number;
+  bestElo?: number;
   multiplayerWins?: number;
+  multiplayerLosses?: number;
+  multiplayerStreak?: number;
+  emailVerified?: boolean;
+  hasPassword?: boolean;
+  needsOnboarding?: boolean;
+  googleLinked?: boolean;
+  wcaId?: string | null;
+  wcaVerified?: boolean;
+  wcaName?: string | null;
+  wcaCountryIso2?: string | null;
+  wcaAvatarUrl?: string | null;
+  wcaLinkedAt?: string | null;
+  wcaStats?: WcaStats | null;
   createdAt: string;
   equippedBadges?: (string | null)[];
 }
@@ -32,14 +75,56 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(localStorage.getItem('cubora_token'));
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const getAuthHeaders = (): Record<string, string> => {
+  const getAuthHeaders = useCallback((): Record<string, string> => {
     return token ? { Authorization: `Bearer ${token}` } : {};
-  };
+  }, [token]);
 
-  const fetchUser = async (authToken: string) => {
+  const logout = useCallback(() => {
+    disconnectMultiplayerSocket();
+    localStorage.removeItem('cubora_token');
+    setToken(null);
+    setUser(null);
+    setIsLoading(false);
+  }, []);
+
+  // Immediately kick suspended or deleted users if backend closes their active Socket.IO session
+  useEffect(() => {
+    if (!token || !user) return;
+
+    const handleSuspended = (payload?: { reason?: string }) => {
+      logout();
+      if (typeof window !== 'undefined') {
+        const errCode = payload?.reason === 'ACCOUNT_DELETED' ? 'account_deleted' : 'account_suspended';
+        window.location.assign(`/login?oauth_error=${encodeURIComponent(errCode)}`);
+      }
+    };
+
+    const bind = () => {
+      const sock = getMultiplayerSocket();
+      if (!sock) return null;
+      sock.off('account:suspended', handleSuspended);
+      sock.on('account:suspended', handleSuspended);
+      return sock;
+    };
+
+    let boundSocket = bind();
+    const interval = window.setInterval(() => {
+      if (!boundSocket || boundSocket !== getMultiplayerSocket()) {
+        boundSocket = bind();
+      }
+    }, 5000);
+
+    return () => {
+      window.clearInterval(interval);
+      if (boundSocket) {
+        boundSocket.off('account:suspended', handleSuspended);
+      }
+    };
+  }, [token, user, logout]);
+
+  const fetchUser = useCallback(async (authToken: string) => {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-      const response = await fetch(`${apiUrl}/auth/me`, {
+      const response = await fetch(`${API_BASE_URL}/auth/me`, {
         headers: { Authorization: `Bearer ${authToken}` },
       });
       const data = await response.json();
@@ -55,7 +140,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [logout]);
 
   useEffect(() => {
     if (token) {
@@ -63,49 +148,45 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } else {
       setIsLoading(false);
     }
-  }, [token]);
+  }, [token, fetchUser]);
 
-  const login = async (newToken: string) => {
+  const login = useCallback(async (newToken: string) => {
     localStorage.setItem('cubora_token', newToken);
     setToken(newToken);
     setIsLoading(true);
     await fetchUser(newToken);
-  };
+  }, [fetchUser]);
 
-  const signup = async (newToken: string) => {
+  const signup = useCallback(async (newToken: string) => {
     localStorage.setItem('cubora_token', newToken);
     setToken(newToken);
     setIsLoading(true);
     await fetchUser(newToken);
-  };
+  }, [fetchUser]);
 
-  const logout = () => {
-    localStorage.removeItem('cubora_token');
-    setToken(null);
-    setUser(null);
-    setIsLoading(false);
-  };
-
-  const refetchUser = async () => {
+  const refetchUser = useCallback(async () => {
     if (token) {
       await fetchUser(token);
     }
-  };
+  }, [token, fetchUser]);
+
+  const contextValue = useMemo(
+    () => ({
+      user,
+      token,
+      isAuthenticated: !!user,
+      isLoading,
+      login,
+      signup,
+      logout,
+      getAuthHeaders,
+      refetchUser,
+    }),
+    [user, token, isLoading, login, signup, logout, getAuthHeaders, refetchUser]
+  );
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        token,
-        isAuthenticated: !!user,
-        isLoading,
-        login,
-        signup,
-        logout,
-        getAuthHeaders,
-        refetchUser,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

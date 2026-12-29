@@ -147,7 +147,7 @@ export function Hero() {
   const cubeContainerVariants = getScaleUpVariants(prefersReduced, 0.95);
 
   return (
-    <section className="relative min-h-screen flex flex-col items-center justify-center pt-24 pb-12 px-4 sm:px-6 md:pt-28 md:pb-20 overflow-hidden w-full bg-background transition-colors duration-300 film-grain-noise text-center">
+    <section className="relative min-h-[100dvh] flex flex-col items-center justify-center pt-20 sm:pt-24 pb-10 sm:pb-12 px-4 sm:px-6 md:pt-24 md:pb-14 mobile-landscape:pt-16 mobile-landscape:pb-8 overflow-hidden w-full bg-background transition-colors duration-300 film-grain-noise text-center">
       
       {/* 1. Ambient Particles & AI Glow Layer */}
       <div className="absolute inset-0 pointer-events-none z-0">
@@ -161,7 +161,7 @@ export function Hero() {
         <SynapticParticles />
       </div>
 
-      <div className="max-w-4xl mx-auto w-full flex flex-col items-center relative z-10">
+      <div className="max-w-5xl mx-auto w-full flex flex-col items-center relative z-10">
         
         {/* A. Live Status Badge */}
         <motion.div 
@@ -243,30 +243,32 @@ export function Hero() {
           </div>
         </motion.div>
 
-        {/* E. Flagship Centered 3D Cube Showcase wrapper */}
-        <motion.div 
-          initial="hidden"
-          animate="visible"
-          variants={cubeContainerVariants}
-          style={{ rotateX, rotateY, x: cubeX, y: cubeY }}
-          className="h-[280px] sm:h-[380px] lg:h-[460px] w-full max-w-[500px] mt-8 sm:mt-12 flex items-center justify-center relative perspective-[1200px]"
-        >
-          {/* Backing Ambient spotlight */}
-          <div className="absolute w-[200px] h-[200px] lg:w-[300px] lg:h-[300px] bg-primary/20 dark:bg-primary/25 blur-[60px] lg:blur-[90px] rounded-full mix-blend-screen pointer-events-none z-0" />
-          
-          {/* Added strict touch-none container configuration to allow finger page scrolls past WebGL bounds */}
-          <div className="w-full h-full relative z-10 flex items-center justify-center touch-none">
-            {/* Real 3D interactive cube engine */}
-            <CubeViewer 
-              className="w-full h-full"
-              speed={1}
-            />
-          </div>
+        {/* E. Flagship Centered 3D Cube Showcase Stage (wider max-w-5xl keeps HUD cards off the cube) */}
+        <div className="relative w-full max-w-5xl mt-6 sm:mt-10 mobile-landscape:mt-4 md:pb-32 lg:pb-36 flex items-center justify-center">
+          <motion.div 
+            initial="hidden"
+            animate="visible"
+            variants={cubeContainerVariants}
+            style={{ rotateX, rotateY, x: cubeX, y: cubeY }}
+            className="h-[260px] sm:h-[360px] lg:h-[420px] mobile-landscape:h-[220px] w-full max-w-[440px] flex items-center justify-center relative perspective-[1200px]"
+          >
+            {/* Backing Ambient spotlight */}
+            <div className="absolute w-[200px] h-[200px] lg:w-[300px] lg:h-[300px] bg-primary/20 dark:bg-primary/25 blur-[60px] lg:blur-[90px] rounded-full mix-blend-screen pointer-events-none z-0" />
+            
+            {/* Added strict touch-none container configuration to allow finger page scrolls past WebGL bounds */}
+            <div className="w-full h-full relative z-10 flex items-center justify-center touch-none">
+              {/* Real 3D interactive cube engine */}
+              <CubeViewer 
+                className="w-full h-full"
+                speed={1}
+              />
+            </div>
+          </motion.div>
 
           {/* F. Left Spatial Telemetry Card (Hidden on Mobile) */}
           <motion.div 
             style={{ x: leftX, y: leftY }}
-            className="absolute -left-12 sm:-left-24 top-[15%] hidden md:flex flex-col gap-2 p-4 w-[210px] glass-panel text-left z-20 pointer-events-none select-none"
+            className="absolute left-0 lg:left-2 xl:left-4 top-[14%] hidden md:flex flex-col gap-2 p-4 w-[195px] lg:w-[215px] rounded-2xl bg-white/80 dark:bg-[#111315]/80 backdrop-blur-md border border-slate-200/70 dark:border-white/10 shadow-xl text-left z-20 pointer-events-none select-none"
           >
             <div className="flex items-center gap-2">
               <div className="w-5 h-5 rounded bg-primary/20 flex items-center justify-center">
@@ -275,17 +277,17 @@ export function Hero() {
               <span className="text-[10px] font-mono font-bold tracking-wider text-slate-800 dark:text-white">NEURAL CV STACK</span>
             </div>
             <div className="h-px bg-slate-200 dark:bg-white/10 my-0.5" />
-            <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400 space-y-1">
+            <div className="text-[10px] font-mono text-slate-600 dark:text-gray-300 space-y-1">
               <div>accuracy: <span className="text-primary font-bold">99.8%</span></div>
-              <div>mesh_nodes: <span className="text-slate-800 dark:text-gray-300">54/54</span></div>
-              <div>camera: <span className="text-green-500 dark:text-green-400 font-bold">CALIBRATED</span></div>
+              <div>mesh_nodes: <span className="text-slate-900 dark:text-gray-200">54/54</span></div>
+              <div>camera: <span className="text-green-600 dark:text-green-400 font-bold">CALIBRATED</span></div>
             </div>
           </motion.div>
 
           {/* G. Right Spatial Telemetry Card (Hidden on Mobile) */}
           <motion.div 
             style={{ x: rightX, y: rightY }}
-            className="absolute -right-12 sm:-right-24 top-[35%] hidden md:flex flex-col gap-2 p-4 w-[210px] glass-panel text-left z-20 pointer-events-none select-none"
+            className="absolute right-0 lg:right-2 xl:right-4 top-[30%] hidden md:flex flex-col gap-2 p-4 w-[195px] lg:w-[215px] rounded-2xl bg-white/80 dark:bg-[#111315]/80 backdrop-blur-md border border-slate-200/70 dark:border-white/10 shadow-xl text-left z-20 pointer-events-none select-none"
           >
             <div className="flex items-center gap-2">
               <div className="w-5 h-5 rounded bg-tertiary/20 flex items-center justify-center">
@@ -294,13 +296,13 @@ export function Hero() {
               <span className="text-[10px] font-mono font-bold tracking-wider text-slate-800 dark:text-white">CFOP SOLVER v2.0</span>
             </div>
             <div className="h-px bg-slate-200 dark:bg-white/10 my-0.5" />
-            <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400 space-y-1">
+            <div className="text-[10px] font-mono text-slate-600 dark:text-gray-300 space-y-1">
               <div>solve_path: <span className="text-tertiary font-bold">PARSED</span></div>
-              <div>f2l_subroutines: <span className="text-slate-800 dark:text-gray-300">4 paths</span></div>
-              <div>oll_index: <span className="text-slate-800 dark:text-gray-300">case_42</span></div>
+              <div>f2l_subroutines: <span className="text-slate-900 dark:text-gray-200">4 paths</span></div>
+              <div>oll_index: <span className="text-slate-900 dark:text-gray-200">case_42</span></div>
               <div>engine_latency: <span className="text-tertiary font-bold">12ms</span></div>
             </div>
-            <div className="mt-1 flex items-center gap-1.5 text-[8px] font-mono text-slate-400 dark:text-gray-500 uppercase">
+            <div className="mt-1 flex items-center gap-1.5 text-[8px] font-mono text-slate-500 dark:text-gray-400 uppercase">
               <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
               Synaptic Engine Loaded
             </div>
@@ -309,7 +311,7 @@ export function Hero() {
           {/* H. Bottom Spatial Telemetry Card (Hidden on Mobile) */}
           <motion.div 
             style={{ x: bottomX, y: bottomY }}
-            className="absolute left-1/2 -translate-x-1/2 -bottom-2 hidden md:flex flex-col gap-2 p-4 w-[230px] glass-panel text-left z-20 pointer-events-none select-none"
+            className="absolute left-1/2 -translate-x-1/2 bottom-0 hidden md:flex flex-col gap-2 p-4 w-[235px] rounded-2xl bg-white/80 dark:bg-[#111315]/80 backdrop-blur-md border border-slate-200/70 dark:border-white/10 shadow-xl text-left z-20 pointer-events-none select-none"
           >
             <div className="flex items-center gap-2">
               <div className="w-5 h-5 rounded bg-secondary/20 flex items-center justify-center">
@@ -318,14 +320,13 @@ export function Hero() {
               <span className="text-[10px] font-mono font-bold tracking-wider text-slate-800 dark:text-white">TACTILE SOLVING</span>
             </div>
             <div className="h-px bg-slate-200 dark:bg-white/10 my-0.5" />
-            <div className="text-[10px] font-mono text-slate-500 dark:text-gray-400 space-y-1">
+            <div className="text-[10px] font-mono text-slate-600 dark:text-gray-300 space-y-1">
               <div>snap_momentum: <span className="text-secondary font-bold">0.35s SPRING</span></div>
-              <div>magnetic_snaps: <span className="text-slate-800 dark:text-gray-300">ACTIVE</span></div>
-              <div>haptic_latency: <span className="text-slate-800 dark:text-gray-300">0ms</span></div>
+              <div>magnetic_snaps: <span className="text-slate-900 dark:text-gray-200">ACTIVE</span></div>
+              <div>haptic_latency: <span className="text-slate-900 dark:text-gray-200">0ms</span></div>
             </div>
           </motion.div>
-
-        </motion.div>
+        </div>
 
         {/* Mobile Telemetry Alternative Row (Rendered cleanly underneath the canvas container below 768px viewports) */}
         <div className="md:hidden grid grid-cols-1 gap-3 w-full max-w-sm px-4 mt-8">
@@ -342,6 +343,13 @@ export function Hero() {
               <span className="text-xs font-mono font-bold text-slate-800 dark:text-white">CFOP ENGINE PATH</span>
             </div>
             <span className="text-xs font-mono text-tertiary font-bold">12ms LAT</span>
+          </div>
+          <div className="flex items-center justify-between p-3.5 glass-panel text-left">
+            <div className="flex items-center gap-2.5">
+              <Activity className="w-4 h-4 text-secondary" />
+              <span className="text-xs font-mono font-bold text-slate-800 dark:text-white">TACTILE SOLVING</span>
+            </div>
+            <span className="text-xs font-mono text-secondary font-bold">0ms LAT</span>
           </div>
         </div>
 

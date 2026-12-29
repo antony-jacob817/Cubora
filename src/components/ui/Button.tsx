@@ -9,14 +9,19 @@ function cn(...inputs: ClassValue[]) {
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'glow';
   size?: 'sm' | 'md' | 'lg';
+  fullWidth?: boolean;
 }
 
 export const Button: React.FC<ButtonProps> = ({ 
-  className, variant = 'primary', size = 'md', children, ...props 
+  className, variant = 'primary', size = 'md', fullWidth = false, children, ...props 
 }) => {
+  const hasExplicitFullWidth =
+    fullWidth || (typeof className === 'string' && /(^|\s)w-full(\s|$)/.test(className) && !/\bsm:w-/.test(className));
+
   // Premium spring ease transition combined with mechanical active press shrink feedback
   const baseStyles = cn(
-    "relative inline-flex items-center justify-center font-display font-medium overflow-hidden w-full sm:w-auto",
+    "relative inline-flex items-center justify-center font-display font-medium overflow-hidden",
+    hasExplicitFullWidth ? "w-full" : "w-full sm:w-auto",
     "transition-[transform,opacity,background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
     "hover:-translate-y-0.5 hover:scale-[1.02]",
     "active:scale-[0.96] active:translate-y-0",
@@ -29,7 +34,7 @@ export const Button: React.FC<ButtonProps> = ({
 
   const variants = {
     primary: cn(
-      "bg-primary text-white hover:bg-blue-600 hover:shadow-[0_0_20px_rgba(59,130,246,0.45)] dark:hover:shadow-[0_0_20px_rgba(59,130,246,0.65)]",
+      "bg-primary text-white hover:bg-blue-600 hover:shadow-[0_4px_14px_-2px_var(--btn-glow-shadow)]",
       sweepStyles
     ),
     secondary: "bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white hover:bg-slate-200/80 dark:hover:bg-white/10 hover:border-slate-300 dark:hover:border-white/20",
@@ -41,7 +46,7 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   const sizes = {
-    sm: "px-3.5 py-2 text-xs min-h-[38px]",
+    sm: "px-3.5 py-2 text-xs min-h-[40px] sm:min-h-[38px]",
     md: "px-5 py-3 text-sm sm:text-base min-h-[44px]",
     lg: "px-7 py-4 text-base sm:text-lg min-h-[52px]",
   };
@@ -51,4 +56,4 @@ export const Button: React.FC<ButtonProps> = ({
       <span className="relative z-10 inline-flex items-center justify-center gap-2">{children}</span>
     </button>
   );
-};
+};

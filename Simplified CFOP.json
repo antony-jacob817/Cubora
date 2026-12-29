@@ -1,116 +1,630 @@
 {
   "method": "Simplified CFOP",
+  "id": "simplified-cfop",
+  "total_phases": 4,
+  "default_cube_orientation": "yellow-top",
+  "recommended_learning_order": [
+    {
+      "order": 1,
+      "phase_ref": "phase_2_intuitive_f2l",
+      "title": "Beginner F2L (First Two Layers)",
+      "priority_tag": "Learn First",
+      "why_first": "Simple to understand, but takes the most practice to apply smoothly during real solves.",
+      "summary": "Combines first-layer corners and second-layer edges by pairing and inserting both pieces simultaneously.",
+      "core_mechanic": [
+        "1. When inserting a corner normally, watch which top-layer edge replaces the middle-layer edge.",
+        "2. Note that exact top-layer spot where the replacement edge came from.",
+        "3. Use quick top-layer setup moves to place the matching edge into that spot beforehand.",
+        "4. Insert the corner normally so both the corner and matching edge drop into the slot together."
+      ],
+      "troubleshooting": "If either the corner or edge is trapped in a bottom/middle slot, pop the trapped piece into the top layer first so both pieces are on top, then pair and insert normally."
+    },
+    {
+      "order": 2,
+      "phase_ref": "phase_1_cross_bottom",
+      "title": "Cross on the Bottom",
+      "priority_tag": "Learn Second",
+      "why_first": "Eliminates the full cube flip required after building the cross on top, making the Cross-to-F2L transition immediate.",
+      "summary": "Solve all 4 white cross edges directly on the bottom face using relative alignment and 3 core efficiency tricks."
+    },
+    {
+      "order": 3,
+      "phase_ref": "phase_3_2look_oll",
+      "title": "2-Look OLL (Orientation of the Last Layer)",
+      "priority_tag": "Learn Third",
+      "why_first": "Orients the entire top face yellow in 2 quick steps (10 algorithms total: 3 Edge + 7 Corner cases).",
+      "summary": "Step 1 forms the yellow cross; Step 2 orients all 4 top corners simultaneously."
+    },
+    {
+      "order": 4,
+      "phase_ref": "phase_4_2look_pll",
+      "title": "2-Look PLL (Permutation of the Last Layer)",
+      "priority_tag": "Learn Fourth",
+      "why_first": "Requires only 6 algorithms total (2 Corner + 4 Edge cases) to finish the cube with fast, fluid sequences.",
+      "summary": "Step 1 places all 4 corners in their solved positions; Step 2 cycles the remaining edges to finish."
+    }
+  ],
   "phases": [
     {
       "phase_number": 1,
-      "name": "Cross",
+      "id": "phase_1_cross_bottom",
+      "learning_order": 2,
+      "name": "Phase 1: Cross on the Bottom",
       "type": "Intuitive",
-      "description": "Form a 4-edge cross on the bottom layer matching side center colors.",
-      "algorithms": []
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top • White on bottom",
+      "description": "Form a 4-edge white cross directly on the bottom layer matching all side centers without flipping the cube.",
+      "algorithms": [
+        {
+          "case_id": "cross_trick_1_align_later",
+          "name": "Trick 1: Insert First, Align Later",
+          "cube_orientation": "yellow-top",
+          "condition": "Drop a cross edge straight into the bottom layer first, then rotate D to align it with its side center.",
+          "algorithm": "F2 D",
+          "moves": [
+            "F2",
+            "D"
+          ],
+          "steps": [
+            "1. F2: Drop the white edge directly into the bottom cross layer.",
+            "2. D: Rotate the bottom layer afterward to match the edge with its center."
+          ]
+        },
+        {
+          "case_id": "cross_trick_2_relative_insert",
+          "name": "Trick 2: Bring Slot to Piece (Relative Insertion)",
+          "cube_orientation": "yellow-top",
+          "condition": "Cross edge is not lined up with its center. Rotate the bottom layer to move the empty target slot underneath it.",
+          "algorithm": "D' F2 D",
+          "moves": [
+            "D'",
+            "F2",
+            "D"
+          ],
+          "steps": [
+            "1. D': Shift the empty cross slot directly underneath the target edge.",
+            "2. F2: Drop the cross edge straight down into its relative slot.",
+            "3. D: Realign the entire bottom cross back to the centers."
+          ]
+        },
+        {
+          "case_id": "cross_trick_3_flipped_edge",
+          "name": "Trick 3: Fixing a Flipped Cross Piece",
+          "cube_orientation": "yellow-top",
+          "condition": "Turning the face directly down would insert the edge flipped. Shift it to the side and insert cleanly.",
+          "algorithm": "R' F R",
+          "moves": [
+            "R'",
+            "F",
+            "R"
+          ],
+          "steps": [
+            "1. R': Pull the flipped edge down to the front-right side.",
+            "2. F: Insert the edge cleanly into the bottom cross with white facing down.",
+            "3. R: Restore the right-side cross edge immediately."
+          ]
+        }
+      ]
     },
     {
       "phase_number": 2,
-      "name": "Intuitive F2L (First Two Layers)",
-      "type": "Pairing and Insertion",
-      "description": "Solve the first two layers simultaneously by pairing corner and edge pieces in the top layer and inserting them together into their slot.",
-      "algorithms": [
+      "id": "phase_2_intuitive_f2l",
+      "learning_order": 1,
+      "name": "Phase 2: Intuitive F2L (First Two Layers)",
+      "type": "Pairing & Insertion (14 Basic Cases)",
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top • White on bottom",
+      "description": "Pair each bottom corner with its matching middle edge in the top layer and insert both pieces into their slot together.",
+      "troubleshooting": "If a corner or edge is trapped in a slot, extract it to the top layer first so both pieces are on top, then pair and insert normally.",
+      "subphases": [
         {
-          "case_id": "f2l_basic_insert_right",
-          "name": "Basic Right Insertion",
-          "condition": "Corner and edge are already paired in top layer; target slot is Front-Right.",
-          "algorithm": "U R U' R'",
-          "moves": ["U", "R", "U'", "R'"]
+          "subphase_id": "f2l_basic_insertions",
+          "subphase_name": "Subphase 2A: Basic Insertions — 4 Cases",
+          "algorithms": [
+            {
+              "case_id": "f2l_basic_insert_right",
+              "name": "Basic Paired Insert (Right)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner (White Front) and edge are already paired in the top layer; target slot is Front-Right.",
+              "algorithm": "U R U' R'",
+              "moves": [
+                "U",
+                "R",
+                "U'",
+                "R'"
+              ],
+              "steps": [
+                "1. U: Move the paired block away to clear the Front-Right slot.",
+                "2. R: Lift the Front-Right slot up to receive the pair.",
+                "3. U': Slide the paired corner and edge into the open slot.",
+                "4. R': Bring the solved F2L pair cleanly down into place."
+              ]
+            },
+            {
+              "case_id": "f2l_basic_insert_left",
+              "name": "Basic Paired Insert (Left)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner (White Front) and edge are already paired in the top layer; target slot is Front-Left.",
+              "algorithm": "U' L' U L",
+              "moves": [
+                "U'",
+                "L'",
+                "U",
+                "L"
+              ],
+              "steps": [
+                "1. U': Move the paired block away to clear the Front-Left slot.",
+                "2. L': Lift the Front-Left slot up to receive the pair.",
+                "3. U: Slide the paired corner and edge into the open slot.",
+                "4. L: Bring the solved F2L pair cleanly down into place."
+              ]
+            },
+            {
+              "case_id": "f2l_3move_right",
+              "name": "3-Move Insert (Right — Opposite Top)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) and edge at UB have different top colors. Ready to pair and insert in 3 moves.",
+              "algorithm": "R U R'",
+              "moves": [
+                "R",
+                "U",
+                "R'"
+              ],
+              "steps": [
+                "1. R: Lift the corner up to pair directly with the back edge.",
+                "2. U: Align the newly formed pair over the Front-Right slot.",
+                "3. R': Drop the solved pair straight into the slot."
+              ]
+            },
+            {
+              "case_id": "f2l_3move_front",
+              "name": "3-Move Insert (Front — Opposite Top)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Front) and edge at UL have different top colors. Pairs and inserts via the Front face.",
+              "algorithm": "F' U' F",
+              "moves": [
+                "F'",
+                "U'",
+                "F"
+              ],
+              "steps": [
+                "1. F': Lift the corner up to pair directly with the left edge.",
+                "2. U': Align the formed pair over the Front-Right slot.",
+                "3. F: Drop the solved pair straight into the slot."
+              ]
+            }
+          ]
         },
         {
-          "case_id": "f2l_basic_insert_left",
-          "name": "Basic Left Insertion",
-          "condition": "Corner and edge are already paired in top layer; target slot is Front-Left.",
-          "algorithm": "U' L' U L",
-          "moves": ["U'", "L'", "U", "L"]
+          "subphase_id": "f2l_top_layer_pairing",
+          "subphase_name": "Subphase 2B: Core Top-Layer Pairing — 6 Cases",
+          "algorithms": [
+            {
+              "case_id": "f2l_same_top_white_front",
+              "name": "Same Top Colors (White Front)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Front) and edge at UB share the same top color. Hide corner to build the pair.",
+              "algorithm": "U' R U R' U2 R U' R'",
+              "moves": [
+                "U'",
+                "R",
+                "U",
+                "R'",
+                "U2",
+                "R",
+                "U'",
+                "R'"
+              ],
+              "steps": [
+                "1. U' R U R': Hide the corner, shift the edge next to it, and bring them up as a solved pair.",
+                "2. U2: Position the formed pair to enter the Front-Right slot.",
+                "3. R U' R': Insert the paired block cleanly into the slot."
+              ]
+            },
+            {
+              "case_id": "f2l_same_top_white_right",
+              "name": "Same Top Colors (White Right)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) and edge at UL share the same top color. Mirror of White Front.",
+              "algorithm": "U F' U' F U2 F' U F",
+              "moves": [
+                "U",
+                "F'",
+                "U'",
+                "F",
+                "U2",
+                "F'",
+                "U",
+                "F"
+              ],
+              "steps": [
+                "1. U F' U' F: Hide the corner, bring the edge alongside it, and lift up as a solved pair.",
+                "2. U2: Position the formed pair over the front entry angle.",
+                "3. F' U F: Insert the paired block into the Front-Right slot."
+              ]
+            },
+            {
+              "case_id": "f2l_diff_top_adjacent",
+              "name": "Different Top Colors (Adjacent Setup)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR (White Right) and edge at UR sit side-by-side with different top colors.",
+              "algorithm": "U' R U' R' U R U R'",
+              "moves": [
+                "U'",
+                "R",
+                "U'",
+                "R'",
+                "U",
+                "R",
+                "U",
+                "R'"
+              ],
+              "steps": [
+                "1. U' R U' R': Hide the corner and separate the edge into a 3-move setup.",
+                "2. U: Align the corner back above the Front-Right slot.",
+                "3. R U R': Execute the 3-move insert to solve the pair."
+              ]
+            },
+            {
+              "case_id": "f2l_wrongly_paired_split",
+              "name": "Wrongly Paired Block (Split & Insert)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner (White Right) and edge at UR are stuck together with matching top colors but flipped side stickers.",
+              "algorithm": "R U' R' U2 F' U' F",
+              "moves": [
+                "R",
+                "U'",
+                "R'",
+                "U2",
+                "F'",
+                "U'",
+                "F"
+              ],
+              "steps": [
+                "1. R U' R': Split the bad block apart so they form an opposite-top 3-move case.",
+                "2. U2: Align the corner back to UFR above the slot.",
+                "3. F' U' F: Execute the 3-move Front insert to finish."
+              ]
+            },
+            {
+              "case_id": "f2l_white_up_right_match",
+              "name": "White Facing Up (Edge Matches Right Center)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR has White facing UP; edge at UR matches the Right center color.",
+              "algorithm": "R U2 R' U' R U R'",
+              "moves": [
+                "R",
+                "U2",
+                "R'",
+                "U'",
+                "R",
+                "U",
+                "R'"
+              ],
+              "steps": [
+                "1. R U2 R': Rotate the edge away and swing the corner over it to align into a 3-move setup.",
+                "2. U': Position the corner at UFR above the Front-Right slot.",
+                "3. R U R': Pair and insert both pieces together."
+              ]
+            },
+            {
+              "case_id": "f2l_white_up_front_match",
+              "name": "White Facing Up (Edge Matches Front Center)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner at UFR has White facing UP; edge at UF matches the Front center color.",
+              "algorithm": "F' U2 F U F' U' F",
+              "moves": [
+                "F'",
+                "U2",
+                "F",
+                "U",
+                "F'",
+                "U'",
+                "F"
+              ],
+              "steps": [
+                "1. F' U2 F: Hide the front edge and swing the corner over it to build a 3-move setup.",
+                "2. U: Position the corner at UFR above the Front-Right slot.",
+                "3. F' U' F: Pair and insert both pieces via the Front face."
+              ]
+            }
+          ]
+        },
+        {
+          "subphase_id": "f2l_trapped_slot_cases",
+          "subphase_name": "Subphase 2C: Trapped & Slot Cases — 4 Cases",
+          "algorithms": [
+            {
+              "case_id": "f2l_corner_in_slot_white_front",
+              "name": "Corner Trapped in Slot (White Front)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner is twisted in the Front-Right slot (White Front) while its matching edge sits at UR.",
+              "algorithm": "R U' R' U R U' R'",
+              "moves": [
+                "R",
+                "U'",
+                "R'",
+                "U",
+                "R",
+                "U'",
+                "R'"
+              ],
+              "steps": [
+                "1. R U' R': Pop the twisted corner out—it pairs automatically with the UR edge.",
+                "2. U R U' R': Insert the newly paired block cleanly into Front-Right."
+              ]
+            },
+            {
+              "case_id": "f2l_corner_in_slot_white_right",
+              "name": "Corner Trapped in Slot (White Right)",
+              "cube_orientation": "yellow-top",
+              "condition": "Corner is twisted in the Front-Right slot (White Right) while its matching edge sits at UR.",
+              "algorithm": "R U R' U' R U R'",
+              "moves": [
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "R",
+                "U",
+                "R'"
+              ],
+              "steps": [
+                "1. R U R': Pop the twisted corner out into the top layer.",
+                "2. U': Align the corner into a 3-move opposite-top setup.",
+                "3. R U R': Pair and insert straight into the slot."
+              ]
+            },
+            {
+              "case_id": "f2l_edge_in_slot_white_up",
+              "name": "Edge in Slot + Corner White Up",
+              "cube_orientation": "yellow-top",
+              "condition": "Edge is already solved in Front-Right; corner sits directly above it at UFR with White facing UP.",
+              "algorithm": "R U R' U' R U R' U' R U R'",
+              "moves": [
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "R",
+                "U",
+                "R'"
+              ],
+              "steps": [
+                "1. R U R' U' (x2): Repeat the Right-Hand Trigger twice to twist and align the corner with the edge.",
+                "2. R U R': Drop the solved F2L pair cleanly back into Front-Right."
+              ]
+            },
+            {
+              "case_id": "f2l_both_trapped_in_slot",
+              "name": "Both Pieces Trapped (Flipped Edge + Twisted Corner)",
+              "cube_orientation": "yellow-top",
+              "condition": "Both corner (White Front) and flipped edge are stuck inside the Front-Right slot.",
+              "algorithm": "R U' R' U' R U' R' U F' U' F",
+              "moves": [
+                "R",
+                "U'",
+                "R'",
+                "U'",
+                "R",
+                "U'",
+                "R'",
+                "U",
+                "F'",
+                "U'",
+                "F"
+              ],
+              "steps": [
+                "1. R U' R': Extract both trapped pieces out into the top layer.",
+                "2. U' R U' R': Separate and reposition them into a 3-move Front setup.",
+                "3. U F' U' F: Align and insert the solved pair into Front-Right."
+              ]
+            }
+          ]
         }
       ]
     },
     {
       "phase_number": 3,
-      "name": "2-Look OLL (Orientation of the Last Layer)",
+      "id": "phase_3_2look_oll",
+      "learning_order": 3,
+      "name": "Phase 3: 2-Look OLL (Orientation of the Last Layer)",
+      "type": "Algorithmic (10 Cases)",
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top",
+      "description": "Orient the entire top yellow face in two looks: first form the yellow cross (3 cases), then orient all corners (7 cases).",
       "subphases": [
         {
-          "subphase_name": "Edge Orientation (EO) - 3 Cases",
+          "subphase_id": "oll_eo",
+          "subphase_name": "Subphase 3A: Edge Orientation (EO) — 3 Cases",
           "algorithms": [
             {
               "case_id": "oll_eo_dot",
               "name": "Dot Case",
-              "condition": "No top edges oriented. Execute Line alg, then L-shape alg.",
+              "cube_orientation": "yellow-top",
+              "condition": "No top yellow edges oriented. Executes Line alg, U2, then L-shape alg.",
               "algorithm": "F R U R' U' F' U2 F U R U' R' F'",
-              "moves": ["F", "R", "U", "R'", "U'", "F'", "U2", "F", "U", "R", "U'", "R'", "F'"]
+              "moves": [
+                "F",
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "F'",
+                "U2",
+                "F",
+                "U",
+                "R",
+                "U'",
+                "R'",
+                "F'"
+              ]
             },
             {
               "case_id": "oll_eo_l_shape",
-              "name": "L-Shape",
-              "condition": "Two adjacent top edges oriented forming an L.",
+              "name": "L-Shape Case",
+              "cube_orientation": "yellow-top",
+              "condition": "Two adjacent top edges oriented forming an L. Hold the L in the Front-Right (3 & 6 o'clock).",
               "algorithm": "f R U R' U' f'",
-              "moves": ["f", "R", "U", "R'", "U'", "f'"]
+              "moves": [
+                "f",
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "f'"
+              ]
             },
             {
               "case_id": "oll_eo_line",
               "name": "Bar / Line Case",
-              "condition": "Two opposite top edges oriented forming a line.",
+              "cube_orientation": "yellow-top",
+              "condition": "Two opposite top edges oriented forming a line. Hold the line horizontally (9 & 3 o'clock).",
               "algorithm": "F R U R' U' F'",
-              "moves": ["F", "R", "U", "R'", "U'", "F'"]
+              "moves": [
+                "F",
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "F'"
+              ]
             }
           ]
         },
         {
-          "subphase_name": "Corner Orientation (CO) - 7 Cases",
+          "subphase_id": "oll_co",
+          "subphase_name": "Subphase 3B: Corner Orientation (CO) — 7 Cases",
           "algorithms": [
             {
               "case_id": "oll_27_sune",
-              "name": "Sune",
-              "condition": "1 corner oriented; top-left front corner sticker faces front.",
+              "name": "Sune (OLL 27)",
+              "cube_orientation": "yellow-top",
+              "condition": "1 corner oriented (hold at Front-Left); top-right front corner yellow sticker faces Front.",
               "algorithm": "R U R' U R U2 R'",
-              "moves": ["R", "U", "R'", "U", "R", "U2", "R'"]
+              "moves": [
+                "R",
+                "U",
+                "R'",
+                "U",
+                "R",
+                "U2",
+                "R'"
+              ]
             },
             {
               "case_id": "oll_26_antisune",
-              "name": "Anti-Sune",
-              "condition": "1 corner oriented; top-right front corner sticker faces right.",
+              "name": "Anti-Sune (OLL 26)",
+              "cube_orientation": "yellow-top",
+              "condition": "1 corner oriented (hold at Back-Right); top-right front corner yellow sticker faces Right.",
               "algorithm": "R U2 R' U' R U' R'",
-              "moves": ["R", "U2", "R'", "U'", "R", "U'", "R'"]
+              "moves": [
+                "R",
+                "U2",
+                "R'",
+                "U'",
+                "R",
+                "U'",
+                "R'"
+              ]
             },
             {
               "case_id": "oll_21_cross_h",
-              "name": "H (Double Headlight)",
-              "condition": "0 corners oriented; two pairs of headlights facing front and back.",
-              "algorithm": "F (R U R' U')3 F'",
-              "moves": ["F", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "R", "U", "R'", "U'", "F'"]
+              "name": "H / Double Headlight (OLL 21)",
+              "cube_orientation": "yellow-top",
+              "condition": "0 corners oriented; two pairs of yellow headlights facing Front and Back.",
+              "notation_shorthand": "F (R U R' U')3 F'",
+              "algorithm": "F R U R' U' R U R' U' R U R' U' F'",
+              "moves": [
+                "F",
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "F'"
+              ]
             },
             {
               "case_id": "oll_22_cross_pi",
-              "name": "Pi (Wheel)",
-              "condition": "0 corners oriented; one pair of headlights on left, two corners pointing away on right.",
+              "name": "Pi / Wheel (OLL 22)",
+              "cube_orientation": "yellow-top",
+              "condition": "0 corners oriented; one pair of headlights on the Left, two yellow stickers pointing Front and Back on the Right.",
               "algorithm": "R U2 R2 U' R2 U' R2 U2 R",
-              "moves": ["R", "U2", "R2", "U'", "R2", "U'", "R2", "U2", "R"]
+              "moves": [
+                "R",
+                "U2",
+                "R2",
+                "U'",
+                "R2",
+                "U'",
+                "R2",
+                "U2",
+                "R"
+              ]
             },
             {
               "case_id": "oll_23_headlights",
-              "name": "Headlights (U)",
-              "condition": "2 corners oriented; remaining two stickers face front.",
+              "name": "Headlights / U (OLL 23)",
+              "cube_orientation": "yellow-top",
+              "condition": "2 adjacent corners oriented at Back; remaining two yellow stickers face Front as headlights.",
               "algorithm": "R2 D R' U2 R D' R' U2 R'",
-              "moves": ["R2", "D", "R'", "U2", "R", "D'", "R'", "U2", "R'"]
+              "moves": [
+                "R2",
+                "D",
+                "R'",
+                "U2",
+                "R",
+                "D'",
+                "R'",
+                "U2",
+                "R'"
+              ]
             },
             {
               "case_id": "oll_24_chameleon",
-              "name": "Chameleon (T)",
-              "condition": "2 corners oriented; remaining stickers face left and right.",
+              "name": "Chameleon / T (OLL 24)",
+              "cube_orientation": "yellow-top",
+              "condition": "2 adjacent corners oriented on Right; remaining two yellow stickers face Front and Back on the Left.",
               "algorithm": "r U R' U' r' F R F'",
-              "moves": ["r", "U", "R'", "U'", "r'", "F", "R", "F'"]
+              "moves": [
+                "r",
+                "U",
+                "R'",
+                "U'",
+                "r'",
+                "F",
+                "R",
+                "F'"
+              ]
             },
             {
-              "case_id": "oll_25_bow tie",
-              "name": "Bowtie (L)",
-              "condition": "2 diagonal corners oriented.",
+              "case_id": "oll_25_bowtie",
+              "name": "Bowtie / L (OLL 25)",
+              "cube_orientation": "yellow-top",
+              "condition": "2 diagonal corners oriented; hold with unoriented front-left sticker facing Front.",
               "algorithm": "F' r U R' U' r' F R",
-              "moves": ["F'", "r", "U", "R'", "U'", "r'", "F", "R"]
+              "moves": [
+                "F'",
+                "r",
+                "U",
+                "R'",
+                "U'",
+                "r'",
+                "F",
+                "R"
+              ]
             }
           ]
         }
@@ -118,61 +632,190 @@
     },
     {
       "phase_number": 4,
-      "name": "2-Look PLL (Permutation of the Last Layer)",
+      "id": "phase_4_2look_pll",
+      "learning_order": 4,
+      "name": "Phase 4: 2-Look PLL (Permutation of the Last Layer)",
+      "type": "Algorithmic (6 Cases)",
+      "cube_orientation": "yellow-top",
+      "orientation_label": "Yellow on top",
+      "description": "Solve the final layer in two looks using 6 algorithms: align all 4 corners first (2 cases), then cycle the edges (4 cases).",
       "subphases": [
         {
-          "subphase_name": "Corner Permutation (CP) - 2 Cases",
+          "subphase_id": "pll_cp",
+          "subphase_name": "Subphase 4A: Corner Permutation (CP) — 2 Cases",
           "algorithms": [
             {
               "case_id": "pll_t_perm",
               "name": "T Permutation (Headlights Case)",
-              "condition": "One side has two matching corners (headlights). Put headlights on Left.",
+              "cube_orientation": "yellow-top",
+              "condition": "One side has two matching corners (headlights). Place the headlights on the Left.",
               "algorithm": "R U R' U' R' F R2 U' R' U' R U R' F'",
-              "moves": ["R", "U", "R'", "U'", "R'", "F", "R2", "U'", "R'", "U'", "R", "U", "R'", "F'"]
+              "moves": [
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "R'",
+                "F",
+                "R2",
+                "U'",
+                "R'",
+                "U'",
+                "R",
+                "U",
+                "R'",
+                "F'"
+              ]
             },
             {
               "case_id": "pll_y_perm",
               "name": "Y Permutation (No Headlights Case)",
-              "condition": "No sides have matching corners. Swaps diagonal corners.",
+              "cube_orientation": "yellow-top",
+              "condition": "No sides have matching corners. Swaps diagonal corners to solve all 4 corners.",
               "algorithm": "F R U' R' U' R U R' F' R U R' U' R' F R F'",
-              "moves": ["F", "R", "U'", "R'", "U'", "R", "U", "R'", "F'", "R", "U", "R'", "U'", "R'", "F", "R", "F'"]
+              "moves": [
+                "F",
+                "R",
+                "U'",
+                "R'",
+                "U'",
+                "R",
+                "U",
+                "R'",
+                "F'",
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "R'",
+                "F",
+                "R",
+                "F'"
+              ]
             }
           ]
         },
         {
-          "subphase_name": "Edge Permutation (EP) - 4 Cases",
+          "subphase_id": "pll_ep",
+          "subphase_name": "Subphase 4B: Edge Permutation (EP) — 4 Cases",
           "algorithms": [
             {
               "case_id": "pll_ua_perm",
               "name": "Ua Perm (3-Edge Clockwise Cycle)",
-              "condition": "1 solved edge bar; remaining 3 edges cycle clockwise.",
+              "cube_orientation": "yellow-top",
+              "condition": "1 solved edge bar (hold at Back); remaining 3 edges cycle clockwise.",
               "algorithm": "R U' R U R U R U' R' U' R2",
-              "moves": ["R", "U'", "R", "U", "R", "U", "R", "U'", "R'", "U'", "R2"]
+              "moves": [
+                "R",
+                "U'",
+                "R",
+                "U",
+                "R",
+                "U",
+                "R",
+                "U'",
+                "R'",
+                "U'",
+                "R2"
+              ]
             },
             {
               "case_id": "pll_ub_perm",
               "name": "Ub Perm (3-Edge Counter-Clockwise Cycle)",
-              "condition": "1 solved edge bar; remaining 3 edges cycle counter-clockwise.",
+              "cube_orientation": "yellow-top",
+              "condition": "1 solved edge bar (hold at Back); remaining 3 edges cycle counter-clockwise.",
               "algorithm": "R2 U R U R' U' R' U' R' U R'",
-              "moves": ["R2", "U", "R", "U", "R'", "U'", "R'", "U'", "R'", "U", "R'"]
+              "moves": [
+                "R2",
+                "U",
+                "R",
+                "U",
+                "R'",
+                "U'",
+                "R'",
+                "U'",
+                "R'",
+                "U",
+                "R'"
+              ]
             },
             {
               "case_id": "pll_h_perm",
               "name": "H Perm (Opposite Edge Swap)",
-              "condition": "No solved bars; opposite edges swap across center.",
+              "cube_orientation": "yellow-top",
+              "condition": "No solved bars; opposite edges swap across the center.",
               "algorithm": "M2 U M2 U2 M2 U M2",
-              "moves": ["M2", "U", "M2", "U2", "M2", "U", "M2"]
+              "moves": [
+                "M2",
+                "U",
+                "M2",
+                "U2",
+                "M2",
+                "U",
+                "M2"
+              ]
             },
             {
               "case_id": "pll_z_perm",
               "name": "Z Perm (Adjacent Edge Swap)",
-              "condition": "No solved bars; adjacent edges swap.",
+              "cube_orientation": "yellow-top",
+              "condition": "No solved bars; adjacent edges swap (hold swapped pairs at Front-Right and Back-Left).",
               "algorithm": "M' U M2 U M2 U M' U2 M2",
-              "moves": ["M'", "U", "M2", "U", "M2", "U", "M'", "U2", "M2"]
+              "moves": [
+                "M'",
+                "U",
+                "M2",
+                "U",
+                "M2",
+                "U",
+                "M'",
+                "U2",
+                "M2"
+              ]
             }
           ]
         }
       ]
     }
-  ]
+  ],
+  "example_solve": {
+    "id": "simplified-cfop-example-solve",
+    "title": "Simplified CFOP Full Example Solve (4-Phase Walkthrough)",
+    "cube_orientation": "yellow-top",
+    "scramble_strategy": "z2_plus_inverse_of_all_phases",
+    "phases": [
+      {
+        "phase_number": 1,
+        "title": "Phase 1: Cross on the Bottom",
+        "orientation_label": "Yellow on top • White on bottom",
+        "explanation": "Solve the white cross directly on the bottom using F2/L2 drops, relative D' alignment, and R' F R to fix a flipped cross edge—zero cube flips required.",
+        "tip": "Key Trick: Use D' to bring the slot to the piece, fix the flipped edge with R' F R, then align with D.",
+        "moves": "F2 L2 D' R' F R D"
+      },
+      {
+        "phase_number": 2,
+        "title": "Phase 2: Intuitive F2L Pairs",
+        "orientation_label": "Yellow on top • White on bottom",
+        "explanation": "Slot the Front-Left pair with U' L' U L and immediately follow with the Front-Right pair using U R U' R' to finish the First Two Layers simultaneously.",
+        "tip": "Core F2L Flow: Pair on top, lift the target slot, slide both pieces in together, and drop down.",
+        "moves": "U' L' U L U R U' R'"
+      },
+      {
+        "phase_number": 3,
+        "title": "Phase 3: 2-Look OLL (Line → Sune)",
+        "orientation_label": "Yellow on top",
+        "explanation": "Look 1: Hold the horizontal yellow bar and run F R U R' U' F' to form the Yellow Cross. Look 2: Recognize Sune (1 corner oriented) and run R U R' U R U2 R' to turn the entire top face yellow.",
+        "tip": "2-Look OLL splits 57 full OLL cases down to just 2 fast triggers: Cross first, then Corners.",
+        "moves": "F R U R' U' F' R U R' U R U2 R'"
+      },
+      {
+        "phase_number": 4,
+        "title": "Phase 4: 2-Look PLL (T-Perm → Ua-Perm)",
+        "orientation_label": "Yellow on top",
+        "explanation": "Look 1: Place the matching corner headlights on the Left and run T-Perm to solve all 4 corners. Look 2: With the solved edge bar at the Back, execute Ua-Perm to cycle the last 3 edges and solve the cube.",
+        "tip": "Headlights on Left = T-Perm. Solved edge bar at Back = Ua/Ub Perm to finish the solve.",
+        "moves": "R U R' U' R' F R2 U' R' U' R U R' F' R U' R U R U R U' R' U' R2"
+      }
+    ]
+  }
 }

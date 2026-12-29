@@ -16,9 +16,9 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
-    minify: 'esbuild',
+    minify: 'oxc',
     cssCodeSplit: true,
-    chunkSizeWarningLimit: 1000, 
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -28,14 +28,11 @@ export default defineConfig({
             if (id.includes('framer-motion')) return 'vendor-motion';
             if (id.includes('recharts')) return 'vendor-charts';
             if (id.includes('lucide-react') || id.includes('clsx') || id.includes('tailwind-merge')) return 'vendor-ui';
-            if (id.includes('opencv')) return 'vendor-cv'; 
+            if (id.includes('opencv')) return 'vendor-cv';
           }
         }
       }
     }
-  },
-  esbuild: {
-    drop: ['console', 'debugger'],
   },
   optimizeDeps: {
     include: ['react', 'react-dom', 'framer-motion', 'three']

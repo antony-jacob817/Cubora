@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from 'react';
+import { useMemo, useEffect, memo } from 'react';
 import * as THREE from 'three';
 import { RoundedBox, useTexture } from '@react-three/drei';
 import { useTheme } from '@/context/ThemeContext';
@@ -21,11 +21,48 @@ const COLORS = {
   Internal: '#12131C' // ABS Matt Premium Core Black
 };
 
-export function Cubie({ position, onPointerDown, name, isCenterWhite }: CubieProps) {
-  const [x, y, z] = position;
-  const { accent } = useTheme();
+// Module-level shared material singletons reused across all 27 cubies (eliminates 180+ duplicate shaders/materials)
+let sharedMaterials: {
+  internalMat: THREE.MeshPhysicalMaterial;
+  stickerMats: Record<'Right' | 'Left' | 'Top' | 'Bottom' | 'Front' | 'Back', THREE.MeshPhysicalMaterial>;
+} | null = null;
 
-  // Load the transparent branding logo matching the active theme accent
+function getSharedCubieMaterials() {
+  if (!sharedMaterials) {
+    const internalMat = new THREE.MeshPhysicalMaterial({
+      color: COLORS.Internal,
+      roughness: 0.46,
+      metalness: 0.08,
+      clearcoat: 0.1,
+      reflectivity: 0.25
+    });
+
+    const stickerParams = {
+      roughness: 0.25,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      reflectivity: 1.0
+    };
+
+    sharedMaterials = {
+      internalMat,
+      stickerMats: {
+        Right: new THREE.MeshPhysicalMaterial({ color: COLORS.Right, ...stickerParams }),
+        Left: new THREE.MeshPhysicalMaterial({ color: COLORS.Left, ...stickerParams }),
+        Top: new THREE.MeshPhysicalMaterial({ color: COLORS.Top, ...stickerParams }),
+        Bottom: new THREE.MeshPhysicalMaterial({ color: COLORS.Bottom, ...stickerParams }),
+        Front: new THREE.MeshPhysicalMaterial({ color: COLORS.Front, ...stickerParams }),
+        Back: new THREE.MeshPhysicalMaterial({ color: COLORS.Back, ...stickerParams })
+      }
+    };
+  }
+  return sharedMaterials;
+}
+
+// Isolated logo child so useTexture only runs for the 1 white center cubie (not all 27)
+function CenterLogo({ tileDepth }: { tileDepth: number }) {
+  const { accent } = useTheme();
   const logoUrl = useMemo(() => {
     switch (accent) {
       case 'blue': return '/favicon-blue.png';
@@ -46,41 +83,27 @@ export function Cubie({ position, onPointerDown, name, isCenterWhite }: CubiePro
     }
   }, [logoTexture]);
 
-  const { internalMat, stickerMats } = useMemo(() => {
-    const internalMat = new THREE.MeshPhysicalMaterial({
-      color: COLORS.Internal,
-      roughness: 0.46,
-      metalness: 0.08,
-      clearcoat: 0.1,
-      reflectivity: 0.25
-    });
+  if (!logoTexture) return null;
 
-    const stickerParams = {
-      roughness: 0.25,
-      metalness: 0.1,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      reflectivity: 1.0
-    };
+  return (
+    <mesh position={[0, 0, tileDepth / 2 + 0.001]}>
+      <planeGeometry args={[0.42, 0.42]} />
+      <meshPhysicalMaterial
+        map={logoTexture}
+        transparent={true}
+        roughness={0.25}
+        metalness={0.1}
+        clearcoat={1.0}
+        clearcoatRoughness={0.04}
+        depthWrite={false}
+      />
+    </mesh>
+  );
+}
 
-    const stickerMats = {
-      Right: new THREE.MeshPhysicalMaterial({ color: COLORS.Right, ...stickerParams }),
-      Left: new THREE.MeshPhysicalMaterial({ color: COLORS.Left, ...stickerParams }),
-      Top: new THREE.MeshPhysicalMaterial({ color: COLORS.Top, ...stickerParams }),
-      Bottom: new THREE.MeshPhysicalMaterial({ color: COLORS.Bottom, ...stickerParams }),
-      Front: new THREE.MeshPhysicalMaterial({ color: COLORS.Front, ...stickerParams }),
-      Back: new THREE.MeshPhysicalMaterial({ color: COLORS.Back, ...stickerParams })
-    };
-
-    return { internalMat, stickerMats };
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      internalMat.dispose();
-      Object.values(stickerMats).forEach(mat => mat.dispose());
-    };
-  }, [internalMat, stickerMats]);
+export const Cubie = memo(function Cubie({ position, onPointerDown, name, isCenterWhite }: CubieProps) {
+  const [x, y, z] = position;
+  const { internalMat, stickerMats } = getSharedCubieMaterials();
 
   // --- ENGINEERED DIMENSIONS ---
   // 1. Core Dimensions
@@ -101,22 +124,19 @@ export function Cubie({ position, onPointerDown, name, isCenterWhite }: CubiePro
       <RoundedBox
         args={[cubieSize, cubieSize, cubieSize]}
         radius={filletRadius}
-        smoothness={6}
+        smoothness={3}
         material={internalMat}
-        castShadow
-        receiveShadow
       />
 
       {/* 2. Right Face (Red) */}
       {x === 1 && (
         <RoundedBox
-          args={[tileSize, tileSize, tileDepth]} // Uniform args
+          args={[tileSize, tileSize, tileDepth]}
           position={[offset, 0, 0]}
-          rotation={[0, Math.PI / 2, 0]} // Rotated into place
+          rotation={[0, Math.PI / 2, 0]}
           radius={tileRadius}
-          smoothness={6}
+          smoothness={3}
           material={stickerMats.Right}
-          castShadow
         />
       )}
       
@@ -127,9 +147,8 @@ export function Cubie({ position, onPointerDown, name, isCenterWhite }: CubiePro
           position={[-offset, 0, 0]}
           rotation={[0, -Math.PI / 2, 0]}
           radius={tileRadius}
-          smoothness={6}
+          smoothness={3}
           material={stickerMats.Left}
-          castShadow
         />
       )}
       
@@ -139,28 +158,10 @@ export function Cubie({ position, onPointerDown, name, isCenterWhite }: CubiePro
           <RoundedBox
             args={[tileSize, tileSize, tileDepth]}
             radius={tileRadius}
-            smoothness={6}
+            smoothness={3}
             material={stickerMats.Top}
-            castShadow
           />
-          {/* Seamless physical speedcube brand logo overlay */}
-          {isCenterWhite && logoTexture && (
-            <mesh 
-              position={[0, 0, tileDepth / 2 + 0.001]} // Pushed to the surface of the tile
-              castShadow
-            >
-              <planeGeometry args={[0.42, 0.42]} />
-              <meshPhysicalMaterial
-                map={logoTexture}
-                transparent={true}
-                roughness={0.25}
-                metalness={0.1}
-                clearcoat={1.0}
-                clearcoatRoughness={0.04}
-                depthWrite={false}
-              />
-            </mesh>
-          )}
+          {isCenterWhite && <CenterLogo tileDepth={tileDepth} />}
         </group>
       )}
       
@@ -171,9 +172,8 @@ export function Cubie({ position, onPointerDown, name, isCenterWhite }: CubiePro
           position={[0, -offset, 0]}
           rotation={[Math.PI / 2, 0, 0]}
           radius={tileRadius}
-          smoothness={6}
+          smoothness={3}
           material={stickerMats.Bottom}
-          castShadow
         />
       )}
       
@@ -184,9 +184,8 @@ export function Cubie({ position, onPointerDown, name, isCenterWhite }: CubiePro
           position={[0, 0, offset]}
           rotation={[0, 0, 0]}
           radius={tileRadius}
-          smoothness={6}
+          smoothness={3}
           material={stickerMats.Front}
-          castShadow
         />
       )}
       
@@ -197,11 +196,10 @@ export function Cubie({ position, onPointerDown, name, isCenterWhite }: CubiePro
           position={[0, 0, -offset]}
           rotation={[0, Math.PI, 0]}
           radius={tileRadius}
-          smoothness={6}
+          smoothness={3}
           material={stickerMats.Back}
-          castShadow
         />
       )}
     </group>
   );
-}
+});

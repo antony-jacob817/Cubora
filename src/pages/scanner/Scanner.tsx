@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { API_BASE_URL } from '@/utils/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Camera, RefreshCw, AlertCircle, CheckCircle2,
@@ -73,7 +74,7 @@ export default function Scanner() {
 
   const fetchHistory = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/solver/history', { headers: getAuthHeaders() });
+      const res = await fetch(`${API_BASE_URL}/solver/history`, { headers: getAuthHeaders() });
       const data = await res.json();
       if (data.success) setHistory(data.data);
     } catch (e) {
@@ -82,9 +83,16 @@ export default function Scanner() {
   };
 
   useEffect(() => {
+    // Pause ambient particle canvas while live camera + OpenCV scanner runs
+    document.body.dataset.pauseParticles = 'true';
+    window.dispatchEvent(new Event('cubora:particles-sync'));
     startCamera();
     fetchHistory();
     setActiveScanId(null);
+    return () => {
+      delete document.body.dataset.pauseParticles;
+      window.dispatchEvent(new Event('cubora:particles-sync'));
+    };
   }, [startCamera]);
 
   useEffect(() => {
@@ -110,21 +118,29 @@ export default function Scanner() {
     let animationFrameId: number;
     let lastProcessTime = 0;
     let isMounted = true;
+    let isProcessing = false;
 
     const processLiveFeed = async (timestamp: number) => {
+      // Steady ~13 Hz OpenCV sampling (75ms) while keeping <video> at native 60 FPS
       if (
-        timestamp - lastProcessTime > 150 && 
-        videoRef.current && 
-        videoRef.current.readyState === 4 && 
-        OpenCVLoader.getState() === 'ready' && 
+        !isProcessing &&
+        timestamp - lastProcessTime >= 75 &&
+        videoRef.current &&
+        videoRef.current.readyState === 4 &&
+        OpenCVLoader.getState() === 'ready' &&
         scanState === 'idle' &&
         !isComplete
       ) {
+        isProcessing = true;
+        lastProcessTime = timestamp;
         try {
           const colors = await ColorDetector.processVideoFrame(videoRef.current, SAMPLING_GRID_3X3);
           if (isMounted) setLiveColors(colors);
-          lastProcessTime = timestamp;
-        } catch (e) {}
+        } catch (e) {
+          // Ignore transient frame read failures
+        } finally {
+          isProcessing = false;
+        }
       }
       
       if (isMounted && scanState === 'idle' && !isComplete) {
@@ -204,7 +220,7 @@ export default function Scanner() {
     }
     
     try {
-      const response = await fetch('http://localhost:5000/api/solver/solve', {
+      const response = await fetch(`${API_BASE_URL}/solver/solve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({
@@ -217,6 +233,11 @@ export default function Scanner() {
       if (response.ok && data.success) {
         if (data.scanId) {
           setActiveScanId(data.scanId);
+        }
+        if (Array.isArray(data.newNotifications) && data.newNotifications.length > 0) {
+          window.dispatchEvent(new CustomEvent('cubora_notification_update', {
+            detail: { newNotifications: data.newNotifications }
+          }));
         }
         setContextScannedFaces(scannedFaces as any);
         setSolution({ steps: data.steps, totalMoves: data.totalMoves });
@@ -234,7 +255,7 @@ export default function Scanner() {
   const handleDeleteHistory = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation(); 
     try {
-      await fetch(`http://localhost:5000/api/solver/history/${id}`, {
+      await fetch(`${API_BASE_URL}/solver/history/${id}`, {
         method: 'DELETE',
         headers: getAuthHeaders()
       });
@@ -251,13 +272,13 @@ export default function Scanner() {
   };
 
   return (
-    <PageTransition className="w-full min-h-[calc(100vh-100px)] flex flex-col gap-6 pb-6">
+    <PageTransition className="w-full min-h-[calc(100dvh-6rem)] flex flex-col gap-4 sm:gap-6 pb-8 lg:pb-12">
       
       {/* Top Split: Camera & Sequence */}
-      <div className="w-full flex flex-col lg:flex-row gap-6 h-auto lg:h-[calc(100vh-100px)]">
+      <div className="w-full flex flex-col mobile-landscape:flex-row lg:flex-row gap-4 sm:gap-6 h-auto lg:h-[calc(100dvh-100px)] mobile-landscape:h-[calc(100dvh-3.5rem)]">
         
         {/* Left Area: Viewport */}
-        <div className="flex-1 relative glass-panel overflow-hidden bg-[#050A14] border-slate-200 dark:border-white/10 flex flex-col min-h-[calc(100vh-120px)] lg:h-auto lg:min-h-0">
+        <div className="flex-1 relative glass-panel overflow-hidden bg-[#050A14] border-slate-200 dark:border-white/10 flex flex-col h-[66dvh] min-h-[480px] max-h-[640px] sm:h-[580px] sm:max-h-none lg:h-auto lg:min-h-0 mobile-landscape:h-full mobile-landscape:max-h-none mobile-landscape:min-h-0">
 
           <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:30px_30px] pointer-events-none" />
 
@@ -430,92 +451,105 @@ export default function Scanner() {
           )}
         </div>
 
-        {/* Right Area: Tactical Guided Step Track Panel */}
-        <div className="w-full lg:w-80 flex flex-col gap-6">
-          <div className="glass-panel p-6 flex-1 flex flex-col">
-            <div className="flex justify-between items-center mb-8 pb-4 border-b border-slate-200 dark:border-white/5 bg-white/[0.02]">
+        {/* Right Area: Compact HUD Sequence + Scan History */}
+        <div className="w-full mobile-landscape:w-[300px] lg:w-[360px] shrink-0 flex flex-col gap-4 sm:gap-5 min-h-0">
+          {/* HUD Sequence (All Viewports) */}
+          <div className="glass-panel p-4 sm:p-5 shrink-0 flex flex-col">
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-200 dark:border-white/5">
               <div className="flex items-center gap-2">
-                <Gauge className="w-5 h-5 text-cyan-400" />
+                <Gauge className="w-5 h-5 text-cyan-400 shrink-0" />
                 <h3 className="font-display font-bold text-slate-900 dark:text-white text-base">HUD Sequence</h3>
               </div>
-              <span className="text-xs font-mono text-cyan-400 font-bold bg-cyan-400/10 border border-cyan-400/35 px-2.5 py-0.5 rounded-full">{Math.min(currentStep, 6)} / 6 SECS</span>
+              <span className="text-xs font-mono text-cyan-400 font-bold bg-cyan-400/10 border border-cyan-400/35 px-2.5 py-0.5 rounded-full whitespace-nowrap">{Math.min(currentStep, 6)} / 6 FACES</span>
             </div>
 
-            <div className="relative flex-1 overflow-y-auto pr-1">
-              <div className="absolute left-[19px] top-4 bottom-4 w-[2px] bg-slate-200 dark:bg-white/10" />
-              <div className="space-y-6 relative">
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-6 gap-1.5">
                 {SCAN_SEQUENCE.map((face, index) => {
                   const isPast = index < currentStep;
                   const isCurrent = index === currentStep;
                   return (
-                    <div key={face.id} className={clsx("flex items-center gap-4 transition-all duration-500", isPast ? "opacity-100" : isCurrent ? "opacity-100 scale-102" : "opacity-40 grayscale")}>
-                      <div className={clsx("w-10 h-10 rounded-xl flex items-center justify-center font-mono font-bold text-xs relative z-10 transition-colors duration-500", isPast ? "bg-cyan-500 text-white shadow-[0_0_15px_rgba(34,211,238,0.4)]" : isCurrent ? "bg-[#0B1528] border border-cyan-400 text-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.15)] bg-cyan-500/10" : "bg-slate-100/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-500")}>
-                        {isPast ? <CheckCircle2 className="w-4 h-4" /> : face.id}
-                      </div>
-                      <div className="flex-1">
-                        <h4 className={clsx("font-bold text-xs", isCurrent ? "text-slate-900 dark:text-white" : "text-slate-600 dark:text-gray-400")}>{face.name} Face</h4>
-                        {isCurrent && <p className="text-[10px] text-cyan-400 mt-0.5 font-mono animate-pulse">AWAITING INPUT...</p>}
-                      </div>
+                    <div
+                      key={face.id}
+                      className={clsx(
+                        "h-10 rounded-xl flex items-center justify-center font-mono font-bold text-xs transition-all duration-300",
+                        isPast
+                          ? "bg-cyan-500 text-white shadow-[0_0_12px_rgba(34,211,238,0.35)]"
+                          : isCurrent
+                            ? "bg-cyan-500/15 border border-cyan-400 text-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.18)]"
+                            : "bg-slate-100/60 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-500 opacity-60"
+                      )}
+                    >
+                      {isPast ? <CheckCircle2 className="w-4 h-4" /> : face.id}
                     </div>
                   );
                 })}
               </div>
+              <p className="text-xs font-mono text-cyan-400 truncate">
+                {currentStep < SCAN_SEQUENCE.length
+                  ? `${SCAN_SEQUENCE[currentStep].name} Face — Awaiting input...`
+                  : 'All 6 faces captured'}
+              </p>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Bottom Area: Scan History Table */}
-      <div className="w-full glass-panel p-5 sm:p-6 flex flex-col gap-4">
-        <div className="flex items-center gap-2 mb-2">
-          <ScanLine className="w-5 h-5 text-primary" />
-          <h3 className="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white">Scan History</h3>
-        </div>
-        
-        {history.length === 0 ? (
-          <div className="text-center py-8 text-slate-500 dark:text-gray-500 text-sm">
-            No previous scans found.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {history.map((scan) => (
-              <div 
-                key={scan._id} 
-                onClick={() => loadHistoryItem(scan.cubeState, scan._id)}
-                className="bg-slate-50 dark:bg-[#111315]/50 border border-slate-200 dark:border-white/10 rounded-2xl p-4 flex flex-col gap-4 cursor-pointer hover:border-primary/40 hover:bg-slate-100 dark:hover:bg-white/5 transition-all group relative"
-              >
-                <button 
-                  onClick={(e) => handleDeleteHistory(e, scan._id)}
-                  className="absolute top-4 right-4 p-2 text-slate-400 hover:text-red-500 dark:hover:text-red-400 bg-white dark:bg-[#1a1d21] rounded-lg shadow-sm border border-slate-200 dark:border-white/10 z-10 transition-colors"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-
-                <div>
-                  <div className="text-xs text-slate-500 dark:text-gray-400 mb-1">{new Date(scan.createdAt).toLocaleString()}</div>
-                  <div className="font-mono text-xs sm:text-sm text-slate-700 dark:text-gray-300 font-bold truncate pr-10">
-                    {scan.solveSteps.length > 0 ? scan.solveSteps.join(' ') : 'Already Solved'}
-                  </div>
-                  <div className="text-[10px] text-primary font-bold mt-1 uppercase tracking-wider">{scan.solveSteps.length} Moves</div>
-                </div>
-
-                <div className="flex gap-2">
-                  {['F', 'R', 'B', 'L', 'U', 'D'].map(faceId => (
-                    <div key={faceId} className="flex flex-col items-center gap-1">
-                      <span className="text-[8px] font-bold text-slate-500 dark:text-gray-500">{faceId}</span>
-                      {/* FIX APPLIED: bg-slate-300 wrapper with mathematically perfect gap and fixed children dimensions */}
-                      <div className="grid grid-cols-3 bg-zinc-300 dark:bg-zinc-800 p-[3px] rounded-md w-fit shrink-0">
-                          {scan.cubeState[faceId].map((color: string, idx: number) => (
-                              <div key={idx} className={clsx("w-[10px] h-[10px] sm:w-[12px] sm:h-[12px] rounded-[3px] shadow-[0_1px_2px_rgba(0,0,0,0.1)] shrink-0 border border-zinc-300 dark:border-zinc-800", MINI_COLOR_MAP[color as CubeColor])} />
-                          ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+          {/* Scan History (Directly Below HUD Sequence) */}
+          <div className="glass-panel p-4 sm:p-5 flex-1 min-h-0 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-white/5 shrink-0">
+              <div className="flex items-center gap-2">
+                <ScanLine className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
+                <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">Scan History</h3>
               </div>
-            ))}
+              {history.length > 0 && (
+                <span className="text-[11px] font-mono text-slate-500 dark:text-gray-400">{history.length}</span>
+              )}
+            </div>
+
+            {history.length === 0 ? (
+              <div className="flex-1 flex items-center justify-center py-8 text-slate-500 dark:text-gray-500 text-sm text-center">
+                No previous scans found.
+              </div>
+            ) : (
+              <div className="flex-1 min-h-0 lg:overflow-y-auto mobile-landscape:overflow-y-auto pr-0.5 flex flex-col gap-3 hide-scrollbar">
+                {history.map((scan) => (
+                  <div 
+                    key={scan._id} 
+                    onClick={() => loadHistoryItem(scan.cubeState, scan._id)}
+                    className="bg-slate-50 dark:bg-[#111315]/50 border border-slate-200 dark:border-white/10 rounded-2xl p-3.5 flex flex-col gap-3 cursor-pointer hover:border-primary/40 hover:bg-slate-100 dark:hover:bg-white/5 transition-all group relative shrink-0"
+                  >
+                    <button 
+                      onClick={(e) => handleDeleteHistory(e, scan._id)}
+                      className="absolute top-3 right-3 p-1.5 text-slate-400 hover:text-red-500 dark:hover:text-red-400 bg-white dark:bg-[#1a1d21] rounded-lg shadow-sm border border-slate-200 dark:border-white/10 z-10 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+
+                    <div>
+                      <div className="text-[11px] text-slate-500 dark:text-gray-400 mb-1 pr-8">{new Date(scan.createdAt).toLocaleString()}</div>
+                      <div className="font-mono text-xs text-slate-700 dark:text-gray-300 font-bold truncate pr-8">
+                        {scan.solveSteps.length > 0 ? scan.solveSteps.join(' ') : 'Already Solved'}
+                      </div>
+                      <div className="text-[10px] text-primary font-bold mt-1 uppercase tracking-wider">{scan.solveSteps.length} Moves</div>
+                    </div>
+
+                    <div className="grid grid-cols-6 gap-1 sm:gap-1.5 w-full">
+                      {['F', 'R', 'B', 'L', 'U', 'D'].map(faceId => (
+                        <div key={faceId} className="flex flex-col items-center gap-1 min-w-0">
+                          <span className="text-[8px] font-bold text-slate-500 dark:text-gray-500">{faceId}</span>
+                          <div className="grid grid-cols-3 bg-zinc-300 dark:bg-zinc-800 p-[2px] sm:p-[3px] rounded-md w-fit shrink-0">
+                            {scan.cubeState[faceId].map((color: string, idx: number) => (
+                              <div key={idx} className={clsx("w-[9px] h-[9px] sm:w-[10px] sm:h-[10px] rounded-[2.5px] shadow-[0_1px_2px_rgba(0,0,0,0.1)] shrink-0 border border-zinc-300 dark:border-zinc-800", MINI_COLOR_MAP[color as CubeColor])} />
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
     </PageTransition>

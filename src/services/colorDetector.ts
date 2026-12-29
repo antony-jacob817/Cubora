@@ -17,6 +17,8 @@ export interface GridSample {
 }
 
 export class ColorDetector {
+  private static extractionCanvas: HTMLCanvasElement | null = null;
+
   /**
    * Processes a video snapshot frame, maps HSV blocks, equalizes ambient exposure values, 
    * and classifies colors for the 3x3 puzzle face matrix using robust Hue bounds.
@@ -31,15 +33,27 @@ export class ColorDetector {
     // 1. Capture stream frame vector geometry (Cropped to HUD Center Box)
     const vWidth = videoElement.videoWidth;
     const vHeight = videoElement.videoHeight;
-    
+    if (vWidth <= 0 || vHeight <= 0) {
+      return Array(gridPoints.length).fill('UNKNOWN');
+    }
+
     const cropSize = Math.floor(Math.min(vWidth, vHeight) * 0.65);
+    if (cropSize < 16) {
+      return Array(gridPoints.length).fill('UNKNOWN');
+    }
     const startX = Math.floor((vWidth - cropSize) / 2);
     const startY = Math.floor((vHeight - cropSize) / 2);
 
-    const canvas = document.createElement('canvas');
-    canvas.width = cropSize;
-    canvas.height = cropSize;
-    const ctx = canvas.getContext('2d');
+    // Reuse module-level offscreen extraction canvas to avoid DOM churn at 12-15 Hz
+    if (!this.extractionCanvas) {
+      this.extractionCanvas = document.createElement('canvas');
+    }
+    const canvas = this.extractionCanvas;
+    if (canvas.width !== cropSize || canvas.height !== cropSize) {
+      canvas.width = cropSize;
+      canvas.height = cropSize;
+    }
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('Could not instantiate extraction context allocation.');
     
     // Extract ONLY the center square
@@ -49,54 +63,61 @@ export class ColorDetector {
       0, 0, cropSize, cropSize            
     );
 
-    const src = cv.imread(canvas);
-    const dst = new cv.Mat();
+    let src: any = null;
+    let dst: any = null;
+    let hsvPlanes: any = null;
+    let p0: any = null;
+    let p1: any = null;
+    let p2: any = null;
 
-    // 2. Normalize Lighting (Convert to HSV)
-    cv.cvtColor(src, dst, cv.COLOR_RGBA2RGB);
-    cv.cvtColor(dst, dst, cv.COLOR_RGB2HSV);
+    try {
+      src = cv.imread(canvas);
+      dst = new cv.Mat();
 
-    const hsvPlanes = new cv.MatVector();
-    cv.split(dst, hsvPlanes);
-    
-    const p0 = hsvPlanes.get(0); // Hue (Color type)
-    const p1 = hsvPlanes.get(1); // Saturation (Vibrancy)
-    const p2 = hsvPlanes.get(2); // Value (Brightness)
+      // 2. Normalize Lighting (Convert to HSV)
+      cv.cvtColor(src, dst, cv.COLOR_RGBA2RGB);
+      cv.cvtColor(dst, dst, cv.COLOR_RGB2HSV);
 
-    // Equalize the V (Value/Brightness) layer channel matrix to fix bad room lighting
-    cv.equalizeHist(p2, p2);
-    cv.merge(hsvPlanes, dst);
+      hsvPlanes = new cv.MatVector();
+      cv.split(dst, hsvPlanes);
+      
+      p0 = hsvPlanes.get(0); // Hue (Color type)
+      p1 = hsvPlanes.get(1); // Saturation (Vibrancy)
+      p2 = hsvPlanes.get(2); // Value (Brightness)
 
-    const detectedColors: CubeColor[] = [];
-    const width = canvas.width; 
-    const height = canvas.height; 
+      // Equalize the V (Value/Brightness) layer channel matrix to fix bad room lighting
+      cv.equalizeHist(p2, p2);
+      cv.merge(hsvPlanes, dst);
 
-    // 3. Coordinate mapping over the 3x3 processing block
-    for (const point of gridPoints) {
-      const pixelX = Math.floor(point.x * width);
-      const pixelY = Math.floor(point.y * height);
+      const detectedColors: CubeColor[] = [];
+      const width = canvas.width; 
+      const height = canvas.height; 
 
-      // Widened the sample region to 7x7 to better ignore sticker glare or scratches
-      const roi = dst.roi(new cv.Rect(pixelX - 3, pixelY - 3, 7, 7));
-      const meanColor = cv.mean(roi); // Returns [H, S, V, A]
+      // 3. Coordinate mapping over the 3x3 processing block
+      for (const point of gridPoints) {
+        const pixelX = Math.max(0, Math.min(width - 7, Math.floor(point.x * width) - 3));
+        const pixelY = Math.max(0, Math.min(height - 7, Math.floor(point.y * height) - 3));
 
-      const h = meanColor[0];
-      const s = meanColor[1];
-      const v = meanColor[2];
+        let roi: any = null;
+        try {
+          roi = dst.roi(new cv.Rect(pixelX, pixelY, 7, 7));
+          const meanColor = cv.mean(roi); // Returns [H, S, V, A]
+          detectedColors.push(this.classifyHSV(meanColor[0], meanColor[1], meanColor[2]));
+        } finally {
+          if (roi) roi.delete();
+        }
+      }
 
-      detectedColors.push(this.classifyHSV(h, s, v));
-      roi.delete();
+      return detectedColors;
+    } finally {
+      // Deterministic WebAssembly heap cleanup even if an OpenCV operation throws
+      if (p0) p0.delete();
+      if (p1) p1.delete();
+      if (p2) p2.delete();
+      if (hsvPlanes) hsvPlanes.delete();
+      if (dst) dst.delete();
+      if (src) src.delete();
     }
-
-    // Explicit native webassembly heap cleanup passes
-    src.delete();
-    dst.delete();
-    p0.delete();
-    p1.delete();
-    p2.delete();
-    hsvPlanes.delete();
-
-    return detectedColors;
   }
 
   /**
