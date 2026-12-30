@@ -153,7 +153,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 ]
               },
               {
-                duration: 3000,
+                duration: 800,
                 easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
                 fill: 'forwards',
                 pseudoElement: '::view-transition-new(root)'
