@@ -840,21 +840,33 @@ export default function SettingsPage() {
           <div className="w-full">
             <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2.5 block">Preferred Track Method</label>
             
-            <div className="grid grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2 md:grid-cols-6 md:[&>*]:col-span-2 md:[&>*:last-child:nth-child(3n)]:col-span-2 md:[&>*:last-child:nth-child(3n+1)]:col-span-6 md:[&>*:nth-last-child(2):nth-child(3n+1)]:col-span-3 md:[&>*:last-child:nth-child(3n+2)]:col-span-3 gap-2 w-full">
-              {METHODS.map((method) => (
-                <button
-                  key={method}
-                  onClick={() => updateField('preferredMethod', method)}
-                  className={clsx(
-                    "px-2 sm:px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all border min-h-[44px]",
-                    settings?.preferredMethod === method
-                      ? "bg-primary/20 text-primary border-primary/30 shadow-[0_0_15px_var(--accent-glow-intense)]"
-                      : "bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-gray-400 border-slate-200 dark:border-white/10 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/10"
-                  )}
-                >
-                  {method}
-                </button>
-              ))}
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-2 w-full">
+              {METHODS.map((method, idx) => {
+                const isLastOdd = METHODS.length % 2 === 1 && idx === METHODS.length - 1;
+                const rem3 = METHODS.length % 3;
+                const mdSpan =
+                  rem3 === 2 && idx >= METHODS.length - 2
+                    ? 'md:col-span-3'
+                    : rem3 === 1 && idx === METHODS.length - 1
+                      ? 'md:col-span-6'
+                      : 'md:col-span-2';
+                return (
+                  <button
+                    key={method}
+                    onClick={() => updateField('preferredMethod', method)}
+                    className={clsx(
+                      'px-2 sm:px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all border min-h-[44px] w-full',
+                      isLastOdd ? 'col-span-2' : 'col-span-1',
+                      mdSpan,
+                      settings?.preferredMethod === method
+                        ? 'bg-primary/20 text-primary border-primary/30 shadow-[0_0_15px_var(--accent-glow-intense)]'
+                        : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-gray-400 border-slate-200 dark:border-white/10 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/10'
+                    )}
+                  >
+                    {method}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </motion.div>
