@@ -888,7 +888,7 @@ export default function AdminConsole() {
                     ? 'Approve & Publish'
                     : pendingModal.action === 'remove'
                       ? 'Confirm Remove'
-                      : 'Confirm Dismiss'}
+                      : 'Dismiss Report'}
                 </span>
               </Button>
             </div>

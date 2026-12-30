@@ -416,7 +416,7 @@ export function AdminReportsTab({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                        {!(item.moderationStatus === 'clean' && item.reportStatus === 'resolved') && (
+                        {item.moderationStatus === 'pending_review' && (
                           <Button
                             type="button"
                             variant="secondary"
@@ -429,7 +429,7 @@ export function AdminReportsTab({
                             <span>Approve &amp; Publish</span>
                           </Button>
                         )}
-                        {item.reportStatus !== 'dismissed' && (
+                        {item.moderationStatus === 'flagged' && (
                           <Button
                             type="button"
                             variant="secondary"
@@ -439,7 +439,7 @@ export function AdminReportsTab({
                             className="!w-auto h-9 px-3.5 text-xs font-semibold rounded-xl gap-1.5"
                           >
                             <XCircle className="w-3.5 h-3.5 shrink-0" />
-                            <span>Dismiss</span>
+                            <span>Dismiss Report</span>
                           </Button>
                         )}
                         {item.moderationStatus !== 'removed' && (

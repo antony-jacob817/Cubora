@@ -1165,7 +1165,39 @@ exports.moderateCommunityReport = async (req, res) => {
       return res.status(404).json({ success: false, error: `${targetType === 'post' ? 'Post' : 'Comment'} not found.` });
     }
 
-    const wasPending = doc.moderationStatus === 'pending_review';
+    const currentStatus = doc.moderationStatus || 'clean';
+    if (currentStatus === 'pending_review' && action === 'dismiss') {
+      return res.status(400).json({
+        success: false,
+        error: 'Held items awaiting review cannot be dismissed. Choose Approve & Publish or Remove.'
+      });
+    }
+    if (currentStatus === 'flagged' && action === 'approve') {
+      return res.status(400).json({
+        success: false,
+        error: 'Flagged items are already visible. Choose Dismiss Report or Remove.'
+      });
+    }
+    if (currentStatus !== 'pending_review' && action === 'approve') {
+      return res.status(400).json({
+        success: false,
+        error: 'Only held items awaiting review can be approved and published.'
+      });
+    }
+    if (currentStatus !== 'flagged' && action === 'dismiss') {
+      return res.status(400).json({
+        success: false,
+        error: 'Only flagged items can be dismissed.'
+      });
+    }
+    if (currentStatus === 'removed' && action === 'remove') {
+      return res.status(400).json({
+        success: false,
+        error: 'This item has already been removed.'
+      });
+    }
+
+    const wasPending = currentStatus === 'pending_review';
     const labelPrefix = targetType === 'post' ? 'Post' : 'Comment';
     const authorId = doc.author?._id || doc.author;
 

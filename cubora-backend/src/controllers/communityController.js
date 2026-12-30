@@ -49,7 +49,29 @@ function fireCommunityAdminAlert({ subject, authorHandle, targetType, severity, 
   }).catch(() => {});
 }
 
-function applyModerationResult(doc, modResult) {
+function isVisibleToUser(doc, userId) {
+  if (!doc) return false;
+  if (doc.moderationStatus === 'removed') return false;
+  if (doc.moderationStatus === 'pending_review') {
+    const authorId = doc.author && doc.author._id ? doc.author._id : doc.author;
+    return String(authorId) === String(userId);
+  }
+  return true;
+}
+
+function stripInternalModerationFields(obj) {
+  delete obj.flaggedTerms;
+  delete obj.reports;
+  delete obj.moderationNote;
+  delete obj.reviewedBy;
+  delete obj.reviewedAt;
+  delete obj.autoFlagged;
+  delete obj.flagSeverity;
+  delete obj.flagReasons;
+  delete obj.reportStatus;
+}
+
+function applyModerationResult(doc, modResult, { preservePendingReview = false } = {}) {
   const existingReasons = Array.isArray(doc.flagReasons) ? doc.flagReasons : [];
   const hasManualReport =
     (Array.isArray(doc.reports) && doc.reports.length > 0) ||
@@ -64,6 +86,21 @@ function applyModerationResult(doc, modResult) {
     doc.flagReasons = Array.from(reasons);
     doc.flaggedTerms = modResult.matchedTerms;
     doc.reportStatus = 'open';
+    return;
+  }
+
+  // Never let a user auto-unhide a held pending_review item by editing it to clean text
+  if (preservePendingReview && doc.moderationStatus === 'pending_review') {
+    doc.moderationStatus = 'pending_review';
+    doc.reportStatus = 'open';
+    if (modResult.action === 'flag') {
+      const reasons = new Set(existingReasons);
+      reasons.add('profanity_auto');
+      doc.autoFlagged = true;
+      doc.flagSeverity = modResult.severity;
+      doc.flagReasons = Array.from(reasons);
+      doc.flaggedTerms = modResult.matchedTerms;
+    }
     return;
   }
 
@@ -136,10 +173,7 @@ function pickPublicWca(author) {
 // Transform post helper
 function transformPost(post, userId) {
   const p = post.toObject();
-  delete p.flaggedTerms;
-  delete p.reports;
-  delete p.moderationNote;
-  delete p.reviewedBy;
+  stripInternalModerationFields(p);
   const authorName = p.author?.name || 'Anonymous';
   const authorUsername = p.author?.username || 'cuber';
   const authorAvatar = p.author?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(authorName)}`;
@@ -163,10 +197,7 @@ function transformPost(post, userId) {
 // Transform comment helper
 function transformComment(comment, userId) {
   const c = comment.toObject();
-  delete c.flaggedTerms;
-  delete c.reports;
-  delete c.moderationNote;
-  delete c.reviewedBy;
+  stripInternalModerationFields(c);
   const authorName = c.author?.name || 'Anonymous';
   const authorUsername = c.author?.username || 'cuber';
   const authorAvatar = c.author?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(authorName)}`;
@@ -411,9 +442,17 @@ exports.editPost = async (req, res) => {
     if (!post) {
       return res.status(404).json({ success: false, error: 'Post not found.' });
     }
-
     if (post.author.toString() !== req.user.id) {
+      if (!isVisibleToUser(post, req.user.id)) {
+        return res.status(404).json({ success: false, error: 'Post not found.' });
+      }
       return res.status(401).json({ success: false, error: 'Not authorized to edit this post.' });
+    }
+    if (post.moderationStatus === 'removed') {
+      return res.status(403).json({
+        success: false,
+        error: 'This post was removed by a moderator and cannot be edited.'
+      });
     }
 
     const cleanContent = content.trim().slice(0, 2000);
@@ -439,7 +478,7 @@ exports.editPost = async (req, res) => {
     }
 
     post.content = cleanContent;
-    applyModerationResult(post, modResult);
+    applyModerationResult(post, modResult, { preservePendingReview: true });
     await post.save();
     await post.populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
@@ -466,7 +505,7 @@ exports.editPost = async (req, res) => {
     res.status(200).json({
       success: true,
       data: response,
-      ...(modResult.action === 'hold' ? { moderationNotice: MODERATION_NOTICE } : {})
+      ...(post.moderationStatus === 'pending_review' ? { moderationNotice: MODERATION_NOTICE } : {})
     });
   } catch (error) {
     res.status(500).json({ success: false, error: getPublicError(error) });
@@ -485,8 +524,10 @@ exports.deletePost = async (req, res) => {
     if (!post) {
       return res.status(404).json({ success: false, error: 'Post not found.' });
     }
-
     if (post.author.toString() !== req.user.id) {
+      if (!isVisibleToUser(post, req.user.id)) {
+        return res.status(404).json({ success: false, error: 'Post not found.' });
+      }
       return res.status(401).json({ success: false, error: 'Not authorized to delete this post.' });
     }
 
@@ -511,7 +552,7 @@ exports.toggleLike = async (req, res) => {
     }
     const post = await CommunityPost.findById(req.params.id);
 
-    if (!post) {
+    if (!post || !isVisibleToUser(post, req.user.id)) {
       return res.status(404).json({ success: false, error: 'Post not found.' });
     }
 
@@ -620,6 +661,10 @@ exports.getComments = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.postId)) {
       return res.status(400).json({ success: false, error: 'Invalid ID' });
     }
+    const parentPost = await CommunityPost.findById(req.params.postId).select('author moderationStatus');
+    if (!parentPost || !isVisibleToUser(parentPost, req.user.id)) {
+      return res.status(404).json({ success: false, error: 'Post not found.' });
+    }
     const comments = await Comment.find({
       post: req.params.postId,
       ...publicVisibilityFilter(req.user.id)
@@ -649,7 +694,7 @@ exports.createComment = async (req, res) => {
     const cleanContent = content.trim().slice(0, 1000);
 
     const post = await CommunityPost.findById(req.params.postId);
-    if (!post) {
+    if (!post || !isVisibleToUser(post, req.user.id)) {
       return res.status(404).json({ success: false, error: 'Post not found.' });
     }
 
@@ -659,7 +704,10 @@ exports.createComment = async (req, res) => {
         return res.status(400).json({ success: false, error: 'Invalid parent comment ID.' });
       }
       parentComment = await Comment.findById(parentId);
-      if (!parentComment || parentComment.post.toString() !== post._id.toString()) {
+      if (!parentComment || !isVisibleToUser(parentComment, req.user.id)) {
+        return res.status(404).json({ success: false, error: 'Parent comment not found.' });
+      }
+      if (parentComment.post.toString() !== post._id.toString()) {
         return res.status(400).json({ success: false, error: 'Parent comment does not belong to this post.' });
       }
     }
@@ -800,7 +848,11 @@ exports.toggleCommentLike = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Invalid ID' });
     }
     const comment = await Comment.findById(req.params.id);
-    if (!comment) {
+    if (!comment || !isVisibleToUser(comment, req.user.id)) {
+      return res.status(404).json({ success: false, error: 'Comment not found.' });
+    }
+    const parentPost = await CommunityPost.findById(comment.post).select('author moderationStatus');
+    if (!parentPost || !isVisibleToUser(parentPost, req.user.id)) {
       return res.status(404).json({ success: false, error: 'Comment not found.' });
     }
 
@@ -846,9 +898,17 @@ exports.editComment = async (req, res) => {
     if (!comment) {
       return res.status(404).json({ success: false, error: 'Comment not found.' });
     }
-
     if (comment.author.toString() !== req.user.id) {
+      if (!isVisibleToUser(comment, req.user.id)) {
+        return res.status(404).json({ success: false, error: 'Comment not found.' });
+      }
       return res.status(401).json({ success: false, error: 'Not authorized to edit this comment.' });
+    }
+    if (comment.moderationStatus === 'removed') {
+      return res.status(403).json({
+        success: false,
+        error: 'This comment was removed by a moderator and cannot be edited.'
+      });
     }
 
     const cleanContent = content.trim().slice(0, 1000);
@@ -874,7 +934,7 @@ exports.editComment = async (req, res) => {
     }
 
     comment.content = cleanContent;
-    applyModerationResult(comment, modResult);
+    applyModerationResult(comment, modResult, { preservePendingReview: true });
     await comment.save();
     await comment.populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
@@ -892,7 +952,7 @@ exports.editComment = async (req, res) => {
     res.status(200).json({
       success: true,
       data: transformComment(comment, req.user.id),
-      ...(modResult.action === 'hold' ? { moderationNotice: MODERATION_NOTICE } : {})
+      ...(comment.moderationStatus === 'pending_review' ? { moderationNotice: MODERATION_NOTICE } : {})
     });
   } catch (error) {
     res.status(500).json({ success: false, error: getPublicError(error) });
@@ -922,8 +982,10 @@ exports.deleteComment = async (req, res) => {
     if (!comment) {
       return res.status(404).json({ success: false, error: 'Comment not found.' });
     }
-
     if (comment.author.toString() !== req.user.id) {
+      if (!isVisibleToUser(comment, req.user.id)) {
+        return res.status(404).json({ success: false, error: 'Comment not found.' });
+      }
       return res.status(401).json({ success: false, error: 'Not authorized to delete this comment.' });
     }
 
@@ -990,7 +1052,7 @@ exports.getPostLikers = async (req, res) => {
     const post = await CommunityPost.findById(req.params.postId)
       .populate('likedBy', 'name username avatar');
 
-    if (!post) {
+    if (!post || !isVisibleToUser(post, req.user.id)) {
       return res.status(404).json({ success: false, error: 'Post not found.' });
     }
 
@@ -1537,7 +1599,7 @@ exports.reportPost = async (req, res) => {
     }
 
     const post = await CommunityPost.findById(postId).populate('author', 'username name');
-    if (!post || post.moderationStatus === 'removed') {
+    if (!post || !isVisibleToUser(post, req.user.id)) {
       return res.status(404).json({ success: false, error: 'Post not found.' });
     }
     if (String(post.author?._id || post.author) === String(req.user.id)) {
@@ -1547,8 +1609,11 @@ exports.reportPost = async (req, res) => {
       return res.status(409).json({ success: false, error: 'You have already reported this post.' });
     }
 
-    const rawCategory = String(req.body?.category || 'vulgar').trim().toLowerCase();
-    const category = ALLOWED_REPORT_CATEGORIES.has(rawCategory) ? rawCategory : 'vulgar';
+    const rawCategory = String(req.body?.category ?? 'vulgar').trim().toLowerCase();
+    if (!ALLOWED_REPORT_CATEGORIES.has(rawCategory)) {
+      return res.status(400).json({ success: false, error: 'Invalid report category.' });
+    }
+    const category = rawCategory;
     const reason = String(req.body?.reason || '').trim().slice(0, 500);
 
     post.reports.push({
@@ -1593,7 +1658,11 @@ exports.reportComment = async (req, res) => {
     }
 
     const comment = await Comment.findById(commentId).populate('author', 'username name');
-    if (!comment || comment.moderationStatus === 'removed') {
+    if (!comment || !isVisibleToUser(comment, req.user.id)) {
+      return res.status(404).json({ success: false, error: 'Comment not found.' });
+    }
+    const parentPost = await CommunityPost.findById(comment.post).select('author moderationStatus');
+    if (!parentPost || !isVisibleToUser(parentPost, req.user.id)) {
       return res.status(404).json({ success: false, error: 'Comment not found.' });
     }
     if (String(comment.author?._id || comment.author) === String(req.user.id)) {
@@ -1603,8 +1672,11 @@ exports.reportComment = async (req, res) => {
       return res.status(409).json({ success: false, error: 'You have already reported this comment.' });
     }
 
-    const rawCategory = String(req.body?.category || 'vulgar').trim().toLowerCase();
-    const category = ALLOWED_REPORT_CATEGORIES.has(rawCategory) ? rawCategory : 'vulgar';
+    const rawCategory = String(req.body?.category ?? 'vulgar').trim().toLowerCase();
+    if (!ALLOWED_REPORT_CATEGORIES.has(rawCategory)) {
+      return res.status(400).json({ success: false, error: 'Invalid report category.' });
+    }
+    const category = rawCategory;
     const reason = String(req.body?.reason || '').trim().slice(0, 500);
 
     comment.reports.push({
