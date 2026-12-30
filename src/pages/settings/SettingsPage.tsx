@@ -16,6 +16,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme, type Theme, type Accent } from '@/context/ThemeContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, type ApiError } from '@/utils/api';
+import { evaluatePassword } from '@/utils/passwordPolicy';
+import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { clsx } from 'clsx';
 
 const containerVariants: Variants = {
@@ -354,8 +356,13 @@ export default function SettingsPage() {
       setPasswordError('New password and confirm password do not match.');
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordError('Password must be at least 6 characters.');
+    const pwCheck = evaluatePassword(newPassword, {
+      email: user?.email,
+      username: user?.username,
+      name: user?.name
+    });
+    if (!pwCheck.valid) {
+      setPasswordError(pwCheck.message);
       return;
     }
 
@@ -1513,11 +1520,19 @@ export default function SettingsPage() {
               <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1.5 block">New Password</label>
               <Input
                 type="password"
-                placeholder="Enter new password (min. 6 chars)"
+                placeholder="Enter new password (min. 8 chars)"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  if (passwordError) setPasswordError(null);
+                }}
                 className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white text-[16px] sm:text-sm"
                 required
+              />
+              <PasswordStrengthMeter
+                password={newPassword}
+                context={{ email: user?.email, username: user?.username, name: user?.name }}
+                className="mt-2"
               />
             </div>
 

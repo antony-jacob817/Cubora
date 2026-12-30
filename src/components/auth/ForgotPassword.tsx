@@ -4,8 +4,10 @@ import { Mail, Lock, ArrowLeft, AlertCircle, CheckCircle2, RefreshCw } from 'luc
 import { Button } from '@/components/ui/Button';
 import { AuthInput } from '@/components/auth/AuthInput';
 import { AuthLayout, CuboraAuthBrand } from '@/components/auth/AuthLayout';
+import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { PageTransition } from '@/components/animations/PageTransition';
 import { api, type ApiError } from '@/utils/api';
+import { evaluatePassword } from '@/utils/passwordPolicy';
 
 const OTP_LENGTH = 6;
 
@@ -129,8 +131,9 @@ export default function ForgotPassword() {
       setError('Please enter the 6-digit verification code.');
       return;
     }
-    if (newPassword.length < 6) {
-      setError('New password must be at least 6 characters.');
+    const pwCheck = evaluatePassword(newPassword, { email });
+    if (!pwCheck.valid) {
+      setError(pwCheck.message);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -291,7 +294,7 @@ export default function ForgotPassword() {
                   icon={<Lock className="w-4 h-4" />}
                   type="password"
                   autoComplete="new-password"
-                  placeholder="Min. 6 characters"
+                  placeholder="Min. 8 characters"
                   value={newPassword}
                   onChange={(e) => {
                     setNewPassword(e.target.value);
@@ -300,6 +303,7 @@ export default function ForgotPassword() {
                   disabled={isLoading}
                   required
                 />
+                <PasswordStrengthMeter password={newPassword} context={{ email }} />
               </div>
 
               <div className="space-y-1.5">

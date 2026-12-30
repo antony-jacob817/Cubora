@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/Button';
 import { AuthInput } from '@/components/auth/AuthInput';
 import { AuthLayout, CuboraAuthBrand } from '@/components/auth/AuthLayout';
 import { OtpVerifyStep } from '@/components/auth/OtpVerifyStep';
+import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
 import { PageTransition } from '@/components/animations/PageTransition';
 import { useAuth } from '@/context/AuthContext';
 import { api, API_BASE_URL, type ApiError } from '@/utils/api';
+import { evaluatePassword } from '@/utils/passwordPolicy';
 
 const GoogleMark = () => (
   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -54,8 +56,13 @@ export default function Signup() {
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    const pwCheck = evaluatePassword(password, {
+      email: trimmedEmail,
+      username: trimmedUsername,
+      name: trimmedName
+    });
+    if (!pwCheck.valid) {
+      setError(pwCheck.message);
       return;
     }
 
@@ -221,7 +228,7 @@ export default function Signup() {
                       compact
                       icon={<Lock className="w-4 h-4" />}
                       type="password"
-                      placeholder="Min. 6 characters"
+                      placeholder="Min. 8 characters"
                       autoComplete="new-password"
                       value={password}
                       onChange={(e) => {
@@ -257,6 +264,11 @@ export default function Signup() {
                     />
                   </div>
                 </div>
+
+                <PasswordStrengthMeter
+                  password={password}
+                  context={{ email, username, name }}
+                />
 
                 <Button
                   variant="glow"

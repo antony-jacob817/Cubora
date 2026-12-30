@@ -10,6 +10,7 @@ const {
 } = require('../services/emailService');
 const { isAdminEmail } = require('../utils/adminConfig');
 const { getPublicError, getSafeOAuthErrorCode } = require('../utils/safeError');
+const { validatePassword } = require('../utils/passwordPolicy');
 const {
   createExchangeCode,
   consumeExchangeCode,
@@ -166,11 +167,17 @@ exports.register = async (req, res) => {
     if (isDisposableEmail(email)) {
       return res.status(400).json({ success: false, error: 'Disposable email addresses are not allowed.' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ success: false, error: 'Password must be at least 6 characters.' });
-    }
-    if (password.length > MAX_PASSWORD_LENGTH) {
-      return res.status(400).json({ success: false, error: `Password cannot exceed ${MAX_PASSWORD_LENGTH} characters.` });
+    const pwCheck = validatePassword(password, {
+      email,
+      username: rawUsername,
+      name: rawName
+    });
+    if (!pwCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        error: pwCheck.message,
+        errors: pwCheck.errors
+      });
     }
     if (rawUsername && !USERNAME_REGEX.test(rawUsername)) {
       return res.status(400).json({
@@ -1190,11 +1197,11 @@ exports.deleteAccount = async (req, res) => {
 // @access  Private
 exports.changePassword = async (req, res) => {
   try {
-    const { oldPassword, newPassword } = req.body;
-    if (!newPassword || newPassword.length < 6) {
-      return res.status(400).json({ success: false, error: 'New password must be at least 6 characters long.' });
+    const { oldPassword, newPassword } = req.body || {};
+    if (typeof newPassword !== 'string' || !newPassword) {
+      return res.status(400).json({ success: false, error: 'Please provide a new password.' });
     }
-    if (String(newPassword).length > MAX_PASSWORD_LENGTH) {
+    if (newPassword.length > MAX_PASSWORD_LENGTH) {
       return res.status(400).json({ success: false, error: `Password cannot exceed ${MAX_PASSWORD_LENGTH} characters.` });
     }
 
@@ -1213,6 +1220,19 @@ exports.changePassword = async (req, res) => {
       if (!isMatch) {
         return res.status(400).json({ success: false, error: 'Incorrect current password.' });
       }
+    }
+
+    const pwCheck = validatePassword(newPassword, {
+      email: user.email,
+      username: user.username,
+      name: user.name
+    });
+    if (!pwCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        error: pwCheck.message,
+        errors: pwCheck.errors
+      });
     }
 
     user.password = newPassword;
@@ -1412,11 +1432,13 @@ exports.resetPassword = async (req, res) => {
     if (!email || !EMAIL_REGEX.test(email) || otp.length !== 6) {
       return res.status(400).json({ success: false, error: 'Please provide a valid email and 6-digit code.' });
     }
-    if (newPassword.length < 6) {
-      return res.status(400).json({ success: false, error: 'New password must be at least 6 characters.' });
-    }
-    if (newPassword.length > MAX_PASSWORD_LENGTH) {
-      return res.status(400).json({ success: false, error: `Password cannot exceed ${MAX_PASSWORD_LENGTH} characters.` });
+    const basicPwCheck = validatePassword(newPassword, { email });
+    if (!basicPwCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        error: basicPwCheck.message,
+        errors: basicPwCheck.errors
+      });
     }
 
     const user = await User.findOne({ email }).select(
@@ -1456,6 +1478,19 @@ exports.resetPassword = async (req, res) => {
         error: remaining > 0
           ? `Incorrect code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`
           : 'Too many incorrect attempts. Please request a new reset code.'
+      });
+    }
+
+    const fullPwCheck = validatePassword(newPassword, {
+      email: user.email,
+      username: user.username,
+      name: user.name
+    });
+    if (!fullPwCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        error: fullPwCheck.message,
+        errors: fullPwCheck.errors
       });
     }
 
