@@ -186,9 +186,9 @@ export function Hero() {
           initial="hidden"
           animate="visible"
           variants={headlineVariants}
-          className="font-display text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-slate-900 dark:text-white leading-[1.2] sm:leading-[1.15] mt-4 sm:mt-6 max-w-3xl px-1 sm:px-4"
+          className="font-display text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-slate-900 dark:text-white leading-[1.2] sm:leading-[1.15] mt-4 sm:mt-6 max-w-3xl md:max-w-5xl px-1 sm:px-4"
         >
-          Solve Any Rubik’s Cube <br className="hidden sm:inline" />
+          Solve Any Rubik’s Cube <br className="hidden md:block" />
           with <span className="text-transparent bg-clip-text bg-gradient-animated">AI Precision.</span>
         </motion.h1>
 

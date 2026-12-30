@@ -61,3 +61,8 @@ scratch/
 __pycache__/
 *.py[cod]
 
+# Local Playwright UI visual baselines & diffs
+ui-baseline/
+ui-diff/
+.env.ui.local
+

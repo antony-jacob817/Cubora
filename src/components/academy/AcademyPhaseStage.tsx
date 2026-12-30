@@ -76,10 +76,7 @@ export function AcademyPhaseStage({
 
   const isPhaseMastered = phase.lessons.length > 0 && completedInPhase === phase.lessons.length;
 
-  const smallGridClass =
-    phase.lessons.length === 2 || phase.lessons.length === 4
-      ? 'grid grid-cols-1 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2 gap-4'
-      : 'grid grid-cols-1 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2 2xl:grid-cols-6 2xl:[&>*]:col-span-2 2xl:[&>*:last-child:nth-child(3n)]:col-span-2 2xl:[&>*:last-child:nth-child(3n+1)]:col-span-6 2xl:[&>*:nth-last-child(2):nth-child(3n+1)]:col-span-3 2xl:[&>*:last-child:nth-child(3n+2)]:col-span-3 gap-4';
+  const smallGridClass = 'grid grid-cols-1 md:grid-cols-2 gap-4';
 
   const handlePageChange = (nextPage: number) => {
     const clamped = Math.max(1, Math.min(totalPages, nextPage));
@@ -271,7 +268,7 @@ export function AcademyPhaseStage({
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 md:[&>*:last-child:nth-child(odd)]:col-span-2 2xl:grid-cols-6 2xl:[&>*]:col-span-2 2xl:[&>*:last-child:nth-child(3n)]:col-span-2 2xl:[&>*:last-child:nth-child(3n+1)]:col-span-6 2xl:[&>*:nth-last-child(2):nth-child(3n+1)]:col-span-3 2xl:[&>*:last-child:nth-child(3n+2)]:col-span-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
           {visibleLessons.map((lesson) => (
             <AlgorithmCard
               key={lesson.id}

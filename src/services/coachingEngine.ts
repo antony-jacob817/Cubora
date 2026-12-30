@@ -801,8 +801,11 @@ function buildCurriculumStats(
     };
   });
 
-  const totalCount = phases.reduce((acc, p) => acc + p.totalCount, 0);
-  const completedCount = phases.reduce((acc, p) => acc + p.completedCount, 0);
+  const fullSolveLessonId = `${spec.courseId}-full-solve`;
+  const phaseTotalCount = phases.reduce((acc, p) => acc + p.totalCount, 0);
+  const phaseCompletedCount = phases.reduce((acc, p) => acc + p.completedCount, 0);
+  const totalCount = phaseTotalCount + 1;
+  const completedCount = phaseCompletedCount + (completedSet.has(fullSolveLessonId) ? 1 : 0);
   const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   const preferredPhase =

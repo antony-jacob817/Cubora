@@ -6,7 +6,6 @@ import {
   ChevronRight,
   CheckCircle2,
   ArrowRight,
-  RotateCcw,
   BookOpen,
   Info,
   PlayCircle
@@ -535,7 +534,6 @@ interface ProcedurePanelProps {
 
 export function ProcedurePanel({
   goal,
-  orientationLabel,
   steps,
   calloutTitle,
   calloutText,
@@ -550,14 +548,6 @@ export function ProcedurePanel({
               <BookOpen className="w-3.5 h-3.5 text-primary" />
               <span>{compact ? 'Phase Goal' : 'Standard Procedure'}</span>
             </span>
-
-            <Badge
-              variant="outline"
-              className="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium theme-tint-bg theme-tint-border text-slate-800 dark:text-white"
-            >
-              <RotateCcw className="w-3 h-3 shrink-0" />
-              <span>{orientationLabel}</span>
-            </Badge>
           </div>
 
           <p className="text-sm text-slate-800 dark:text-gray-200 leading-relaxed font-medium">

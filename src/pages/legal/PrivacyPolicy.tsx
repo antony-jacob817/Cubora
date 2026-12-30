@@ -51,7 +51,7 @@ export default function PrivacyPolicy() {
             </p>
           </section>
 
-          <section className="space-y-2 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
+          <section className="space-y-2.5 pt-3 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
             <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
               2. Google &amp; WCA Sign-In Data
             </h2>
@@ -59,11 +59,11 @@ export default function PrivacyPolicy() {
               When you choose <strong>Continue with Google</strong>, Cubora receives only your basic profile identity (name, verified email address, and profile photo URL). We never access your Gmail, Drive, contacts, or other Google services.
             </p>
             <p>
-              When you sign in with or link your <strong>World Cube Association (WCA)</strong> account, Cubora stores your WCA user ID, optional WCA ID, official name, country code, avatar URL, and publicly listed official 3×3 Single and Average personal bests/rankings to display a verified badge and calibrate fair multiplayer anti-cheat thresholds.
+              When you sign in with or link your <strong>World Cube Association (WCA)</strong> account, Cubora stores your WCA user ID, optional WCA ID, official name, country code, avatar URL, and publicly listed official WCA personal bests and rankings across your competed events to display on your Profile with a verified badge, while referencing your official 3×3 results to calibrate fair multiplayer anti-cheat thresholds.
             </p>
           </section>
 
-          <section className="space-y-2 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
+          <section className="space-y-2.5 pt-3 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
             <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
               3. How We Use Your Data
             </h2>
@@ -72,7 +72,7 @@ export default function PrivacyPolicy() {
             </p>
           </section>
 
-          <section className="space-y-2 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
+          <section className="space-y-2.5 pt-3 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
             <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
               4. Your Controls &amp; Account Deletion
             </h2>
@@ -81,7 +81,7 @@ export default function PrivacyPolicy() {
             </p>
           </section>
 
-          <section className="space-y-2 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
+          <section className="space-y-2.5 pt-3 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
             <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
               5. Security &amp; Contact
             </h2>

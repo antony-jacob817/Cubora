@@ -264,10 +264,10 @@ export default function AiCoach() {
                                 Avg / PB
                             </span>
                             <span className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white font-mono">
-                                {formatSec(report.globalAvgMs, 2)}
+                                {formatSec(report.globalAvgMs, 3)}
                             </span>
                             <span className="text-[11px] font-mono text-slate-500 dark:text-gray-400">
-                                PB {formatSec(report.pbMs, 2)} • Cur Ao5 {formatSec(report.recentAo5Ms, 2)}
+                                PB {formatSec(report.pbMs, 3)} • Cur Ao5 {formatSec(report.recentAo5Ms, 3)}
                             </span>
                         </div>
 
@@ -560,7 +560,7 @@ export default function AiCoach() {
                                                                     </span>
                                                                 )}
                                                                 <span className="text-[11px] font-mono text-slate-500 dark:text-gray-400">
-                                                                    {formatSec(b.actualMs)} / {formatSec(b.targetMs)} target
+                                                                    {formatSec(b.actualMs, 3)} / {formatSec(b.targetMs, 3)} target
                                                                 </span>
                                                             </div>
                                                             <button
@@ -601,9 +601,10 @@ export default function AiCoach() {
                                                 variant="secondary"
                                                 size="sm"
                                                 onClick={() => navigate('/practice')}
-                                                className="!w-auto shrink-0 h-9 px-3.5 text-xs font-bold"
+                                                className="!w-auto shrink-0 h-9 px-3.5 text-xs font-bold gap-1.5"
                                             >
-                                                Open Timer
+                                                <span>Open Practice Timer</span>
+                                                <ArrowRight className="w-3.5 h-3.5" />
                                             </Button>
                                         </div>
                                     )}

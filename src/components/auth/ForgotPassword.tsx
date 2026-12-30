@@ -187,7 +187,7 @@ export default function ForgotPassword() {
                 <h1 className="font-display text-2xl sm:text-[1.75rem] font-bold text-slate-900 dark:text-white tracking-tight">
                   {step === 'email' ? 'Reset password' : 'Enter reset code'}
                 </h1>
-                <p className="text-slate-500 dark:text-gray-400 text-xs sm:text-sm">
+                <p className="text-slate-500 dark:text-gray-400 text-xs sm:text-sm text-balance max-w-[290px] sm:max-w-xs mx-auto">
                   {step === 'email'
                     ? "Enter your email and we'll send a 6-digit verification code."
                     : `Check ${email} for your 6-digit code and choose a new password.`}

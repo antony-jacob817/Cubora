@@ -438,14 +438,28 @@ export default function Dashboard() {
     }, [solves, selectedActivityYear, currentYear]);
 
     useEffect(() => {
-        if (!isLoading && yearHistory.length > 0 && mapScrollRef.current) {
-            const timerId = setTimeout(() => {
-                if (mapScrollRef.current) {
-                    mapScrollRef.current.scrollLeft = mapScrollRef.current.scrollWidth;
-                }
-            }, 100);
-            return () => clearTimeout(timerId);
-        }
+        if (isLoading || yearHistory.length === 0) return;
+        const el = mapScrollRef.current;
+        if (!el) return;
+
+        const scrollToRight = () => {
+            if (mapScrollRef.current) {
+                mapScrollRef.current.scrollLeft = mapScrollRef.current.scrollWidth;
+            }
+        };
+
+        const rafId = requestAnimationFrame(() => requestAnimationFrame(scrollToRight));
+        const timerId = setTimeout(scrollToRight, 150);
+        window.addEventListener('resize', scrollToRight);
+        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scrollToRight) : null;
+        observer?.observe(el);
+
+        return () => {
+            cancelAnimationFrame(rafId);
+            clearTimeout(timerId);
+            window.removeEventListener('resize', scrollToRight);
+            observer?.disconnect();
+        };
     }, [yearHistory, isLoading]);
 
     // Map Handlers
@@ -597,8 +611,7 @@ export default function Dashboard() {
                         <div className="mt-2 sm:mt-3 text-left">
                             <h3 className="text-slate-500 dark:text-gray-400 text-[11px] font-bold uppercase tracking-wider">Global Average</h3>
                             <div className="text-xl font-display font-bold text-slate-900 dark:text-white mt-0.5 sm:mt-1 leading-none">
-                                {stats?.globalAverage ? Number(stats.globalAverage).toFixed(3) : '--'}
-                                {stats?.globalAverage && <span className="text-xs sm:text-base text-gray-500 dark:text-gray-400 ml-1 font-sans">s</span>}
+                                {stats?.globalAverage ? `${Number(stats.globalAverage).toFixed(3)}s` : '--'}
                             </div>
                         </div>
                     </motion.div>
@@ -1003,10 +1016,11 @@ export default function Dashboard() {
                                 </Button>
                                 <Button
                                     variant="secondary"
-                                    className="w-full h-9 min-h-[36px] text-xs font-bold justify-center"
+                                    className="w-full h-9 min-h-[36px] text-xs font-bold justify-center gap-1.5"
                                     onClick={() => navigate('/coach')}
                                 >
-                                    Open Neural Coach
+                                    <span>Open Coach</span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
                                 </Button>
                             </div>
                         </motion.div>

@@ -38,10 +38,6 @@ import { MatchSummaryModal } from '@/components/multiplayer/MatchSummaryModal';
 
 type HubView = 'HUB' | 'SEARCHING' | 'COUNTDOWN' | 'PRIVATE_LOBBY' | 'RACING';
 
-function formatWinLabel(count: number): string {
-  return count === 1 ? '1 Win' : `${count} Wins`;
-}
-
 export default function MultiplayerHub() {
   const { user, token, getAuthHeaders, refetchUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -714,7 +710,7 @@ export default function MultiplayerHub() {
                         {displayElo}
                       </span>
                       <span className="text-[11px] font-mono text-slate-500 dark:text-gray-400">
-                        {formatWinLabel(displayWins)} • {displayLosses}L
+                        {displayWins}W • {displayLosses}L
                       </span>
                     </div>
                     {displayStreak > 0 && (
@@ -1025,7 +1021,7 @@ export default function MultiplayerHub() {
                                   {entry.tier}
                                 </span>
                                 <span className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
-                                  {entry.wins}W-{entry.losses}L
+                                  {entry.wins}W • {entry.losses}L
                                 </span>
                               </div>
                             </div>

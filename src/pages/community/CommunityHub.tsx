@@ -518,6 +518,8 @@ export default function CommunityHub() {
 
     // Leaderboard Widget State & Datasets
     const [leaderboardTab, setLeaderboardTab] = useState<'wca' | 'community'>('wca');
+    const feedStreamRef = useRef<HTMLDivElement>(null);
+    const [mobileFeedMaxHeight, setMobileFeedMaxHeight] = useState<number | null>(null);
     const [wcaRecordType, setWcaRecordType] = useState<'single' | 'average'>('single');
     const [selectedCubeCategory, setSelectedCubeCategory] = useState<string>('333');
     const [isCubeDropdownOpen, setIsCubeDropdownOpen] = useState<boolean>(false);
@@ -930,6 +932,51 @@ export default function CommunityHub() {
         window.addEventListener('scroll', handleScroll);
         return () => window.removeEventListener('scroll', handleScroll);
     }, [feedCursor, feedFilter, hasMorePosts, isFetchingMore, isLoadingFeed]);
+
+    // On mobile (< lg), cap feed height to 2.15 posts so the peeking 3rd post signals scrolling
+    useEffect(() => {
+        const measure = () => {
+            const el = feedStreamRef.current;
+            if (!el || window.innerWidth >= 1024 || isLoadingFeed || posts.length < 3) {
+                setMobileFeedMaxHeight(null);
+                return;
+            }
+            const thirdPost = el.children[2] as HTMLElement | undefined;
+            if (!thirdPost) {
+                setMobileFeedMaxHeight(null);
+                return;
+            }
+            const nextHeight = Math.ceil(thirdPost.offsetTop + thirdPost.offsetHeight * 0.15);
+            setMobileFeedMaxHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+        };
+
+        const rafId = requestAnimationFrame(measure);
+        const timerId = setTimeout(measure, 120);
+        window.addEventListener('resize', measure);
+
+        const el = feedStreamRef.current;
+        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+        if (el && observer) {
+            for (let i = 0; i < Math.min(3, el.children.length); i++) {
+                observer.observe(el.children[i]);
+            }
+        }
+
+        return () => {
+            cancelAnimationFrame(rafId);
+            clearTimeout(timerId);
+            window.removeEventListener('resize', measure);
+            observer?.disconnect();
+        };
+    }, [posts, isLoadingFeed]);
+
+    const handleFeedScroll = (e: React.UIEvent<HTMLDivElement>) => {
+        if (!hasMorePosts || isFetchingMore || isLoadingFeed || !feedCursor) return;
+        const el = e.currentTarget;
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 150) {
+            fetchPosts(feedCursor, feedFilter, true);
+        }
+    };
 
     // --- MENTIONS AUTOCOMPLETE HANDLERS ---
     const handleSearchMentions = async (query: string) => {
@@ -1402,13 +1449,14 @@ export default function CommunityHub() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.2 }}
-                    className="flex flex-col lg:flex-row lg:items-start gap-5 sm:gap-6 w-full"
+                    className="flex flex-col lg:flex-row lg:items-stretch gap-5 sm:gap-6 w-full lg:min-h-[680px]"
                 >
                         {/* Left Column Feed Node Feed Panel */}
-                        <div className="min-w-0 flex-1 flex flex-col gap-5 sm:gap-6 w-full">
+                        <div className="min-w-0 flex-1 w-full lg:relative lg:min-h-0">
+                          <div className="flex flex-col gap-5 sm:gap-6 w-full lg:absolute lg:inset-0">
 
                             {/* Post Creation Area Dashboard */}
-                            <div className="glass-panel p-4 flex flex-col gap-3 w-full">
+                            <div className="glass-panel p-4 flex flex-col gap-3 w-full shrink-0 relative z-20">
                                 <div className="flex gap-3.5 items-start w-full">
                                     <UserAvatar
                                         src={user?.avatar}
@@ -1543,7 +1591,7 @@ export default function CommunityHub() {
                                     </Button>
                                 </div>
                             </div>
-                            <div className="flex flex-row flex-nowrap sm:flex-wrap gap-2 overflow-x-auto sm:overflow-visible px-4 sm:px-0 py-4 sm:py-0 -mx-4 sm:mx-0 -my-4 sm:my-0 hide-scrollbar">
+                            <div className="relative z-10 flex flex-row flex-nowrap sm:flex-wrap gap-2 overflow-x-auto sm:overflow-visible pr-6 sm:pr-0 py-4 sm:py-0 -my-4 sm:my-0 shrink-0 hide-scrollbar scroll-fade-right sm:[mask-image:none] sm:[-webkit-mask-image:none]">
                                 {[
                                     { id: 'all', label: 'All Feed' },
                                     { id: 'solve', label: 'Solves', icon: Clock },
@@ -1583,7 +1631,16 @@ export default function CommunityHub() {
                             </div>
 
                             {/* Feed Content Stream */}
-                            <div className="flex flex-col gap-4 w-full">
+                            <div
+                                ref={feedStreamRef}
+                                onScroll={handleFeedScroll}
+                                style={mobileFeedMaxHeight ? { maxHeight: `${mobileFeedMaxHeight}px` } : undefined}
+                                className={clsx(
+                                    'relative flex flex-col gap-4 w-[calc(100%+1.75rem)] -mx-3.5 px-3.5 mt-0 pt-0 pb-0 mb-0',
+                                    'lg:w-[calc(100%+3rem)] lg:-ml-7 lg:pl-7 lg:-mr-5 lg:pr-5 lg:flex-1 lg:min-h-0 lg:max-h-none lg:overflow-y-auto',
+                                    posts.length >= 3 && 'overflow-y-auto'
+                                )}
+                            >
                                 {isLoadingFeed ? (
                                     <div className="flex flex-col items-center justify-center py-16 text-slate-500 w-full text-center">
                                         <Loader2 className="w-7 h-7 animate-spin text-primary mb-3" />
@@ -2270,6 +2327,7 @@ export default function CommunityHub() {
                                     </>
                                 )}
                             </div>
+                          </div>
                         </div>
 
                         {/* Right Column Grid Panel: Leaderboard & Tracking Widget */}
@@ -2645,7 +2703,7 @@ export default function CommunityHub() {
                                 <div className="flex items-center justify-between mb-4">
                                     <h3 className="font-display font-bold text-slate-900 dark:text-white text-base sm:text-lg">Community Challenge</h3>
                                     {activeChallenge && (
-                                        <span className="text-[10px] font-mono font-extrabold uppercase tracking-widest px-2 py-0.5 rounded bg-secondary/15 text-secondary border border-secondary/30">
+                                        <span className="text-[10px] font-mono font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-md bg-secondary/15 dark:bg-white/10 text-slate-800 dark:text-gray-100 border border-secondary/35 dark:border-white/20 shrink-0">
                                             WEEK {activeChallenge.weekNumber}
                                         </span>
                                     )}
@@ -2653,23 +2711,23 @@ export default function CommunityHub() {
 
                                 {isLoadingChallenge ? (
                                     <div className="flex items-center justify-center py-6 text-slate-400 gap-2">
-                                        <Loader2 className="w-4 h-4 animate-spin text-secondary" />
+                                        <Loader2 className="w-4 h-4 animate-spin text-primary" />
                                         <span className="text-xs font-medium">Loading challenge...</span>
                                     </div>
                                 ) : activeChallenge ? (
-                                    <div className="bg-secondary/5 dark:bg-secondary/10 border border-secondary/20 rounded-xl p-4 w-full relative">
-                                        <div className="flex items-center justify-between mb-1 gap-2">
-                                            <h4 className="font-bold text-secondary text-xs sm:text-sm uppercase tracking-wide truncate">
+                                    <div className="bg-slate-100/70 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 rounded-xl p-4 w-full relative">
+                                        <div className="flex items-start justify-between mb-1.5 gap-2.5">
+                                            <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm uppercase tracking-wide leading-snug break-words min-w-0 flex-1">
                                                 {activeChallenge.title}
                                             </h4>
                                             {activeChallenge.methodFilter && (
-                                                <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-secondary/20 text-secondary border border-secondary/30 shrink-0 font-mono">
+                                                <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-secondary/15 dark:bg-white/10 text-slate-800 dark:text-gray-100 border border-secondary/35 dark:border-white/20 shrink-0 font-mono mt-0.5">
                                                     {activeChallenge.methodFilter}
                                                 </span>
                                             )}
                                         </div>
 
-                                        <p className="text-xs text-slate-500 dark:text-gray-400 mb-4 leading-normal">
+                                        <p className="text-xs text-slate-600 dark:text-gray-300 mb-4 leading-normal">
                                             {activeChallenge.description}
                                         </p>
 
@@ -2699,15 +2757,15 @@ export default function CommunityHub() {
                                             const percentage = Math.min(100, Math.round((activeChallenge.userProgress / activeChallenge.targetCount) * 100));
                                             return (
                                                 <>
-                                                    <div className="w-full h-2 bg-slate-200/40 dark:bg-background rounded-full overflow-hidden mb-2 relative">
+                                                    <div className="w-full h-2 bg-slate-200/80 dark:bg-white/10 rounded-full overflow-hidden mb-2 relative">
                                                         <div
-                                                            className="h-full bg-secondary transition-all duration-500 rounded-full"
+                                                            className="h-full bg-primary transition-all duration-500 rounded-full"
                                                             style={{ width: `${percentage}%` }}
                                                         />
                                                     </div>
-                                                    <div className="flex items-center justify-between text-[11px] font-mono font-bold text-slate-500 dark:text-gray-400">
+                                                    <div className="flex items-center justify-between text-[11px] font-mono font-bold text-slate-600 dark:text-gray-300">
                                                         <span>{activeChallenge.userProgress} / {activeChallenge.targetCount} Solves</span>
-                                                        <span className={percentage === 100 ? "text-emerald-500" : "text-secondary"}>
+                                                        <span className={percentage === 100 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}>
                                                             {percentage}%
                                                         </span>
                                                     </div>

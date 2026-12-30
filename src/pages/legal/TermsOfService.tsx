@@ -49,7 +49,7 @@ export default function TermsOfService() {
             </p>
           </section>
 
-          <section className="space-y-2 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
+          <section className="space-y-2.5 pt-3 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
             <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
               2. Fair Play &amp; Multiplayer Anti-Cheat
             </h2>
@@ -58,7 +58,7 @@ export default function TermsOfService() {
             </p>
           </section>
 
-          <section className="space-y-2 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
+          <section className="space-y-2.5 pt-3 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
             <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
               3. Third-Party Integrations
             </h2>
@@ -67,7 +67,7 @@ export default function TermsOfService() {
             </p>
           </section>
 
-          <section className="space-y-2 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
+          <section className="space-y-2.5 pt-3 text-sm text-slate-600 dark:text-gray-300 leading-relaxed">
             <h2 className="font-display font-bold text-base text-slate-900 dark:text-white">
               4. Community Content &amp; Termination
             </h2>

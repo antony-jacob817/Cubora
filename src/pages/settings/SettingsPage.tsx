@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
 import {
@@ -79,6 +79,12 @@ export default function SettingsPage() {
   const [smartCubeMessage, setSmartCubeMessage] = useState<string | null>(null);
 
   const [settings, setSettings] = useState<UserSettings | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState<{
+    preferredMethod: string;
+    timerInspection: boolean;
+    theme: Theme;
+    accent: Accent;
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -170,12 +176,20 @@ export default function SettingsPage() {
         const data = res.data;
         if (data.success) {
           setSettings(data.data);
+          const loadedTheme = (data.data.theme as Theme) || activeTheme;
+          const loadedAccent = (data.data.accent as Accent) || activeAccent;
           if (data.data.theme) {
-            setStagedTheme(data.data.theme as Theme);
+            setStagedTheme(loadedTheme);
           }
           if (data.data.accent) {
-            setStagedAccent(data.data.accent as Accent);
+            setStagedAccent(loadedAccent);
           }
+          setSavedSnapshot({
+            preferredMethod: data.data.preferredMethod,
+            timerInspection: Boolean(data.data.timerInspection),
+            theme: loadedTheme,
+            accent: loadedAccent
+          });
         }
       } catch (err) {
         console.error('Failed to load settings:', err);
@@ -303,6 +317,12 @@ export default function SettingsPage() {
 
       if (data.success) {
         setSettings(data.data);
+        setSavedSnapshot({
+          preferredMethod: data.data.preferredMethod,
+          timerInspection: Boolean(data.data.timerInspection),
+          theme: (data.data.theme as Theme) || stagedTheme,
+          accent: (data.data.accent as Accent) || stagedAccent
+        });
         setActiveTheme(stagedTheme, origin);
         setActiveAccent(stagedAccent);
         setSaveSuccess(true);
@@ -414,6 +434,16 @@ export default function SettingsPage() {
     setSettings(prev => prev ? { ...prev, [key]: value } : prev);
   };
 
+  const isDirty = useMemo(() => {
+    if (!settings || !savedSnapshot) return false;
+    return (
+      settings.preferredMethod !== savedSnapshot.preferredMethod ||
+      Boolean(settings.timerInspection) !== savedSnapshot.timerInspection ||
+      stagedTheme !== savedSnapshot.theme ||
+      stagedAccent !== savedSnapshot.accent
+    );
+  }, [settings, savedSnapshot, stagedTheme, stagedAccent]);
+
   if (isLoading) {
     return (
       <div className="w-full flex flex-col gap-5 sm:gap-6 px-1 sm:px-0">
@@ -429,23 +459,13 @@ export default function SettingsPage() {
       <motion.div variants={containerVariants} initial="hidden" animate="visible" className="flex flex-col gap-5 sm:gap-6 max-w-3xl w-full mx-auto">
 
         {/* --- ACTIONS HEADER PANEL --- */}
-        <motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-1">
+        <motion.div variants={itemVariants} className="flex flex-col gap-1 mb-1">
           <div className="min-w-0">
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5 sm:gap-3">
               <Bolt className="w-7 h-7 sm:w-8 sm:h-8 text-primary shrink-0" /> Settings
             </h1>
             <p className="text-slate-500 dark:text-gray-400 text-xs sm:text-sm mt-1 leading-relaxed">Manage your account, preferences, and timer configuration.</p>
           </div>
-          <Button
-            variant="glow"
-            size="sm"
-            onClick={handleSave}
-            disabled={isSaving}
-            className="w-full sm:w-auto gap-2 justify-center h-11 min-h-[44px] text-xs font-bold uppercase tracking-wider"
-          >
-            {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : saveSuccess ? <Check className="w-3.5 h-3.5" /> : null}
-            {isSaving ? 'Saving...' : saveSuccess ? 'Saved!' : 'Save Changes'}
-          </Button>
         </motion.div>
 
 
@@ -1414,6 +1434,43 @@ export default function SettingsPage() {
             </button>
           </div>
         </motion.div>
+
+        {/* Sticky Unsaved Changes Bar — centered inside the cards column on desktop and mobile */}
+        <AnimatePresence>
+          {(isDirty || isSaving || saveSuccess) && (
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6 z-40 w-full flex justify-center pointer-events-none"
+            >
+              <div className="pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2 w-auto max-w-full rounded-2xl bg-white/90 dark:bg-[#181A1D]/90 backdrop-blur-xl [-webkit-backdrop-filter:blur(24px)] border border-slate-200/80 dark:border-white/10 shadow-2xl shadow-black/20">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={clsx(
+                      'w-2 h-2 rounded-full shrink-0',
+                      saveSuccess && !isDirty ? 'bg-emerald-500' : 'bg-amber-500'
+                    )}
+                  />
+                  <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white whitespace-nowrap truncate">
+                    {saveSuccess && !isDirty ? 'All changes saved' : 'Unsaved changes'}
+                  </span>
+                </div>
+                <Button
+                  variant="glow"
+                  size="sm"
+                  onClick={handleSave}
+                  disabled={isSaving || (saveSuccess && !isDirty)}
+                  className="!w-auto h-9 px-3.5 text-xs font-bold uppercase tracking-wider shrink-0 whitespace-nowrap"
+                >
+                  {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : saveSuccess && !isDirty ? <Check className="w-3.5 h-3.5 shrink-0" /> : null}
+                  {isSaving ? 'Saving...' : saveSuccess && !isDirty ? 'Saved!' : 'Save Changes'}
+                </Button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
       </motion.div>
 

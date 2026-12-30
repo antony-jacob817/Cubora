@@ -542,7 +542,7 @@ export default function Academy() {
                   Master Example Solve
                 </h3>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar whitespace-nowrap -mx-3 px-3 -my-3 py-3 text-[11px] scroll-fade-right">
+                <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar whitespace-nowrap pr-6 sm:pr-0 py-1 text-[11px] scroll-fade-right sm:[mask-image:none] sm:[-webkit-mask-image:none]">
                   {meta.flowChips.map((chip, idx) => (
                     <span key={chip} className="inline-flex items-center gap-1.5 shrink-0">
                       <span className="bg-slate-100/80 dark:bg-black/30 border border-slate-200/80 dark:border-white/10 rounded-full px-2.5 py-0.5 font-medium text-slate-700 dark:text-gray-300">

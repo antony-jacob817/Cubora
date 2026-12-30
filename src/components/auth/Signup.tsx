@@ -323,7 +323,7 @@ export default function Signup() {
                 <p className="text-center text-xs text-slate-500 dark:text-gray-400">
                   Already have an account?{' '}
                   <Link to="/login" className="text-primary font-semibold hover:underline transition-colors">
-                    Log in
+                    Sign In
                   </Link>
                 </p>
 

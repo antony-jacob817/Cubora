@@ -284,14 +284,37 @@ export default function Scanner() {
 
           {/* HUD Overlay: Upper Left Status Feed */}
           <div className="absolute top-4 left-4 lg:top-6 lg:left-6 z-20 flex flex-col items-start gap-1.5 sm:gap-2 pointer-events-none">
-            <div className="flex items-center gap-1.5 sm:gap-2 bg-[#0B1528]/85 backdrop-blur-md px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl border border-white/15 shadow-lg">
+            <div
+              className={clsx(
+                'flex items-center gap-1.5 sm:gap-2 backdrop-blur-md px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl border shadow-lg',
+                !isComplete && (error || !hasPermission)
+                  ? 'bg-red-950/75 border-red-500/40'
+                  : 'bg-[#0B1528]/85 border-white/15'
+              )}
+            >
               <span className="relative flex h-1.5 w-1.5 sm:h-2 sm:w-2">
-                <span className={clsx("absolute inline-flex h-full w-full rounded-full opacity-80", isComplete ? "bg-primary" : "bg-cyan-400 animate-ping")}></span>
-                <span className={clsx("relative inline-flex rounded-full h-1.5 w-1.5 sm:h-2 sm:w-2", isComplete ? "bg-primary" : "bg-cyan-400")}></span>
+                {!(error || !hasPermission) && (
+                  <span className={clsx('absolute inline-flex h-full w-full rounded-full opacity-80', isComplete ? 'bg-primary' : 'bg-cyan-400 animate-ping')} />
+                )}
+                <span
+                  className={clsx(
+                    'relative inline-flex rounded-full h-1.5 w-1.5 sm:h-2 sm:w-2',
+                    isComplete ? 'bg-primary' : error || !hasPermission ? 'bg-red-500' : 'bg-cyan-400'
+                  )}
+                />
               </span>
-              <span className="text-[8.5px] sm:text-[10px] font-mono font-bold tracking-widest text-slate-100 uppercase">
+              <span
+                className={clsx(
+                  'text-[8.5px] sm:text-[10px] font-mono font-bold tracking-widest uppercase',
+                  !isComplete && (error || !hasPermission) ? 'text-red-200' : 'text-slate-100'
+                )}
+              >
                 {isComplete ? (
                   <><span className="hidden sm:inline">SYS_CAPTURE: COMPLETE</span><span className="sm:hidden">SYS: COMPLETE</span></>
+                ) : error ? (
+                  <><span className="hidden sm:inline">SYS_FEED: OFFLINE</span><span className="sm:hidden">FEED: OFFLINE</span></>
+                ) : !hasPermission ? (
+                  <><span className="hidden sm:inline">SYS_FEED: CAMERA OFF</span><span className="sm:hidden">CAMERA OFF</span></>
                 ) : (
                   <><span className="hidden sm:inline">SYS_FEED: ACTIVE [FACE_{currentFace?.id || 'DONE'}]</span><span className="sm:hidden">FEED: ACTIVE [{currentFace?.id || 'DONE'}]</span></>
                 )}
@@ -443,8 +466,14 @@ export default function Scanner() {
                   <currentFace.icon className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                   <p className="text-gray-200 text-[10px] sm:text-sm font-medium leading-tight line-clamp-2">{currentFace.instruction}</p>
                 </motion.div>
-                <Button variant="glow" size="md" onClick={handleCapture} disabled={scanState !== 'idle' || opencvStatus !== 'READY'} className="w-[110px] sm:w-[150px] shrink-0 h-11 sm:h-12 min-h-0 rounded-xl shadow-[0_0_20px_rgba(34,211,238,0.15)] font-bold text-[10px] sm:text-sm tracking-wider uppercase gap-1.5 flex items-center justify-center">
-                  {scanState === 'scanning' ? <span className="flex items-center gap-1 sm:gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Scanning</span> : scanState === 'success' ? <span className="flex items-center gap-1 sm:gap-1.5 text-green-400"><CheckCircle2 className="w-3.5 h-3.5" /> Synced</span> : <span className="flex items-center gap-1 sm:gap-1.5"><Camera className="w-3.5 h-3.5 animate-pulse" /> Capture</span>}
+                <Button
+                  variant="glow"
+                  size="md"
+                  onClick={handleCapture}
+                  disabled={scanState !== 'idle' || opencvStatus !== 'READY' || Boolean(error) || !hasPermission}
+                  className="w-[110px] sm:w-[150px] shrink-0 h-11 sm:h-12 min-h-0 rounded-xl shadow-[0_0_20px_rgba(34,211,238,0.15)] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none font-bold text-[10px] sm:text-sm tracking-wider uppercase gap-1.5 flex items-center justify-center"
+                >
+                  {scanState === 'scanning' ? <span className="flex items-center gap-1 sm:gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Scanning</span> : scanState === 'success' ? <span className="flex items-center gap-1 sm:gap-1.5 text-green-400"><CheckCircle2 className="w-3.5 h-3.5" /> Synced</span> : <span className="flex items-center gap-1 sm:gap-1.5"><Camera className={clsx('w-3.5 h-3.5', !error && hasPermission && opencvStatus === 'READY' && 'animate-pulse')} /> Capture</span>}
                 </Button>
               </div>
             </div>

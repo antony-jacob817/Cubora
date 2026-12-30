@@ -775,7 +775,7 @@ export default function AnalyticsDashboard() {
 
               {/* MAIN GRAPH AREA */}
               <div className="glass-panel p-4 sm:p-6 w-full overflow-hidden flex flex-col">
-                <div className="flex flex-row items-center justify-between gap-2 mb-5 sm:mb-6 w-full shrink-0">
+                <div className="flex flex-row items-center justify-between gap-2 mb-2.5 sm:mb-3 w-full shrink-0">
                     <h3 className="font-display font-bold text-sm xs:text-base sm:text-xl text-slate-900 dark:text-white shrink-0">Session Timeline</h3>
                     <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                         {/* SESSION FILTER DROPDOWN */}
@@ -836,6 +836,31 @@ export default function AnalyticsDashboard() {
                             </div>
                         </div>
                     </div>
+                </div>
+
+                {/* Compact Inline Legend (Single, Mo3, Ao5) */}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-3 sm:mb-4 text-[11px] font-mono text-slate-600 dark:text-gray-400 shrink-0">
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span className="relative inline-flex items-center w-4 h-2 shrink-0" aria-hidden="true">
+                            <span className="w-full h-[2px] rounded-full bg-primary" />
+                            <span className="absolute left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-primary" />
+                        </span>
+                        <span>Single</span>
+                    </span>
+                    <span className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap', totalSolves < 3 && 'opacity-45')}>
+                        <span className="relative inline-flex items-center w-4 h-2 shrink-0" aria-hidden="true">
+                            <span className="w-full h-[2.5px] rounded-full bg-[#00E5FF]" />
+                            <span className="absolute left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#00E5FF]" />
+                        </span>
+                        <span>Mo3</span>
+                    </span>
+                    <span className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap', totalSolves < 5 && 'opacity-45')}>
+                        <span className="relative inline-flex items-center w-4 h-2 shrink-0" aria-hidden="true">
+                            <span className="w-full h-[2.5px] rounded-full bg-[#FF6B6B]" />
+                            <span className="absolute left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#FF6B6B]" />
+                        </span>
+                        <span>Ao5</span>
+                    </span>
                 </div>
 
                 <div className="relative w-full h-[260px] sm:h-[360px] md:h-[400px] flex flex-col overflow-hidden">
