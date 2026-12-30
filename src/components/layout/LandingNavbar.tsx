@@ -45,8 +45,8 @@ export const LandingNavbar = memo(function LandingNavbar() {
           'pointer-events-auto relative z-10 mx-auto w-full flex items-center justify-between border',
           'transition-[max-width,margin,padding,border-radius,background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
           isScrolled
-            ? 'max-w-7xl h-[60px] mobile-landscape:h-12 px-4 lg:px-6 rounded-full bg-white/80 dark:bg-[#111317]/80 backdrop-blur-2xl border-slate-200/70 dark:border-white/[0.1] shadow-2xl shadow-black/15'
-            : 'max-w-full h-[68px] mobile-landscape:h-12 px-5 sm:px-8 lg:px-12 rounded-none bg-transparent backdrop-blur-none border-transparent shadow-none'
+            ? 'max-w-7xl h-[60px] mobile-landscape:h-12 px-4 lg:px-6 rounded-full bg-white/80 dark:bg-[#111317]/80 backdrop-blur-2xl [-webkit-backdrop-filter:blur(40px)] border-slate-200/70 dark:border-white/[0.1] shadow-2xl shadow-black/15'
+            : 'max-w-full h-[68px] mobile-landscape:h-12 px-5 sm:px-8 lg:px-12 rounded-none bg-transparent backdrop-blur-none [-webkit-backdrop-filter:none] border-transparent shadow-none'
         )}
       >
         {/* Unified Crisp Brand Logo Lockup */}
@@ -183,77 +183,79 @@ export const LandingNavbar = memo(function LandingNavbar() {
             </span>
           </button>
         </div>
+      </div>
 
-        {/* Smooth GPU Dropdown Panel (Opacity + Translate + Scale) */}
-        <div
-          className={clsx(
-            'absolute top-[calc(100%+10px)] left-0 w-full bg-white/92 dark:bg-[#14161A]/95 backdrop-blur-2xl border border-slate-200/70 dark:border-white/[0.1] rounded-2xl p-5 flex flex-col gap-4 md:hidden z-40 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.35)] max-h-[calc(100dvh-5.5rem)] overflow-y-auto origin-top',
-            'transition-[opacity,transform] duration-[250ms] ease-out',
-            isMobileMenuOpen
-              ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
-              : 'opacity-0 -translate-y-2 scale-95 pointer-events-none'
-          )}
+      {/* Smooth GPU Dropdown Panel — kept as a sibling of the pill so backdrop-filter samples the page/3D canvas */}
+      <div
+        className={clsx(
+          'absolute top-[calc(100%+10px)] inset-x-3 mx-auto max-w-7xl',
+          isScrolled && 'sm:inset-x-4',
+          'bg-white/75 dark:bg-[#14161A]/75 backdrop-blur-xl backdrop-saturate-150 [-webkit-backdrop-filter:blur(24px)_saturate(150%)] border border-slate-200/70 dark:border-white/[0.12] rounded-2xl p-5 flex flex-col gap-4 md:hidden z-40 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.35)] max-h-[calc(100dvh-5.5rem)] overflow-y-auto origin-top',
+          'transition-[opacity,transform,visibility] duration-[250ms] ease-out',
+          isMobileMenuOpen
+            ? 'opacity-100 transform-none visible pointer-events-auto'
+            : 'opacity-0 -translate-y-2 scale-95 invisible pointer-events-none'
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => scrollToSection('features')}
+          className="text-left text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-gray-200 dark:hover:text-white transition-colors py-1 cursor-pointer"
         >
-          <button
-            type="button"
-            onClick={() => scrollToSection('features')}
-            className="text-left text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-gray-200 dark:hover:text-white transition-colors py-1 cursor-pointer"
-          >
-            Features
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToSection('pricing')}
-            className="text-left text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-gray-200 dark:hover:text-white transition-colors py-1 cursor-pointer"
-          >
-            Pricing
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToSection('faq')}
-            className="text-left text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-gray-200 dark:hover:text-white transition-colors py-1 cursor-pointer"
-          >
-            FAQ
-          </button>
+          Features
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollToSection('pricing')}
+          className="text-left text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-gray-200 dark:hover:text-white transition-colors py-1 cursor-pointer"
+        >
+          Pricing
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollToSection('faq')}
+          className="text-left text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-gray-200 dark:hover:text-white transition-colors py-1 cursor-pointer"
+        >
+          FAQ
+        </button>
 
-          <div className="h-px bg-slate-200/70 dark:bg-white/[0.08]" />
+        <div className="h-px bg-slate-200/70 dark:bg-white/[0.08]" />
 
-          {isAuthenticated ? (
+        {isAuthenticated ? (
+          <Button
+            variant="glow"
+            className="w-full gap-1.5 justify-center"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              navigate('/dashboard');
+            }}
+          >
+            Go to Dashboard <ArrowRight className="w-4 h-4" />
+          </Button>
+        ) : (
+          <div className="flex flex-col gap-2.5">
             <Button
-              variant="glow"
-              className="w-full gap-1.5 justify-center"
+              variant="secondary"
+              className="w-full justify-center bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border-slate-200 dark:border-white/10 text-slate-700 dark:text-white"
               onClick={() => {
                 setIsMobileMenuOpen(false);
-                navigate('/dashboard');
+                navigate('/login');
               }}
             >
-              Go to Dashboard <ArrowRight className="w-4 h-4" />
+              Sign In
             </Button>
-          ) : (
-            <div className="flex flex-col gap-2.5">
-              <Button
-                variant="secondary"
-                className="w-full justify-center bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border-slate-200 dark:border-white/10 text-slate-700 dark:text-white"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  navigate('/login');
-                }}
-              >
-                Sign In
-              </Button>
-              <Button
-                variant="glow"
-                className="w-full justify-center"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  navigate('/signup');
-                }}
-              >
-                Get Started
-              </Button>
-            </div>
-          )}
-        </div>
+            <Button
+              variant="glow"
+              className="w-full justify-center"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                navigate('/signup');
+              }}
+            >
+              Get Started
+            </Button>
+          </div>
+        )}
       </div>
     </header>
   );

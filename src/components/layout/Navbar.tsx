@@ -361,7 +361,7 @@ export function Navbar() {
       >
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 rounded-full bg-transparent backdrop-blur-xl pointer-events-none lg:hidden"
+          className="absolute inset-0 -z-10 rounded-full bg-transparent backdrop-blur-xl [-webkit-backdrop-filter:blur(24px)] pointer-events-none lg:hidden"
         />
         {/* Mobile Brand Lockup (Links to Landing Page /) */}
         <Link
@@ -413,9 +413,9 @@ export function Navbar() {
               className={clsx(
                 'absolute left-0 right-0 top-full mt-3 w-full sm:left-auto sm:right-0 sm:w-[360px] p-3.5 z-50',
                 'border shadow-2xl rounded-2xl flex flex-col gap-2.5',
-                'origin-top sm:origin-top-right transition-[opacity,transform] duration-[180ms] ease-out',
+                'origin-top sm:origin-top-right transition-[opacity,transform,visibility] duration-[180ms] ease-out',
                 isNotificationOpen
-                  ? 'opacity-100 translate-y-0 visible'
+                  ? 'opacity-100 transform-none visible'
                   : 'opacity-0 -translate-y-1 invisible pointer-events-none'
               )}
             >
@@ -535,9 +535,9 @@ export function Navbar() {
               className={clsx(
                 'absolute right-0 top-full mt-3 w-[240px] max-w-[calc(100vw-1.5rem)] p-2 z-50',
                 'border shadow-2xl rounded-2xl flex flex-col gap-1',
-                'origin-top-right transition-[opacity,transform] duration-[180ms] ease-out',
+                'origin-top-right transition-[opacity,transform,visibility] duration-[180ms] ease-out',
                 isDropdownOpen
-                  ? 'opacity-100 translate-y-0 visible'
+                  ? 'opacity-100 transform-none visible'
                   : 'opacity-0 -translate-y-1 invisible pointer-events-none'
               )}
             >
