@@ -224,6 +224,7 @@ export function useTimer(
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code !== 'Space' && e.key !== ' ') return;
+      if (document.body.dataset.guideOpen === 'true') return;
       if (isEditable(e.target)) return;
 
       // Always block page scroll & default button click BEFORE any early returns
@@ -239,6 +240,7 @@ export function useTimer(
 
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.code !== 'Space' && e.key !== ' ') return;
+      if (document.body.dataset.guideOpen === 'true') return;
       if (isEditable(e.target)) return;
       e.preventDefault();
 

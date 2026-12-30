@@ -5,8 +5,9 @@ import {
   Bolt, Timer, Palette, Shield,
   Check, Loader2, LogOut, ChevronRight, ChevronDown,
   Trash2, AlertTriangle, X, Key, ShieldCheck,
-  RefreshCw, ExternalLink, Link2, Unlink, MailCheck
+  RefreshCw, ExternalLink, Link2, Unlink, MailCheck, HelpCircle
 } from 'lucide-react';
+import { openHowToUseGuide } from '@/data/howToUseGuide';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
@@ -33,6 +34,8 @@ interface UserSettings {
   timerInspection: boolean;
   smartCubeConnected: boolean;
   accent?: string;
+  hasSeenGuide?: boolean;
+  guidesSeen?: string[];
 }
 
 const METHODS = ['Beginner', 'Simplified CFOP', 'CFOP', 'Roux', 'ZZ'];
@@ -1289,6 +1292,35 @@ export default function SettingsPage() {
                 })}
               </div>
             </div>
+          </div>
+        </motion.div>
+
+        {/* --- HELP & GUIDE --- */}
+        <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 w-full">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
+                <HelpCircle className="w-4 h-4 text-primary" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white leading-tight">
+                  Help &amp; Quick Start
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-gray-400">
+                  Review device-aware controls for timer, scanning, solver, and racing.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => openHowToUseGuide({ mode: 'welcome' })}
+              className="!w-full sm:!w-auto h-9 px-4 text-xs font-semibold rounded-xl gap-1.5 shrink-0 justify-center"
+            >
+              <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>Replay How-to-Use Guide</span>
+            </Button>
           </div>
         </motion.div>
 

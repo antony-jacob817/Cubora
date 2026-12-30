@@ -3,6 +3,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { Navbar } from '@/components/layout/Navbar';
 import { MobileRadialMenu } from '@/components/layout/MobileRadialMenu';
 import { AvatarSelectionModal } from '@/components/layout/AvatarSelectionModal';
+import { HowToUseModal } from '@/components/layout/HowToUseModal';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 
 export default function DashboardLayout() {
@@ -31,6 +32,7 @@ export default function DashboardLayout() {
 
       <MobileRadialMenu />
       <AvatarSelectionModal />
+      <HowToUseModal />
     </div>
   );
 }

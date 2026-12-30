@@ -1,12 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Flag, Volume2, VolumeX, CheckCircle2,
-  ArrowRight, Clock, WifiOff, Bot
+  ArrowRight, Clock, WifiOff, Bot, HelpCircle, X
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { WcaVerifiedBadge } from '@/components/ui/WcaVerifiedBadge';
+import { useDeviceProfile } from '@/hooks/useDeviceProfile';
+import { openHowToUseGuide } from '@/data/howToUseGuide';
 import { formatTime } from '@/utils/cubing';
 import { clsx } from 'clsx';
 import {
@@ -84,10 +86,14 @@ export function LiveRaceArena({
   const me = room.players.find((p) => normalizeId(p.userId) === myId) || room.players[0];
   const opp = room.players.find((p) => normalizeId(p.playerId) !== normalizeId(me?.playerId)) || null;
 
-  // Device capability detection: non-touch desktop strictly blocks mouse clicks for starting
-  const [isTouchDevice] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  const device = useDeviceProfile();
+  const isTouchDevice = device.hasTouch;
+  const [hintDismissed, setHintDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('cubora_hint_dismissed_multiplayer') === 'true';
+    } catch {
+      return false;
+    }
   });
 
   const [confirmForfeit, setConfirmForfeit] = useState(false);
@@ -381,6 +387,7 @@ export function LiveRaceArena({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== 'Space' && e.key !== ' ') return;
+      if (document.body.dataset.guideOpen === 'true') return;
       if (isEditable(e.target)) return;
 
       // Always block page scroll & default button click BEFORE any early returns
@@ -396,6 +403,7 @@ export function LiveRaceArena({
 
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code !== 'Space' && e.key !== ' ') return;
+      if (document.body.dataset.guideOpen === 'true') return;
       if (isEditable(e.target)) return;
       e.preventDefault();
 
@@ -431,6 +439,7 @@ export function LiveRaceArena({
   // Touch-only single spacious timer pad handlers (mouse clicks completely blocked on desktop)
   const handleTouchPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isTouchDevice || e.pointerType !== 'touch') return;
+    if (document.body.dataset.guideOpen === 'true') return;
     if ((e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
     try {
@@ -674,6 +683,40 @@ export function LiveRaceArena({
                     </>
                   )}
                 </Button>
+                {!hintDismissed && (
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100/80 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/10 text-[11px] text-slate-500 dark:text-gray-400"
+                  >
+                    <span>
+                      {device.inputMode === 'touch' ? 'Touch & hold pad to arm' : 'Hold Spacebar to arm'}
+                    </span>
+                    <span className="opacity-50">•</span>
+                    <button
+                      type="button"
+                      onClick={() => openHowToUseGuide({ tab: 'multiplayer', mode: 'guide' })}
+                      className="inline-flex items-center gap-1 text-primary font-semibold hover:opacity-80 cursor-pointer"
+                    >
+                      <HelpCircle className="w-3 h-3" />
+                      <span>Guide</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Dismiss hint"
+                      onClick={() => {
+                        setHintDismissed(true);
+                        try {
+                          localStorage.setItem('cubora_hint_dismissed_multiplayer', 'true');
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="ml-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               <>

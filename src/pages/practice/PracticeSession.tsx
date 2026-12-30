@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Timer as TimerIcon, Trophy, Activity, Target, ChevronDown, ChevronLeft, Timeline, ChevronRight, TimerOff,  Trash2, Check, MessageSquare, Volume2, VolumeX, Plus, Maximize2, Minimize2, Zap, Award, Crown, Edit2, Pencil, PencilOff, X } from 'lucide-react';
+import { Timer as TimerIcon, Trophy, Activity, Target, ChevronDown, ChevronLeft, Timeline, ChevronRight, TimerOff,  Trash2, Check, MessageSquare, Volume2, VolumeX, Plus, Maximize2, Minimize2, Zap, Award, Crown, Edit2, Pencil, PencilOff, X, HelpCircle } from 'lucide-react';
 import { PageTransition } from '@/components/animations/PageTransition';
 import { useTimer } from '@/hooks/useTimer';
+import { useDeviceProfile } from '@/hooks/useDeviceProfile';
+import { openHowToUseGuide } from '@/data/howToUseGuide';
 import { generateScramble, formatTime } from '@/utils/cubing';
 import { useAuth } from '@/context/AuthContext';
 import { API_BASE_URL } from '@/utils/api';
@@ -217,7 +219,15 @@ const METHOD_PHASES: Record<string, string[]> = {
 
 export default function PracticeSession() {
     const { getAuthHeaders } = useAuth();
-    const { accent, isDarkMode } = useTheme();    
+    const { accent, isDarkMode } = useTheme();
+    const device = useDeviceProfile();
+    const [guideHintDismissed, setGuideHintDismissed] = useState<boolean>(() => {
+        try {
+            return localStorage.getItem('cubora_hint_dismissed_practice') === 'true';
+        } catch {
+            return false;
+        }
+    });
 
     const [method, setMethod] = useState('CFOP');
     const [isPhaseMode, setIsPhaseMode] = useState(false);
@@ -1316,10 +1326,46 @@ export default function PracticeSession() {
                     </AnimatePresence>
 
                     <AnimatePresence>
-                        {(state === 'PRE_INSPECTION' || state === 'STOPPED') && !isManualMode && (
-                            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute bottom-14 sm:bottom-6 inset-x-0 mx-auto flex justify-center text-slate-500 dark:text-gray-400 text-xs sm:text-sm font-medium whitespace-nowrap z-10 pointer-events-none">
-                                <span className="hidden sm:inline">Hold space to start</span>
-                                <span className="inline sm:hidden">Touch and hold to start</span>
+                        {(state === 'PRE_INSPECTION' || state === 'STOPPED') && !isManualMode && !guideHintDismissed && (
+                            <motion.div
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0 }}
+                                className="absolute bottom-14 sm:bottom-6 inset-x-0 mx-auto flex justify-center z-10 pointer-events-none px-3"
+                            >
+                                <div
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    onPointerUp={(e) => e.stopPropagation()}
+                                    className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/75 dark:bg-white/[0.045] border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-gray-400 text-[11px] sm:text-xs font-medium whitespace-nowrap max-w-full"
+                                >
+                                    <span>
+                                        {device.inputMode === 'touch' ? 'Touch & hold pad to arm' : 'Hold Spacebar to arm'}
+                                    </span>
+                                    <span className="opacity-50">•</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => openHowToUseGuide({ tab: 'timer', mode: 'guide' })}
+                                        className="inline-flex items-center gap-1 text-primary font-semibold hover:opacity-80 cursor-pointer"
+                                    >
+                                        <HelpCircle className="w-3 h-3 shrink-0" />
+                                        <span>Guide</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-label="Dismiss timer hint"
+                                        onClick={() => {
+                                            setGuideHintDismissed(true);
+                                            try {
+                                                localStorage.setItem('cubora_hint_dismissed_practice', 'true');
+                                            } catch {
+                                                // ignore
+                                            }
+                                        }}
+                                        className="ml-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer shrink-0"
+                                    >
+                                        <X className="w-3 h-3" />
+                                    </button>
+                                </div>
                             </motion.div>
                         )}
                     </AnimatePresence>

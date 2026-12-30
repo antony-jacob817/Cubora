@@ -2,13 +2,14 @@ import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   Moon, Sun, LogOut, User as UserIcon, Bell, Flame,
   Heart, Award, MessageSquare, AtSign, Check, Trophy,
-  Shield, GraduationCap, ShieldCheck
+  Shield, GraduationCap, ShieldCheck, HelpCircle
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { CuboraBrand } from '@/components/ui/CuboraBrand';
+import { getGuideTabForPath, openHowToUseGuide } from '@/data/howToUseGuide';
 import { api } from '@/utils/api';
 import { getMultiplayerSocket } from '@/services/multiplayerSocket';
 import { clsx } from 'clsx';
@@ -88,6 +89,7 @@ export function Navbar() {
   const { user, logout } = useAuth();
   const { setTheme, isDarkMode } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   // True frosted glassmorphism derived strictly from Cubora's existing src/index.css tokens
@@ -371,7 +373,22 @@ export function Navbar() {
 
         <div className="hidden lg:block flex-1" />
 
-        <div className="flex items-center gap-3 sm:gap-4 lg:relative z-10">
+        <div className="flex items-center gap-1 sm:gap-3 lg:relative z-10 shrink-0">
+          <button
+            type="button"
+            onClick={() =>
+              openHowToUseGuide({
+                tab: getGuideTabForPath(location.pathname),
+                mode: 'guide'
+              })
+            }
+            className="text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white transition-[background-color,color] relative w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 focus:outline-none cursor-pointer shrink-0"
+            title="How to Use"
+            aria-label="How to Use guide"
+          >
+            <HelpCircle className="w-4 h-4 relative z-10" />
+          </button>
+
           <div className="lg:relative flex items-center lg:h-10" ref={notificationRef}>
             <button
               onClick={() => {
@@ -381,12 +398,12 @@ export function Navbar() {
                   return next;
                 });
               }}
-              className="text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white transition-[background-color,color] relative w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 group focus:outline-none cursor-pointer"
+              className="text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white transition-[background-color,color] relative w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 group focus:outline-none cursor-pointer"
               title="Notifications"
             >
               <Bell className="w-4 h-4 relative z-10" />
               {unreadCount > 0 && (
-                <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-primary rounded-full ring-2 ring-white dark:ring-[#181A1D] z-20" />
+                <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-2 h-2 bg-primary rounded-full ring-2 ring-white dark:ring-[#181A1D] z-20" />
               )}
             </button>
 
@@ -484,15 +501,15 @@ export function Navbar() {
                 y: rect.top + rect.height / 2
               });
             }}
-            className="text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white transition-[background-color,color] relative w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 group cursor-pointer"
+            className="text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white transition-[background-color,color] relative w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-white/5 group cursor-pointer shrink-0"
             title={`Switch to ${isDarkMode ? 'Light' : 'Dark'} Mode`}
           >
             {isDarkMode ? <Sun className="w-4 h-4 relative z-10" /> : <Moon className="w-4 h-4 relative z-10" />}
           </button>
 
-          <div className="w-px h-5 bg-slate-200 dark:bg-white/10" />
+          <div className="w-px h-5 bg-slate-200 dark:bg-white/10 shrink-0" />
 
-          <div className="lg:relative flex items-center lg:h-10" ref={dropdownRef}>
+          <div className="lg:relative flex items-center lg:h-10 shrink-0" ref={dropdownRef}>
             <button
               onClick={() => {
                 setIsDropdownOpen((prev) => {
@@ -501,7 +518,7 @@ export function Navbar() {
                   return next;
                 });
               }}
-              className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 overflow-hidden hover:border-primary transition-[transform,border-color] duration-150 active:scale-95 flex-shrink-0 flex items-center justify-center relative z-40 focus:outline-none min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 cursor-pointer"
+              className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 overflow-hidden hover:border-primary transition-[transform,border-color] duration-150 active:scale-95 flex-shrink-0 flex items-center justify-center relative z-40 focus:outline-none min-h-[32px] min-w-[32px] cursor-pointer"
               aria-label="Open account menu"
             >
               <UserAvatar

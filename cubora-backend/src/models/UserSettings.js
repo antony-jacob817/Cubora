@@ -7,6 +7,8 @@ const userSettingsSchema = new mongoose.Schema({
   timerInspection: { type: Boolean, default: true }, // 15-second WCA inspection
   smartCubeConnected: { type: Boolean, default: false },
   accent: { type: String, enum: ['graphite', 'blue', 'purple', 'matte-black'], default: 'graphite' },
+  hasSeenGuide: { type: Boolean, default: false },
+  guidesSeen: { type: [String], default: [] },
   updatedAt: { type: Date, default: Date.now }
 });
 
