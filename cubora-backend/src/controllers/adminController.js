@@ -23,6 +23,29 @@ const OPEN_REPORT_FILTER = {
   $and: [HAS_REPORT_OR_FLAG, { reportStatus: { $nin: ['resolved', 'dismissed'] } }]
 };
 
+const COMMUNITY_HAS_REPORT_OR_FLAG = {
+  $or: [
+    { moderationStatus: { $in: ['flagged', 'pending_review', 'removed'] } },
+    { 'reports.0': { $exists: true } },
+    { reportStatus: { $in: ['open', 'resolved', 'dismissed'] } }
+  ]
+};
+
+const COMMUNITY_OPEN_REPORT_FILTER = {
+  $and: [
+    COMMUNITY_HAS_REPORT_OR_FLAG,
+    {
+      $or: [
+        { reportStatus: 'open' },
+        {
+          moderationStatus: { $in: ['flagged', 'pending_review'] },
+          reportStatus: { $nin: ['resolved', 'dismissed'] }
+        }
+      ]
+    }
+  ]
+};
+
 function nonAdminUserFilter() {
   const admins = getAdminEmails();
   return admins.length > 0 ? { email: { $nin: admins } } : {};
@@ -155,30 +178,7 @@ exports.getPulse = async (_req, res) => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
-    const COMMUNITY_HAS_REPORT_OR_FLAG = {
-  $or: [
-    { moderationStatus: { $in: ['flagged', 'pending_review', 'removed'] } },
-    { 'reports.0': { $exists: true } },
-    { reportStatus: { $in: ['open', 'resolved', 'dismissed'] } }
-  ]
-};
-
-const COMMUNITY_OPEN_REPORT_FILTER = {
-  $and: [
-    COMMUNITY_HAS_REPORT_OR_FLAG,
-    {
-      $or: [
-        { reportStatus: 'open' },
-        {
-          moderationStatus: { $in: ['flagged', 'pending_review'] },
-          reportStatus: { $nin: ['resolved', 'dismissed'] }
-        }
-      ]
-    }
-  ]
-};
-
-const [
+    const [
       totalUsers,
       newUsersLast7d,
       verifiedUsers,
@@ -1058,26 +1058,28 @@ exports.getCommunityReports = async (req, res) => {
     ]);
 
     const serialize = (doc, targetType) => {
+      if (!doc || typeof doc !== 'object') return null;
       const author = doc.author && typeof doc.author === 'object' ? doc.author : null;
       const reviewer = doc.reviewedBy && typeof doc.reviewedBy === 'object' ? doc.reviewedBy : null;
+      const rawReports = Array.isArray(doc.reports) ? doc.reports : [];
       return {
-        _id: String(doc._id),
+        _id: doc._id ? String(doc._id) : '',
         targetType,
         parentPostId: targetType === 'comment' && doc.post ? String(doc.post) : null,
-        content: doc.content || '',
+        content: typeof doc.content === 'string' ? doc.content : '',
         moderationStatus: doc.moderationStatus || 'clean',
         autoFlagged: Boolean(doc.autoFlagged),
         flagSeverity: doc.flagSeverity || 'none',
         flagReasons: Array.isArray(doc.flagReasons) ? doc.flagReasons : [],
         flaggedTerms: Array.isArray(doc.flaggedTerms) ? doc.flaggedTerms : [],
         reportStatus: doc.reportStatus || 'open',
-        moderationNote: doc.moderationNote || '',
+        moderationNote: typeof doc.moderationNote === 'string' ? doc.moderationNote : '',
         reviewedAt: doc.reviewedAt || null,
-        reviewedBy: reviewer
+        reviewedBy: reviewer && reviewer._id
           ? { _id: String(reviewer._id), username: reviewer.username || reviewer.name || 'Admin' }
           : null,
-        createdAt: doc.createdAt,
-        author: author
+        createdAt: doc.createdAt || null,
+        author: author && author._id
           ? {
               _id: String(author._id),
               name: author.name || author.username || 'User',
@@ -1090,28 +1092,36 @@ exports.getCommunityReports = async (req, res) => {
               isAdmin: isAdminEmail(author.email)
             }
           : null,
-        reports: (doc.reports || []).map((r) => {
-          const rep = r.reporter && typeof r.reporter === 'object' ? r.reporter : null;
-          return {
-            reporter: rep
-              ? {
-                  _id: String(rep._id),
-                  username: rep.username || rep.name || 'User',
-                  email: rep.email
-                }
-              : null,
-            category: r.category || 'vulgar',
-            reason: r.reason || '',
-            createdAt: r.createdAt
-          };
-        })
+        reports: rawReports
+          .filter((r) => r && typeof r === 'object')
+          .map((r) => {
+            const rep = r.reporter && typeof r.reporter === 'object' ? r.reporter : null;
+            return {
+              reporter: rep && rep._id
+                ? {
+                    _id: String(rep._id),
+                    username: rep.username || rep.name || 'User',
+                    email: rep.email || ''
+                  }
+                : null,
+              category: r.category || 'vulgar',
+              reason: typeof r.reason === 'string' ? r.reason : '',
+              createdAt: r.createdAt || null
+            };
+          })
       };
     };
 
     const items = [
       ...posts.map((p) => serialize(p, 'post')),
       ...comments.map((c) => serialize(c, 'comment'))
-    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    ]
+      .filter(Boolean)
+      .sort((a, b) => {
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+      });
 
     return res.status(200).json({
       success: true,
@@ -1124,6 +1134,7 @@ exports.getCommunityReports = async (req, res) => {
       }
     });
   } catch (err) {
+    console.error('getCommunityReports error:', err?.name || 'Error', err?.message || err);
     return res.status(500).json({ success: false, error: getPublicError(err) });
   }
 };
