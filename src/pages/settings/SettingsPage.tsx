@@ -41,6 +41,20 @@ interface UserSettings {
 }
 
 const METHODS = ['Beginner', 'Simplified CFOP', 'CFOP', 'Roux', 'ZZ'];
+const COMING_SOON_PUZZLES = [
+  '2×2×2 Cube',
+  '4×4×4 Cube',
+  '5×5×5 Cube',
+  'Pyraminx',
+  'Megaminx',
+  '3×3×3 One-Handed',
+  '3×3×3 Blindfolded',
+  'Skewb',
+  'Square-1',
+  'Clock',
+  '6×6×6 Cube',
+  '7×7×7 Cube'
+];
 const THEMES = ['dark', 'light', 'system'];
 
 export default function SettingsPage() {
@@ -780,7 +794,7 @@ export default function SettingsPage() {
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
-                  className="absolute top-[calc(100%+8px)] left-0 w-full bg-white dark:bg-[#181A1D] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl z-50 overflow-hidden py-1"
+                  className="absolute top-[calc(100%+8px)] left-0 w-full max-h-72 overflow-y-auto bg-white dark:bg-[#181A1D] border border-slate-200 dark:border-white/10 rounded-xl shadow-xl z-50 py-1"
                 >
                   {/* Active 3x3 Option */}
                   <button
@@ -796,7 +810,7 @@ export default function SettingsPage() {
                   </button>
                   
                   {/* Inactive Options */}
-                  {['2x2', '4x4', '5x5'].map(cube => (
+                  {COMING_SOON_PUZZLES.map(cube => (
                     <button
                       key={cube}
                       type="button"
@@ -805,13 +819,13 @@ export default function SettingsPage() {
                         setIsCubeDropdownOpen(false);
                         setTimeout(() => setCubeMessage(null), 3000); // Clears message after 3 seconds
                       }}
-                      className="w-full px-4 py-3 text-left flex items-center justify-between text-sm font-medium text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+                      className="w-full px-4 py-3 text-left flex items-center justify-between gap-2 text-sm font-medium text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
                     >
-                      <div className="flex items-center gap-2">
-                         <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-gray-600"></span>
-                         {cube}
+                      <div className="flex items-center gap-2 min-w-0">
+                         <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-gray-600 shrink-0"></span>
+                         <span className="truncate">{cube}</span>
                       </div>
-                      <span className="text-[9px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded">Coming Soon</span>
+                      <span className="text-[9px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded shrink-0 whitespace-nowrap">Coming Soon</span>
                     </button>
                   ))}
                 </motion.div>
