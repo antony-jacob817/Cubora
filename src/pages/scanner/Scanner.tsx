@@ -350,13 +350,18 @@ export default function Scanner() {
           )}
 
           {/* Camera Feed Container */}
-          <div className="absolute inset-0 flex items-center justify-center bg-[#03070E] z-0">
+          <div
+            className={clsx(
+              'absolute inset-0 flex items-center justify-center bg-[#03070E] z-0',
+              error && 'px-5 sm:px-6'
+            )}
+          >
             {error ? (
-              <div className="text-center p-8 max-w-sm glass-panel border-red-500/20 bg-red-950/10">
-                <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4 animate-bounce" />
-                <p className="text-white font-bold mb-2">Camera Hardware Error</p>
-                <p className="text-gray-400 text-xs mb-6 leading-relaxed">{error}</p>
-                <Button onClick={startCamera} variant="glow" className="w-full">Re-initialize Feed</Button>
+              <div className="text-center w-full max-w-[300px] sm:max-w-sm p-5 sm:p-8 glass-panel border-red-500/20 bg-red-950/10">
+                <AlertCircle className="w-10 h-10 sm:w-12 sm:h-12 text-red-500 mx-auto mb-3 sm:mb-4 animate-bounce" />
+                <p className="text-white text-sm sm:text-base font-bold mb-1.5 sm:mb-2">Camera Hardware Error</p>
+                <p className="text-gray-400 text-[11px] sm:text-xs mb-4 sm:mb-6 leading-relaxed">{error}</p>
+                <Button onClick={startCamera} variant="glow" className="w-full h-10 sm:h-11 text-xs sm:text-sm">Re-initialize Feed</Button>
               </div>
             ) : (
               <video
