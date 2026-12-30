@@ -17,6 +17,8 @@ const {
   deleteCommunityPost,
   getPostComments,
   deleteCommunityComment,
+  getCommunityReports,
+  moderateCommunityReport,
   getAdminLogs
 } = require('../controllers/adminController');
 
@@ -28,8 +30,10 @@ router.use(protect, requireAdmin, adminReadLimiter, adminWriteLimiter);
 router.get('/pulse', getPulse);
 router.get('/logs', getAdminLogs);
 
-// Reports & Flagged Matches
+// Reports & Flagged Matches + Community Reports
 router.get('/reports', getReports);
+router.get('/reports/community', getCommunityReports);
+router.patch('/reports/community/:targetType/:targetId', moderateCommunityReport);
 router.patch('/matches/:id/status', updateMatchReportStatus);
 router.post('/matches/:id/dismiss', dismissMatchReport);
 router.post('/matches/:id/void-elo', voidMatchElo);

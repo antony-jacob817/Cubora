@@ -23,7 +23,8 @@ const notificationSchema = new mongoose.Schema({
       'like',
       'reply',
       'mention',
-      'security'
+      'security',
+      'moderation'
     ],
     required: true
   },

@@ -9,6 +9,8 @@ export interface PulseData {
   matchesToday: number;
   communityPostsCount: number;
   openReports: number;
+  openMatchReports?: number;
+  openCommunityReports?: number;
   db: 'connected' | 'disconnected';
   uptimeSec: number;
   checkedAt: string;
@@ -203,6 +205,42 @@ export function formatSolveTimeMs(ms?: number | null, penalty?: string): string 
   return penalty === '+2' ? `${secs}+` : `${secs}s`;
 }
 
+export interface CommunityUserReportEntry {
+  reporter: { _id: string; username: string; email?: string } | null;
+  category: 'vulgar' | 'harassment' | 'spam' | 'other';
+  reason: string;
+  createdAt: string;
+}
+
+export interface CommunityReportItem {
+  _id: string;
+  targetType: 'post' | 'comment';
+  parentPostId: string | null;
+  content: string;
+  moderationStatus: 'clean' | 'flagged' | 'pending_review' | 'removed';
+  autoFlagged: boolean;
+  flagSeverity: 'none' | 'mild' | 'moderate' | 'severe' | 'extreme';
+  flagReasons: string[];
+  flaggedTerms: string[];
+  reportStatus: 'none' | 'open' | 'resolved' | 'dismissed';
+  moderationNote: string;
+  reviewedAt: string | null;
+  reviewedBy: { _id: string; username: string } | null;
+  createdAt: string;
+  author: {
+    _id: string;
+    name: string;
+    username: string;
+    email: string;
+    avatar: string;
+    suspended: boolean;
+    wcaId: string | null;
+    wcaVerified: boolean;
+    isAdmin: boolean;
+  } | null;
+  reports: CommunityUserReportEntry[];
+}
+
 export const ACTION_LABELS: Record<string, string> = {
   report_resolved: 'Report Resolved',
   report_dismissed: 'Report Dismissed',
@@ -214,5 +252,8 @@ export const ACTION_LABELS: Record<string, string> = {
   user_elo_reset: 'Elo Reset',
   user_deleted: 'User Deleted',
   post_deleted: 'Post Deleted',
-  comment_deleted: 'Comment Deleted'
+  comment_deleted: 'Comment Deleted',
+  community_approved: 'Content Approved',
+  community_dismissed: 'Flag Dismissed',
+  community_removed: 'Content Removed'
 };

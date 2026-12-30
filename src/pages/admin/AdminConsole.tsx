@@ -16,6 +16,7 @@ import {
   type PulseData,
   type AdminLogEntry,
   type ReportedMatch,
+  type CommunityReportItem,
   type ReportCounts,
   type ReportStatus,
   type AdminUserRow,
@@ -31,6 +32,7 @@ type TabKey = 'overview' | 'reports' | 'users' | 'community';
 type PendingModal =
   | { type: 'status'; match: ReportedMatch; status: ReportStatus }
   | { type: 'void'; match: ReportedMatch }
+  | { type: 'moderateCommunity'; item: CommunityReportItem; action: 'approve' | 'dismiss' | 'remove' }
   | { type: 'suspend'; userId: string; username: string; nextSuspended: boolean }
   | { type: 'resetElo'; user: AdminUserRow }
   | { type: 'deleteUser'; user: AdminUserRow }
@@ -40,6 +42,7 @@ type PendingModal =
 type MutationPayload =
   | { kind: 'status'; match: ReportedMatch; status: ReportStatus; note: string }
   | { kind: 'void'; match: ReportedMatch; note: string }
+  | { kind: 'moderateCommunity'; item: CommunityReportItem; action: 'approve' | 'dismiss' | 'remove'; note: string }
   | { kind: 'suspend'; userId: string; username: string; nextSuspended: boolean; reason: string }
   | { kind: 'verifyEmail'; user: AdminUserRow }
   | { kind: 'resetElo'; user: AdminUserRow }
@@ -49,6 +52,11 @@ type MutationPayload =
 
 interface ReportsResponse {
   data: ReportedMatch[];
+  counts: ReportCounts;
+}
+
+interface CommunityReportsResponse {
+  data: CommunityReportItem[];
   counts: ReportCounts;
 }
 
@@ -72,6 +80,7 @@ export default function AdminConsole() {
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
 
   // Filter & raw responsive search state
+  const [reportsSubTab, setReportsSubTab] = useState<'matches' | 'community'>('matches');
   const [reportStatusFilter, setReportStatusFilter] = useState<'open' | 'resolved' | 'dismissed' | 'all'>('open');
   const [reportSearch, setReportSearch] = useState('');
   const [usersFilter, setUsersFilter] = useState<AdminUserFilter>('all');
@@ -135,6 +144,26 @@ export default function AdminConsole() {
       const res = await api.get(`/admin/reports?${params.toString()}`, { signal });
       return {
         data: Array.isArray(res.data?.data) ? (res.data.data as ReportedMatch[]) : [],
+        counts: res.data?.counts || { open: 0, resolved: 0, dismissed: 0, all: 0 }
+      };
+    }
+  });
+
+  const communityReportsQueryKey = useMemo(
+    () => ['admin', 'reports', 'community', { status: reportStatusFilter, q: debouncedReportsSearch }] as const,
+    [reportStatusFilter, debouncedReportsSearch]
+  );
+
+  const communityReportsQuery = useQuery<CommunityReportsResponse, ApiError>({
+    queryKey: communityReportsQueryKey,
+    enabled: activeTab === 'reports',
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({ status: reportStatusFilter });
+      if (debouncedReportsSearch) params.set('q', debouncedReportsSearch);
+      const res = await api.get(`/admin/reports/community?${params.toString()}`, { signal });
+      return {
+        data: Array.isArray(res.data?.data) ? (res.data.data as CommunityReportItem[]) : [],
         counts: res.data?.counts || { open: 0, resolved: 0, dismissed: 0, all: 0 }
       };
     }
@@ -205,6 +234,19 @@ export default function AdminConsole() {
             ? 'Match Elo was already voided.'
             : `Ranked Elo voided and Room ${match.roomCode} marked Resolved.`;
         }
+        case 'moderateCommunity': {
+          const { item, action, note } = payload;
+          await api.patch(`/admin/reports/community/${item.targetType}/${item._id}`, {
+            action,
+            note: note || undefined
+          });
+          const label = item.targetType === 'post' ? 'Post' : 'Comment';
+          return action === 'approve'
+            ? `${label} approved and published.`
+            : action === 'dismiss'
+              ? `${label} report dismissed.`
+              : `${label} removed from Community.`;
+        }
         case 'suspend': {
           const { userId, username, nextSuspended, reason } = payload;
           await api.post(`/admin/users/${userId}/suspend`, {
@@ -246,6 +288,7 @@ export default function AdminConsole() {
     },
     onMutate: (payload) => {
       if (payload.kind === 'status' || payload.kind === 'void') setBusyId(payload.match._id);
+      else if (payload.kind === 'moderateCommunity') setBusyId(payload.item._id);
       else if (payload.kind === 'suspend') setBusyId(payload.userId);
       else if (payload.kind === 'deletePost') setBusyId(payload.post._id);
       else if (payload.kind === 'deleteComment') setBusyId(payload.comment._id);
@@ -302,6 +345,13 @@ export default function AdminConsole() {
       adminMutation.mutate({ kind: 'status', match: pendingModal.match, status: pendingModal.status, note: modalNote.trim() });
     } else if (pendingModal.type === 'void') {
       adminMutation.mutate({ kind: 'void', match: pendingModal.match, note: modalNote.trim() });
+    } else if (pendingModal.type === 'moderateCommunity') {
+      adminMutation.mutate({
+        kind: 'moderateCommunity',
+        item: pendingModal.item,
+        action: pendingModal.action,
+        note: modalNote.trim()
+      });
     } else if (pendingModal.type === 'suspend') {
       adminMutation.mutate({
         kind: 'suspend',
@@ -327,11 +377,20 @@ export default function AdminConsole() {
   const logs = logsQuery.data ?? [];
   const reports = reportsQuery.data?.data ?? [];
   const reportCounts = reportsQuery.data?.counts ?? {
-    open: pulse?.openReports ?? 0,
+    open: pulse?.openMatchReports ?? pulse?.openReports ?? 0,
     resolved: 0,
     dismissed: 0,
     all: 0
   };
+  const communityReports = communityReportsQuery.data?.data ?? [];
+  const communityReportCounts = communityReportsQuery.data?.counts ?? {
+    open: pulse?.openCommunityReports ?? 0,
+    resolved: 0,
+    dismissed: 0,
+    all: 0
+  };
+  const matchOpenCount = reportsQuery.data?.counts.open ?? pulse?.openMatchReports ?? 0;
+  const communityOpenCount = communityReportsQuery.data?.counts.open ?? pulse?.openCommunityReports ?? 0;
   const users = usersQuery.data?.data ?? [];
   const usersTotal = usersQuery.data?.pagination.total ?? 0;
   const usersTotalPages = usersQuery.data?.pagination.totalPages ?? 1;
@@ -341,7 +400,7 @@ export default function AdminConsole() {
     activeTab === 'overview'
       ? logsQuery.isFetching
       : activeTab === 'reports'
-        ? reportsQuery.isFetching
+        ? (reportsSubTab === 'matches' ? reportsQuery.isFetching : communityReportsQuery.isFetching)
         : activeTab === 'users'
           ? usersQuery.isFetching
           : communityQuery.isFetching;
@@ -350,14 +409,17 @@ export default function AdminConsole() {
 
   const activeError =
     (activeTab === 'overview' && logsQuery.error) ||
-    (activeTab === 'reports' && reportsQuery.error) ||
+    (activeTab === 'reports' && (reportsSubTab === 'matches' ? reportsQuery.error : communityReportsQuery.error)) ||
     (activeTab === 'users' && usersQuery.error) ||
     (activeTab === 'community' && communityQuery.error) ||
     pulseQuery.error ||
     null;
 
   const errorMessage = formatQueryError(activeError);
-  const openBadgeCount = reportsQuery.data?.counts.open ?? pulse?.openReports ?? 0;
+  const openBadgeCount =
+    reportsQuery.data || communityReportsQuery.data
+      ? matchOpenCount + communityOpenCount
+      : pulse?.openReports ?? 0;
 
   const tabs: { key: TabKey; label: string; shortLabel: string; icon: typeof Activity; badge?: number; amber?: boolean }[] = [
     { key: 'overview', label: 'Overview', shortLabel: 'Overview', icon: Activity },
@@ -529,8 +591,14 @@ export default function AdminConsole() {
 
       {activeTab === 'reports' && (
         <AdminReportsTab
+          subTab={reportsSubTab}
+          onSubTabChange={setReportsSubTab}
+          matchOpenCount={matchOpenCount}
+          communityOpenCount={communityOpenCount}
           reports={reports}
           counts={reportCounts}
+          communityReports={communityReports}
+          communityCounts={communityReportCounts}
           statusFilter={reportStatusFilter}
           onStatusFilterChange={setReportStatusFilter}
           searchQuery={reportSearch}
@@ -538,9 +606,13 @@ export default function AdminConsole() {
           isPending={reportsQuery.isPending}
           isFetching={reportsQuery.isFetching}
           isPlaceholderData={reportsQuery.isPlaceholderData}
+          isPendingCommunity={communityReportsQuery.isPending}
+          isFetchingCommunity={communityReportsQuery.isFetching}
+          isPlaceholderCommunity={communityReportsQuery.isPlaceholderData}
           busyId={busyId}
           onChangeMatchStatus={(match, status) => openModal({ type: 'status', match, status })}
           onVoidElo={(match) => openModal({ type: 'void', match })}
+          onModerateCommunity={(item, action) => openModal({ type: 'moderateCommunity', item, action })}
           onToggleSuspend={(userId, username, nextSuspended) =>
             openModal({ type: 'suspend', userId, username, nextSuspended })
           }
@@ -733,6 +805,91 @@ export default function AdminConsole() {
               >
                 {busyId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Confirm Void Elo</span>
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {pendingModal?.type === 'moderateCommunity' && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <div
+                className={clsx(
+                  'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
+                  pendingModal.action === 'approve'
+                    ? 'bg-emerald-500/15 text-emerald-500'
+                    : pendingModal.action === 'remove'
+                      ? 'bg-rose-500/15 text-rose-500'
+                      : 'bg-slate-400/20 text-slate-500 dark:text-gray-300'
+                )}
+              >
+                {pendingModal.action === 'approve' ? (
+                  <CheckCircle2 className="w-5 h-5" />
+                ) : pendingModal.action === 'remove' ? (
+                  <Trash2 className="w-5 h-5" />
+                ) : (
+                  <XCircle className="w-5 h-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">
+                  {pendingModal.action === 'approve'
+                    ? `Approve & Publish ${pendingModal.item.targetType === 'post' ? 'Post' : 'Comment'}?`
+                    : pendingModal.action === 'remove'
+                      ? `Remove ${pendingModal.item.targetType === 'post' ? 'Post' : 'Comment'}?`
+                      : `Dismiss ${pendingModal.item.targetType === 'post' ? 'Post' : 'Comment'} Report?`}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-gray-400 mt-1 leading-relaxed">
+                  {pendingModal.action === 'approve'
+                    ? 'Marks this item clean and makes it visible to the entire Cubora community. If it was held, the author will be notified.'
+                    : pendingModal.action === 'remove'
+                      ? 'Hides this content from Community and notifies the author.'
+                      : 'Dismisses the report and clears open flags on this item.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                Moderation Note (optional)
+              </label>
+              <input
+                type="text"
+                maxLength={500}
+                value={modalNote}
+                onChange={(e) => setModalNote(e.target.value)}
+                placeholder="Reason for moderation decision..."
+                className="w-full h-10 px-3 rounded-xl text-xs bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white outline-none focus:border-primary"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button type="button" variant="secondary" size="sm" disabled={Boolean(busyId)} onClick={closeModal} className="!w-auto h-9 px-4 text-xs rounded-xl">
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={Boolean(busyId)}
+                onClick={executeModalAction}
+                className={clsx(
+                  '!w-auto h-9 px-4 text-xs font-bold rounded-xl gap-1.5',
+                  pendingModal.action === 'approve'
+                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
+                    : pendingModal.action === 'remove'
+                      ? 'bg-rose-500/15 border-rose-500/35 text-rose-600 dark:text-rose-300'
+                      : ''
+                )}
+              >
+                {busyId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {pendingModal.action === 'approve'
+                    ? 'Approve & Publish'
+                    : pendingModal.action === 'remove'
+                      ? 'Confirm Remove'
+                      : 'Confirm Dismiss'}
+                </span>
               </Button>
             </div>
           </div>

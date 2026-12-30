@@ -155,7 +155,30 @@ exports.getPulse = async (_req, res) => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
-    const [
+    const COMMUNITY_HAS_REPORT_OR_FLAG = {
+  $or: [
+    { moderationStatus: { $in: ['flagged', 'pending_review', 'removed'] } },
+    { 'reports.0': { $exists: true } },
+    { reportStatus: { $in: ['open', 'resolved', 'dismissed'] } }
+  ]
+};
+
+const COMMUNITY_OPEN_REPORT_FILTER = {
+  $and: [
+    COMMUNITY_HAS_REPORT_OR_FLAG,
+    {
+      $or: [
+        { reportStatus: 'open' },
+        {
+          moderationStatus: { $in: ['flagged', 'pending_review'] },
+          reportStatus: { $nin: ['resolved', 'dismissed'] }
+        }
+      ]
+    }
+  ]
+};
+
+const [
       totalUsers,
       newUsersLast7d,
       verifiedUsers,
@@ -165,7 +188,9 @@ exports.getPulse = async (_req, res) => {
       totalMatches,
       matchesToday,
       communityPostsCount,
-      openReports
+      openMatchReports,
+      openFlaggedPosts,
+      openFlaggedComments
     ] = await Promise.all([
       User.countDocuments(playerFilter),
       User.countDocuments({
@@ -178,9 +203,14 @@ exports.getPulse = async (_req, res) => {
       SolveHistory.countDocuments({ isDeleted: { $ne: true } }),
       Match.countDocuments({}),
       Match.countDocuments({ createdAt: { $gte: startOfToday } }),
-      CommunityPost.countDocuments({}),
-      Match.countDocuments(OPEN_REPORT_FILTER)
+      CommunityPost.countDocuments({ moderationStatus: { $ne: 'removed' } }),
+      Match.countDocuments(OPEN_REPORT_FILTER),
+      CommunityPost.countDocuments(COMMUNITY_OPEN_REPORT_FILTER),
+      Comment.countDocuments(COMMUNITY_OPEN_REPORT_FILTER)
     ]);
+
+    const openCommunityReports = openFlaggedPosts + openFlaggedComments;
+    const openReports = openMatchReports + openCommunityReports;
 
     const dbConnected = mongoose.connection.readyState === 1;
 
@@ -197,6 +227,8 @@ exports.getPulse = async (_req, res) => {
         matchesToday,
         communityPostsCount,
         openReports,
+        openMatchReports,
+        openCommunityReports,
         db: dbConnected ? 'connected' : 'disconnected',
         uptimeSec: Math.floor(process.uptime()),
         checkedAt: new Date().toISOString()
@@ -950,6 +982,244 @@ exports.deleteCommunityComment = async (req, res) => {
     return res.status(200).json({
       success: true,
       data: { commentId: String(comment._id), deletedCount: idsToDelete.length }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: getPublicError(err) });
+  }
+};
+
+// @desc    List auto-flagged, pending_review, and user-reported Community posts & comments
+// @route   GET /api/admin/reports/community?status=open|resolved|dismissed|all&q=
+// @access  Private / Admin
+exports.getCommunityReports = async (req, res) => {
+  try {
+    const rawStatus = String(req.query.status || 'open').trim().toLowerCase();
+    const q = String(req.query.q || '').trim().slice(0, 100);
+
+    let statusFilter;
+    if (rawStatus === 'resolved') {
+      statusFilter = { $and: [COMMUNITY_HAS_REPORT_OR_FLAG, { reportStatus: 'resolved' }] };
+    } else if (rawStatus === 'dismissed') {
+      statusFilter = { $and: [COMMUNITY_HAS_REPORT_OR_FLAG, { reportStatus: 'dismissed' }] };
+    } else if (rawStatus === 'all') {
+      statusFilter = COMMUNITY_HAS_REPORT_OR_FLAG;
+    } else {
+      statusFilter = COMMUNITY_OPEN_REPORT_FILTER;
+    }
+
+    const searchClauses = [];
+    if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
+      const matchingUsers = await User.find({
+        $or: [{ username: rx }, { name: rx }, { email: rx }]
+      })
+        .select('_id')
+        .lean();
+      const authorIds = matchingUsers.map((u) => u._id);
+      searchClauses.push({ content: rx });
+      if (authorIds.length > 0) searchClauses.push({ author: { $in: authorIds } });
+    }
+
+    const finalFilter =
+      searchClauses.length > 0 ? { $and: [statusFilter, { $or: searchClauses }] } : statusFilter;
+
+    const [
+      posts,
+      comments,
+      openPosts, openComments,
+      resolvedPosts, resolvedComments,
+      dismissedPosts, dismissedComments,
+      allPosts, allComments
+    ] = await Promise.all([
+      CommunityPost.find(finalFilter)
+        .select('+flaggedTerms')
+        .populate('author', 'name username email avatar suspended wcaId wcaVerified')
+        .populate('reports.reporter', 'name username email')
+        .populate('reviewedBy', 'name username')
+        .sort({ createdAt: -1 })
+        .limit(80)
+        .lean(),
+      Comment.find(finalFilter)
+        .select('+flaggedTerms')
+        .populate('author', 'name username email avatar suspended wcaId wcaVerified')
+        .populate('reports.reporter', 'name username email')
+        .populate('reviewedBy', 'name username')
+        .sort({ createdAt: -1 })
+        .limit(80)
+        .lean(),
+      CommunityPost.countDocuments(COMMUNITY_OPEN_REPORT_FILTER),
+      Comment.countDocuments(COMMUNITY_OPEN_REPORT_FILTER),
+      CommunityPost.countDocuments({ $and: [COMMUNITY_HAS_REPORT_OR_FLAG, { reportStatus: 'resolved' }] }),
+      Comment.countDocuments({ $and: [COMMUNITY_HAS_REPORT_OR_FLAG, { reportStatus: 'resolved' }] }),
+      CommunityPost.countDocuments({ $and: [COMMUNITY_HAS_REPORT_OR_FLAG, { reportStatus: 'dismissed' }] }),
+      Comment.countDocuments({ $and: [COMMUNITY_HAS_REPORT_OR_FLAG, { reportStatus: 'dismissed' }] }),
+      CommunityPost.countDocuments(COMMUNITY_HAS_REPORT_OR_FLAG),
+      Comment.countDocuments(COMMUNITY_HAS_REPORT_OR_FLAG)
+    ]);
+
+    const serialize = (doc, targetType) => {
+      const author = doc.author && typeof doc.author === 'object' ? doc.author : null;
+      const reviewer = doc.reviewedBy && typeof doc.reviewedBy === 'object' ? doc.reviewedBy : null;
+      return {
+        _id: String(doc._id),
+        targetType,
+        parentPostId: targetType === 'comment' && doc.post ? String(doc.post) : null,
+        content: doc.content || '',
+        moderationStatus: doc.moderationStatus || 'clean',
+        autoFlagged: Boolean(doc.autoFlagged),
+        flagSeverity: doc.flagSeverity || 'none',
+        flagReasons: Array.isArray(doc.flagReasons) ? doc.flagReasons : [],
+        flaggedTerms: Array.isArray(doc.flaggedTerms) ? doc.flaggedTerms : [],
+        reportStatus: doc.reportStatus || 'open',
+        moderationNote: doc.moderationNote || '',
+        reviewedAt: doc.reviewedAt || null,
+        reviewedBy: reviewer
+          ? { _id: String(reviewer._id), username: reviewer.username || reviewer.name || 'Admin' }
+          : null,
+        createdAt: doc.createdAt,
+        author: author
+          ? {
+              _id: String(author._id),
+              name: author.name || author.username || 'User',
+              username: author.username || '',
+              email: author.email || '',
+              avatar: author.avatar || '',
+              suspended: Boolean(author.suspended),
+              wcaId: author.wcaId || null,
+              wcaVerified: Boolean(author.wcaVerified),
+              isAdmin: isAdminEmail(author.email)
+            }
+          : null,
+        reports: (doc.reports || []).map((r) => {
+          const rep = r.reporter && typeof r.reporter === 'object' ? r.reporter : null;
+          return {
+            reporter: rep
+              ? {
+                  _id: String(rep._id),
+                  username: rep.username || rep.name || 'User',
+                  email: rep.email
+                }
+              : null,
+            category: r.category || 'vulgar',
+            reason: r.reason || '',
+            createdAt: r.createdAt
+          };
+        })
+      };
+    };
+
+    const items = [
+      ...posts.map((p) => serialize(p, 'post')),
+      ...comments.map((c) => serialize(c, 'comment'))
+    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    return res.status(200).json({
+      success: true,
+      data: items,
+      counts: {
+        open: openPosts + openComments,
+        resolved: resolvedPosts + resolvedComments,
+        dismissed: dismissedPosts + dismissedComments,
+        all: allPosts + allComments
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: getPublicError(err) });
+  }
+};
+
+// @desc    Approve, dismiss, or remove a flagged/reported Community post or comment
+// @route   PATCH /api/admin/reports/community/:targetType/:targetId
+// @access  Private / Admin
+exports.moderateCommunityReport = async (req, res) => {
+  try {
+    const targetType = String(req.params.targetType || '').trim().toLowerCase();
+    const { targetId } = req.params;
+    const action = String(req.body?.action || '').trim().toLowerCase();
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) : '';
+
+    if (targetType !== 'post' && targetType !== 'comment') {
+      return res.status(400).json({ success: false, error: 'targetType must be post or comment.' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(targetId)) {
+      return res.status(400).json({ success: false, error: 'Invalid target ID.' });
+    }
+    if (!['approve', 'dismiss', 'remove'].includes(action)) {
+      return res.status(400).json({ success: false, error: 'Action must be approve, dismiss, or remove.' });
+    }
+
+    const Model = targetType === 'post' ? CommunityPost : Comment;
+    const doc = await Model.findById(targetId).populate('author', 'username name');
+    if (!doc) {
+      return res.status(404).json({ success: false, error: `${targetType === 'post' ? 'Post' : 'Comment'} not found.` });
+    }
+
+    const wasPending = doc.moderationStatus === 'pending_review';
+    const labelPrefix = targetType === 'post' ? 'Post' : 'Comment';
+    const authorId = doc.author?._id || doc.author;
+
+    if (action === 'approve') {
+      doc.moderationStatus = 'clean';
+      doc.reportStatus = 'resolved';
+    } else if (action === 'dismiss') {
+      doc.moderationStatus = 'clean';
+      doc.reportStatus = 'dismissed';
+    } else {
+      doc.moderationStatus = 'removed';
+      doc.reportStatus = 'resolved';
+    }
+    if (note) doc.moderationNote = note;
+    doc.reviewedBy = req.user.id;
+    doc.reviewedAt = new Date();
+    await doc.save();
+
+    if (action === 'approve' && wasPending && authorId) {
+      await createNotification({
+        recipient: authorId,
+        type: 'moderation',
+        title: `${labelPrefix} Approved`,
+        content: `Your ${targetType} is now visible to the Cubora community.`,
+        dedupeKey: `mod:approve:${targetType}:${doc._id}`,
+        route: '/community',
+        post: targetType === 'post' ? doc._id : doc.post,
+        ...(targetType === 'comment' ? { comment: doc._id } : {})
+      });
+    } else if (action === 'remove' && authorId) {
+      await createNotification({
+        recipient: authorId,
+        type: 'moderation',
+        title: `${labelPrefix} Removed`,
+        content: `Your ${targetType} was removed after moderator review for violating community guidelines.`,
+        dedupeKey: `mod:remove:${targetType}:${doc._id}`,
+        route: '/community'
+      });
+    }
+
+    const actionMap = {
+      approve: 'community_approved',
+      dismiss: 'community_dismissed',
+      remove: 'community_removed'
+    };
+
+    await logAdminAction({
+      req,
+      action: actionMap[action],
+      targetType,
+      targetId: doc._id,
+      targetLabel: `${labelPrefix} by @${doc.author?.username || doc.author?.name || 'unknown'}`,
+      note: note || String(doc.content || '').slice(0, 60)
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        _id: String(doc._id),
+        targetType,
+        moderationStatus: doc.moderationStatus,
+        reportStatus: doc.reportStatus,
+        moderationNote: doc.moderationNote || '',
+        reviewedAt: doc.reviewedAt
+      }
     });
   } catch (err) {
     return res.status(500).json({ success: false, error: getPublicError(err) });

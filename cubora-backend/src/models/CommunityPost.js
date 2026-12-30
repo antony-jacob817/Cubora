@@ -29,6 +29,41 @@ const communityPostSchema = new mongoose.Schema({
   isPB: { type: Boolean, default: false },
   likes: { type: Number, default: 0 },
   likedBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  moderationStatus: {
+    type: String,
+    enum: ['clean', 'flagged', 'pending_review', 'removed'],
+    default: 'clean',
+    index: true
+  },
+  autoFlagged: { type: Boolean, default: false },
+  flagSeverity: {
+    type: String,
+    enum: ['none', 'mild', 'moderate', 'severe', 'extreme'],
+    default: 'none'
+  },
+  flagReasons: { type: [String], default: [] },
+  flaggedTerms: { type: [String], default: [], select: false },
+  reportStatus: {
+    type: String,
+    enum: ['none', 'open', 'resolved', 'dismissed'],
+    default: 'none',
+    index: true
+  },
+  moderationNote: { type: String, default: '', maxlength: 500 },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  reviewedAt: { type: Date, default: null },
+  reports: [
+    {
+      reporter: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+      category: {
+        type: String,
+        enum: ['vulgar', 'harassment', 'spam', 'other'],
+        default: 'vulgar'
+      },
+      reason: { type: String, default: '', maxlength: 500 },
+      createdAt: { type: Date, default: Date.now }
+    }
+  ],
   createdAt: { type: Date, default: Date.now }
 });
 

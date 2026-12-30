@@ -15,7 +15,9 @@ const {
   searchUsers,
   getPBsLeaderboard,
   getActiveChallenge,
-  getWcaRecords
+  getWcaRecords,
+  reportPost,
+  reportComment
 } = require('../controllers/communityController');
 const { protect } = require('../middleware/auth');
 const { communityWriteLimiter } = require('../middleware/rateLimiters');
@@ -49,10 +51,16 @@ router.route('/:id/like')
 router.route('/:postId/likers')
   .get(getPostLikers);
 
+router.route('/posts/:postId/report')
+  .post(communityWriteLimiter, reportPost);
+
 // Comment routes
 router.route('/:postId/comments')
   .get(getComments)
   .post(communityWriteLimiter, createComment);
+
+router.route('/comments/:commentId/report')
+  .post(communityWriteLimiter, reportComment);
 
 router.route('/comments/:id')
   .put(communityWriteLimiter, editComment)

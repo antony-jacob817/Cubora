@@ -1,38 +1,19 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { useTheme } from '@/context/ThemeContext';
+import { CuboraBrand, getCuboraLogoUrl } from '@/components/ui/CuboraBrand';
 
-export function getCuboraLogoUrl(accent: string) {
-  switch (accent) {
-    case 'blue':
-      return '/favicon-blue.png';
-    case 'purple':
-      return '/favicon-purple.png';
-    case 'matte-black':
-      return '/favicon-black.png';
-    case 'graphite':
-    default:
-      return '/favicon-grey.png';
-  }
-}
+export { getCuboraLogoUrl };
 
 export function CuboraAuthBrand() {
-  const { accent } = useTheme();
   return (
     <a
       href="/"
-      className="inline-flex items-center justify-center gap-2.5 group select-none mx-auto"
+      className="inline-flex items-center justify-center group select-none mx-auto"
     >
-      <div className="w-8 h-8 rounded-lg bg-gradient-animated flex items-center justify-center shadow-[0_0_14px_var(--accent-glow)] overflow-hidden transition-transform duration-200 group-hover:scale-105">
-        <img
-          src={getCuboraLogoUrl(accent)}
-          alt="Cubora logo"
-          className="w-5 h-5 object-contain"
-        />
-      </div>
-      <span className="font-display font-bold text-lg tracking-tight text-slate-900 dark:text-white">
-        Cubora
-      </span>
+      <CuboraBrand
+        tileClassName="transition-transform duration-200 group-hover:scale-105"
+        wordmarkClassName="text-lg"
+      />
     </a>
   );
 }

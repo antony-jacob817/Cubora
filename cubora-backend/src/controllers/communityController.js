@@ -7,6 +7,94 @@ const SolveHistory = require('../models/SolveHistory');
 const { WEEKLY_CHALLENGE_POOL } = require('../utils/challengePool');
 const { getPublicError } = require('../utils/safeError');
 const { createNotification } = require('./notificationController');
+const {
+  analyzeText,
+  isHoldCooldownActive,
+  recordHoldEvent,
+  getRecentHoldCount
+} = require('../services/moderationService');
+const { sendAdminAlertEmail } = require('../services/emailService');
+
+const MODERATION_NOTICE =
+  'Your submission was held for moderator review and is only visible to you for now.';
+const ALLOWED_REPORT_CATEGORIES = new Set(['vulgar', 'harassment', 'spam', 'other']);
+
+function publicVisibilityFilter(userId) {
+  const userObjId =
+    userId && mongoose.Types.ObjectId.isValid(userId)
+      ? new mongoose.Types.ObjectId(String(userId))
+      : userId;
+  return {
+    $or: [
+      { moderationStatus: { $nin: ['pending_review', 'removed'] } },
+      { author: userObjId, moderationStatus: 'pending_review' }
+    ]
+  };
+}
+
+function fireCommunityAdminAlert({ subject, authorHandle, targetType, severity, content, alertKey, extraLine }) {
+  const snippet = String(content || '').trim().slice(0, 160);
+  const summaryLines = [
+    `Author: @${String(authorHandle || 'cuber').replace(/^@/, '')}`,
+    `Type: ${targetType}`,
+    severity ? `Severity: ${severity.toUpperCase()}` : null,
+    extraLine || null,
+    snippet ? `Snippet: "${snippet}"` : null
+  ].filter(Boolean);
+
+  sendAdminAlertEmail({
+    subject,
+    summaryLines,
+    alertKey
+  }).catch(() => {});
+}
+
+function applyModerationResult(doc, modResult) {
+  const existingReasons = Array.isArray(doc.flagReasons) ? doc.flagReasons : [];
+  const hasManualReport =
+    (Array.isArray(doc.reports) && doc.reports.length > 0) ||
+    existingReasons.includes('user_report');
+
+  if (modResult.action === 'hold') {
+    const reasons = new Set(existingReasons);
+    reasons.add('profanity_auto');
+    doc.moderationStatus = 'pending_review';
+    doc.autoFlagged = true;
+    doc.flagSeverity = modResult.severity;
+    doc.flagReasons = Array.from(reasons);
+    doc.flaggedTerms = modResult.matchedTerms;
+    doc.reportStatus = 'open';
+    return;
+  }
+
+  if (modResult.action === 'flag') {
+    const reasons = new Set(existingReasons);
+    reasons.add('profanity_auto');
+    doc.moderationStatus = 'flagged';
+    doc.autoFlagged = true;
+    doc.flagSeverity = modResult.severity;
+    doc.flagReasons = Array.from(reasons);
+    doc.flaggedTerms = modResult.matchedTerms;
+    doc.reportStatus = 'open';
+    return;
+  }
+
+  // Clean text — preserve open manual user reports if editing an already-reported item
+  if (hasManualReport && doc.reportStatus === 'open') {
+    doc.moderationStatus = 'flagged';
+    doc.autoFlagged = false;
+    doc.flagSeverity = 'none';
+    doc.flagReasons = ['user_report'];
+    doc.flaggedTerms = [];
+  } else {
+    doc.moderationStatus = 'clean';
+    doc.autoFlagged = false;
+    doc.flagSeverity = 'none';
+    doc.flagReasons = hasManualReport ? ['user_report'] : [];
+    doc.flaggedTerms = [];
+    if (!hasManualReport) doc.reportStatus = 'none';
+  }
+}
 
 // Helper to determine post category for dynamic notification formatting
 function getPostCategory(post) {
@@ -48,12 +136,17 @@ function pickPublicWca(author) {
 // Transform post helper
 function transformPost(post, userId) {
   const p = post.toObject();
+  delete p.flaggedTerms;
+  delete p.reports;
+  delete p.moderationNote;
+  delete p.reviewedBy;
   const authorName = p.author?.name || 'Anonymous';
   const authorUsername = p.author?.username || 'cuber';
   const authorAvatar = p.author?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(authorName)}`;
   
   return {
     ...p,
+    moderationStatus: p.moderationStatus || 'clean',
     author: {
       _id: p.author?._id,
       name: authorName,
@@ -70,12 +163,17 @@ function transformPost(post, userId) {
 // Transform comment helper
 function transformComment(comment, userId) {
   const c = comment.toObject();
+  delete c.flaggedTerms;
+  delete c.reports;
+  delete c.moderationNote;
+  delete c.reviewedBy;
   const authorName = c.author?.name || 'Anonymous';
   const authorUsername = c.author?.username || 'cuber';
   const authorAvatar = c.author?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(authorName)}`;
   
   return {
     ...c,
+    moderationStatus: c.moderationStatus || 'clean',
     author: {
       _id: c.author?._id,
       name: authorName,
@@ -119,7 +217,10 @@ exports.getPosts = async (req, res) => {
       }
     }
 
-    const posts = await CommunityPost.find(query)
+    const visFilter = publicVisibilityFilter(req.user.id);
+    const finalQuery = Object.keys(query).length > 0 ? { $and: [query, visFilter] } : visFilter;
+
+    const posts = await CommunityPost.find(finalQuery)
       .populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats')
       .sort({ createdAt: -1 })
       .limit(limitNum + 1);
@@ -128,12 +229,12 @@ exports.getPosts = async (req, res) => {
     const resultPosts = hasMore ? posts.slice(0, limitNum) : posts;
     const nextCursor = resultPosts.length > 0 ? resultPosts[resultPosts.length - 1]._id : null;
 
-    // Batch comment counts in a single aggregation (no N+1 loop)
+    // Batch comment counts in a single aggregation (no N+1 loop, visibility-scoped)
     const postIds = resultPosts.map((p) => p._id);
     const commentCounts =
       postIds.length > 0
         ? await Comment.aggregate([
-            { $match: { post: { $in: postIds } } },
+            { $match: { post: { $in: postIds }, ...visFilter } },
             { $group: { _id: '$post', count: { $sum: 1 } } }
           ])
         : [];
@@ -234,22 +335,60 @@ exports.createPost = async (req, res) => {
       }
     }
 
-    const post = await CommunityPost.create({
+    const modResult = analyzeText(cleanContent);
+    if (modResult.action === 'hold' && isHoldCooldownActive(req.user.id)) {
+      fireCommunityAdminAlert({
+        subject: 'Repeat Community Profanity Cooldown',
+        authorHandle: req.user.username || req.user.name,
+        targetType: 'post',
+        severity: modResult.severity,
+        content: cleanContent,
+        alertKey: `community-escalated:${req.user.id}`,
+        extraLine: `Recent held items (10m): ${getRecentHoldCount(req.user.id)} (cooldown active)`
+      });
+      return res.status(429).json({
+        success: false,
+        code: 'MODERATION_COOLDOWN',
+        error: 'Multiple items are awaiting review. Please try again later.'
+      });
+    }
+    if (modResult.action === 'hold') {
+      recordHoldEvent(req.user.id);
+    }
+
+    const post = new CommunityPost({
       author: req.user.id,
       content: cleanContent,
       type: postType,
       solveData: processedSolveData,
       isPB: serverIsPB,
     });
+    applyModerationResult(post, modResult);
+    await post.save();
 
     await post.populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
+
+    if (modResult.action === 'hold' || modResult.action === 'flag') {
+      fireCommunityAdminAlert({
+        subject: modResult.action === 'hold' ? 'Post Held for Review' : 'Post Auto-Flagged',
+        authorHandle: req.user.username || req.user.name,
+        targetType: 'post',
+        severity: modResult.severity,
+        content: cleanContent,
+        alertKey: `community:${req.user.id}`
+      });
+    }
 
     const response = {
       ...transformPost(post, req.user.id),
       commentCount: 0,
     };
 
-    res.status(201).json({ success: true, data: response });
+    res.status(201).json({
+      success: true,
+      data: response,
+      ...(modResult.action === 'hold' ? { moderationNotice: MODERATION_NOTICE } : {})
+    });
   } catch (error) {
     res.status(500).json({ success: false, error: getPublicError(error) });
   }
@@ -277,17 +416,58 @@ exports.editPost = async (req, res) => {
       return res.status(401).json({ success: false, error: 'Not authorized to edit this post.' });
     }
 
-    post.content = content.trim().slice(0, 2000);
+    const cleanContent = content.trim().slice(0, 2000);
+    const modResult = analyzeText(cleanContent);
+    if (modResult.action === 'hold' && isHoldCooldownActive(req.user.id)) {
+      fireCommunityAdminAlert({
+        subject: 'Repeat Community Profanity Cooldown',
+        authorHandle: req.user.username || req.user.name,
+        targetType: 'post (edit)',
+        severity: modResult.severity,
+        content: cleanContent,
+        alertKey: `community-escalated:${req.user.id}`,
+        extraLine: `Recent held items (10m): ${getRecentHoldCount(req.user.id)} (cooldown active)`
+      });
+      return res.status(429).json({
+        success: false,
+        code: 'MODERATION_COOLDOWN',
+        error: 'Multiple items are awaiting review. Please try again later.'
+      });
+    }
+    if (modResult.action === 'hold') {
+      recordHoldEvent(req.user.id);
+    }
+
+    post.content = cleanContent;
+    applyModerationResult(post, modResult);
     await post.save();
     await post.populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
-    const commentCount = await Comment.countDocuments({ post: post._id });
+    if (modResult.action === 'hold' || modResult.action === 'flag') {
+      fireCommunityAdminAlert({
+        subject: modResult.action === 'hold' ? 'Edited Post Held for Review' : 'Edited Post Auto-Flagged',
+        authorHandle: req.user.username || req.user.name,
+        targetType: 'post (edit)',
+        severity: modResult.severity,
+        content: cleanContent,
+        alertKey: `community:${req.user.id}`
+      });
+    }
+
+    const commentCount = await Comment.countDocuments({
+      post: post._id,
+      ...publicVisibilityFilter(req.user.id)
+    });
     const response = {
       ...transformPost(post, req.user.id),
       commentCount,
     };
 
-    res.status(200).json({ success: true, data: response });
+    res.status(200).json({
+      success: true,
+      data: response,
+      ...(modResult.action === 'hold' ? { moderationNotice: MODERATION_NOTICE } : {})
+    });
   } catch (error) {
     res.status(500).json({ success: false, error: getPublicError(error) });
   }
@@ -440,7 +620,10 @@ exports.getComments = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.postId)) {
       return res.status(400).json({ success: false, error: 'Invalid ID' });
     }
-    const comments = await Comment.find({ post: req.params.postId })
+    const comments = await Comment.find({
+      post: req.params.postId,
+      ...publicVisibilityFilter(req.user.id)
+    })
       .populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats')
       .sort({ createdAt: 1 });
 
@@ -481,87 +664,128 @@ exports.createComment = async (req, res) => {
       }
     }
 
-    const comment = await Comment.create({
+    const modResult = analyzeText(cleanContent);
+    if (modResult.action === 'hold' && isHoldCooldownActive(req.user.id)) {
+      fireCommunityAdminAlert({
+        subject: 'Repeat Community Profanity Cooldown',
+        authorHandle: req.user.username || req.user.name,
+        targetType: 'comment',
+        severity: modResult.severity,
+        content: cleanContent,
+        alertKey: `community-escalated:${req.user.id}`,
+        extraLine: `Recent held items (10m): ${getRecentHoldCount(req.user.id)} (cooldown active)`
+      });
+      return res.status(429).json({
+        success: false,
+        code: 'MODERATION_COOLDOWN',
+        error: 'Multiple items are awaiting review. Please try again later.'
+      });
+    }
+    if (modResult.action === 'hold') {
+      recordHoldEvent(req.user.id);
+    }
+
+    const comment = new Comment({
       post: req.params.postId,
       author: req.user.id,
       content: cleanContent,
       parentId: parentComment ? parentComment._id : null,
     });
+    applyModerationResult(comment, modResult);
+    await comment.save();
 
-    const category = getPostCategory(post);
-
-    // Parse mentions: look for @username patterns in content
-    const mentionRegex = /@([a-zA-Z0-9_.-]+)/g;
-    let match;
-    const mentionedUsernames = [];
-    while ((match = mentionRegex.exec(cleanContent)) !== null) {
-      mentionedUsernames.push(match[1].toLowerCase());
+    if (modResult.action === 'hold' || modResult.action === 'flag') {
+      fireCommunityAdminAlert({
+        subject: modResult.action === 'hold' ? 'Comment Held for Review' : 'Comment Auto-Flagged',
+        authorHandle: req.user.username || req.user.name,
+        targetType: 'comment',
+        severity: modResult.severity,
+        content: cleanContent,
+        alertKey: `community:${req.user.id}`
+      });
     }
 
-    const notifiedUserIds = new Set();
+    // Never broadcast @mention or reply notifications while held in pending_review
+    if (modResult.action !== 'hold') {
+      const category = getPostCategory(post);
 
-    const trimmedSnippet = cleanContent.length > 80
-      ? `${cleanContent.slice(0, 77)}...`
-      : cleanContent;
+      // Parse mentions: look for @username patterns in content
+      const mentionRegex = /@([a-zA-Z0-9_.-]+)/g;
+      let match;
+      const mentionedUsernames = [];
+      while ((match = mentionRegex.exec(cleanContent)) !== null) {
+        mentionedUsernames.push(match[1].toLowerCase());
+      }
 
-    // Notify mentioned users
-    if (mentionedUsernames.length > 0) {
-      const User = require('../models/User');
-      const mentionedUsers = await User.find({ username: { $in: mentionedUsernames } });
-      
-      for (const u of mentionedUsers) {
-        if (u._id.toString() !== req.user.id.toString()) {
+      const notifiedUserIds = new Set();
+
+      const trimmedSnippet = cleanContent.length > 80
+        ? `${cleanContent.slice(0, 77)}...`
+        : cleanContent;
+
+      // Notify mentioned users
+      if (mentionedUsernames.length > 0) {
+        const User = require('../models/User');
+        const mentionedUsers = await User.find({ username: { $in: mentionedUsernames } });
+        
+        for (const u of mentionedUsers) {
+          if (u._id.toString() !== req.user.id.toString()) {
+            await createNotification({
+              recipient: u._id,
+              sender: req.user.id,
+              type: 'mention',
+              title: 'Mentioned in Comment',
+              content: `@${req.user.username || req.user.name} mentioned you in a comment: '${trimmedSnippet}'`,
+              dedupeKey: `mention:${comment._id}`,
+              route: '/community',
+              post: post._id,
+              comment: comment._id
+            });
+            notifiedUserIds.add(u._id.toString());
+          }
+        }
+      }
+
+      // Trigger reply notifications only if the recipient wasn't already notified via mention
+      if (!parentId) {
+        if (post.author.toString() !== req.user.id.toString() && !notifiedUserIds.has(post.author.toString())) {
           await createNotification({
-            recipient: u._id,
+            recipient: post.author,
             sender: req.user.id,
-            type: 'mention',
-            title: 'Mentioned in Comment',
-            content: `@${req.user.username || req.user.name} mentioned you in a comment: '${trimmedSnippet}'`,
-            dedupeKey: `mention:${comment._id}`,
+            type: 'reply',
+            title: 'Reply on Post',
+            content: `${req.user.name} replied to your ${category} post: '${trimmedSnippet}'`,
+            dedupeKey: `reply:${comment._id}`,
             route: '/community',
             post: post._id,
             comment: comment._id
           });
-          notifiedUserIds.add(u._id.toString());
         }
-      }
-    }
-
-    // Trigger reply notifications only if the recipient wasn't already notified via mention
-    if (!parentId) {
-      if (post.author.toString() !== req.user.id.toString() && !notifiedUserIds.has(post.author.toString())) {
-        await createNotification({
-          recipient: post.author,
-          sender: req.user.id,
-          type: 'reply',
-          title: 'Reply on Post',
-          content: `${req.user.name} replied to your ${category} post: '${trimmedSnippet}'`,
-          dedupeKey: `reply:${comment._id}`,
-          route: '/community',
-          post: post._id,
-          comment: comment._id
-        });
-      }
-    } else {
-      // Direct reply to comment (already validated as belonging to this post)
-      if (parentComment && parentComment.author.toString() !== req.user.id.toString() && !notifiedUserIds.has(parentComment.author.toString())) {
-        await createNotification({
-          recipient: parentComment.author,
-          sender: req.user.id,
-          type: 'reply',
-          title: 'Reply to Comment',
-          content: `${req.user.name} replied to your comment: '${trimmedSnippet}'`,
-          dedupeKey: `reply:${comment._id}`,
-          route: '/community',
-          post: post._id,
-          comment: comment._id
-        });
+      } else {
+        // Direct reply to comment (already validated as belonging to this post)
+        if (parentComment && parentComment.author.toString() !== req.user.id.toString() && !notifiedUserIds.has(parentComment.author.toString())) {
+          await createNotification({
+            recipient: parentComment.author,
+            sender: req.user.id,
+            type: 'reply',
+            title: 'Reply to Comment',
+            content: `${req.user.name} replied to your comment: '${trimmedSnippet}'`,
+            dedupeKey: `reply:${comment._id}`,
+            route: '/community',
+            post: post._id,
+            comment: comment._id
+          });
+        }
       }
     }
 
     await comment.populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
-    res.status(201).json({ success: true, data: transformComment(comment, req.user.id) });
+    res.status(201).json({
+      success: true,
+      data: transformComment(comment, req.user.id),
+      ...(modResult.action === 'hold' ? { moderationNotice: MODERATION_NOTICE } : {})
+    });
   } catch (error) {
     res.status(500).json({ success: false, error: getPublicError(error) });
   }
@@ -627,11 +851,49 @@ exports.editComment = async (req, res) => {
       return res.status(401).json({ success: false, error: 'Not authorized to edit this comment.' });
     }
 
-    comment.content = content.trim().slice(0, 1000);
+    const cleanContent = content.trim().slice(0, 1000);
+    const modResult = analyzeText(cleanContent);
+    if (modResult.action === 'hold' && isHoldCooldownActive(req.user.id)) {
+      fireCommunityAdminAlert({
+        subject: 'Repeat Community Profanity Cooldown',
+        authorHandle: req.user.username || req.user.name,
+        targetType: 'comment (edit)',
+        severity: modResult.severity,
+        content: cleanContent,
+        alertKey: `community-escalated:${req.user.id}`,
+        extraLine: `Recent held items (10m): ${getRecentHoldCount(req.user.id)} (cooldown active)`
+      });
+      return res.status(429).json({
+        success: false,
+        code: 'MODERATION_COOLDOWN',
+        error: 'Multiple items are awaiting review. Please try again later.'
+      });
+    }
+    if (modResult.action === 'hold') {
+      recordHoldEvent(req.user.id);
+    }
+
+    comment.content = cleanContent;
+    applyModerationResult(comment, modResult);
     await comment.save();
     await comment.populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
-    res.status(200).json({ success: true, data: transformComment(comment, req.user.id) });
+    if (modResult.action === 'hold' || modResult.action === 'flag') {
+      fireCommunityAdminAlert({
+        subject: modResult.action === 'hold' ? 'Edited Comment Held for Review' : 'Edited Comment Auto-Flagged',
+        authorHandle: req.user.username || req.user.name,
+        targetType: 'comment (edit)',
+        severity: modResult.severity,
+        content: cleanContent,
+        alertKey: `community:${req.user.id}`
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: transformComment(comment, req.user.id),
+      ...(modResult.action === 'hold' ? { moderationNotice: MODERATION_NOTICE } : {})
+    });
   } catch (error) {
     res.status(500).json({ success: false, error: getPublicError(error) });
   }
@@ -768,7 +1030,8 @@ exports.getPBsLeaderboard = async (req, res) => {
 
     const posts = await CommunityPost.find({ 
       isPB: true, 
-      'solveData.isManual': { $ne: true } 
+      'solveData.isManual': { $ne: true },
+      moderationStatus: { $nin: ['pending_review', 'removed'] }
     }).populate('author', 'name username avatar equippedBadges wcaId wcaVerified wcaStats');
 
     const communityMap = new Map();
@@ -1259,6 +1522,118 @@ exports.getWcaRecords = async (req, res) => {
     });
   } catch (error) {
     console.error('getWcaRecords error:', error);
+    return res.status(500).json({ success: false, error: getPublicError(error) });
+  }
+};
+
+// @desc    Report a community post for moderator review
+// @route   POST /api/community/posts/:postId/report
+// @access  Private
+exports.reportPost = async (req, res) => {
+  try {
+    const { postId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(postId)) {
+      return res.status(400).json({ success: false, error: 'Invalid post ID.' });
+    }
+
+    const post = await CommunityPost.findById(postId).populate('author', 'username name');
+    if (!post || post.moderationStatus === 'removed') {
+      return res.status(404).json({ success: false, error: 'Post not found.' });
+    }
+    if (String(post.author?._id || post.author) === String(req.user.id)) {
+      return res.status(400).json({ success: false, error: 'You cannot report your own post.' });
+    }
+    if ((post.reports || []).some((r) => String(r.reporter) === String(req.user.id))) {
+      return res.status(409).json({ success: false, error: 'You have already reported this post.' });
+    }
+
+    const rawCategory = String(req.body?.category || 'vulgar').trim().toLowerCase();
+    const category = ALLOWED_REPORT_CATEGORIES.has(rawCategory) ? rawCategory : 'vulgar';
+    const reason = String(req.body?.reason || '').trim().slice(0, 500);
+
+    post.reports.push({
+      reporter: req.user.id,
+      category,
+      reason,
+      createdAt: new Date()
+    });
+    const reasons = new Set(Array.isArray(post.flagReasons) ? post.flagReasons : []);
+    reasons.add('user_report');
+    post.flagReasons = Array.from(reasons);
+    if (!post.moderationStatus || post.moderationStatus === 'clean') {
+      post.moderationStatus = 'flagged';
+    }
+    post.reportStatus = 'open';
+    await post.save();
+
+    fireCommunityAdminAlert({
+      subject: 'Community Post Reported',
+      authorHandle: post.author?.username || post.author?.name || 'cuber',
+      targetType: 'post',
+      severity: post.flagSeverity && post.flagSeverity !== 'none' ? post.flagSeverity : undefined,
+      content: post.content,
+      alertKey: `report:post:${post._id}`,
+      extraLine: `Reported by: @${req.user.username || req.user.name} (${category})${reason ? ` — ${reason}` : ''}`
+    });
+
+    return res.status(200).json({ success: true, message: 'Report submitted for moderator review.' });
+  } catch (error) {
+    return res.status(500).json({ success: false, error: getPublicError(error) });
+  }
+};
+
+// @desc    Report a community comment for moderator review
+// @route   POST /api/community/comments/:commentId/report
+// @access  Private
+exports.reportComment = async (req, res) => {
+  try {
+    const { commentId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(commentId)) {
+      return res.status(400).json({ success: false, error: 'Invalid comment ID.' });
+    }
+
+    const comment = await Comment.findById(commentId).populate('author', 'username name');
+    if (!comment || comment.moderationStatus === 'removed') {
+      return res.status(404).json({ success: false, error: 'Comment not found.' });
+    }
+    if (String(comment.author?._id || comment.author) === String(req.user.id)) {
+      return res.status(400).json({ success: false, error: 'You cannot report your own comment.' });
+    }
+    if ((comment.reports || []).some((r) => String(r.reporter) === String(req.user.id))) {
+      return res.status(409).json({ success: false, error: 'You have already reported this comment.' });
+    }
+
+    const rawCategory = String(req.body?.category || 'vulgar').trim().toLowerCase();
+    const category = ALLOWED_REPORT_CATEGORIES.has(rawCategory) ? rawCategory : 'vulgar';
+    const reason = String(req.body?.reason || '').trim().slice(0, 500);
+
+    comment.reports.push({
+      reporter: req.user.id,
+      category,
+      reason,
+      createdAt: new Date()
+    });
+    const reasons = new Set(Array.isArray(comment.flagReasons) ? comment.flagReasons : []);
+    reasons.add('user_report');
+    comment.flagReasons = Array.from(reasons);
+    if (!comment.moderationStatus || comment.moderationStatus === 'clean') {
+      comment.moderationStatus = 'flagged';
+    }
+    comment.reportStatus = 'open';
+    await comment.save();
+
+    fireCommunityAdminAlert({
+      subject: 'Community Comment Reported',
+      authorHandle: comment.author?.username || comment.author?.name || 'cuber',
+      targetType: 'comment',
+      severity: comment.flagSeverity && comment.flagSeverity !== 'none' ? comment.flagSeverity : undefined,
+      content: comment.content,
+      alertKey: `report:comment:${comment._id}`,
+      extraLine: `Reported by: @${req.user.username || req.user.name} (${category})${reason ? ` — ${reason}` : ''}`
+    });
+
+    return res.status(200).json({ success: true, message: 'Report submitted for moderator review.' });
+  } catch (error) {
     return res.status(500).json({ success: false, error: getPublicError(error) });
   }
 };

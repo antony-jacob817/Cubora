@@ -23,12 +23,16 @@ function checkAndIncrementBrevoQuota() {
   return true;
 }
 
-function shouldSendAdminAlert(matchId) {
+function shouldSendAdminAlert(matchId, alertKey = null) {
   const now = Date.now();
   for (const [k, ts] of adminAlertCooldowns.entries()) {
     if (now - ts >= ADMIN_ALERT_COOLDOWN_MS) adminAlertCooldowns.delete(k);
   }
-  const key = matchId ? `match:${String(matchId)}` : 'global';
+  const key = alertKey
+    ? String(alertKey)
+    : matchId
+      ? `match:${String(matchId)}`
+      : 'global';
   const lastSent = adminAlertCooldowns.get(key);
   if (lastSent && now - lastSent < ADMIN_ALERT_COOLDOWN_MS) {
     return false;
@@ -229,13 +233,13 @@ async function sendPasswordResetOtpEmail({ to, otp, name }) {
   throw new Error('No email delivery transport (Brevo or SMTP) is configured on this server.');
 }
 
-async function sendAdminAlertEmail({ subject, summaryLines = [], matchId = null }) {
+async function sendAdminAlertEmail({ subject, summaryLines = [], matchId = null, alertKey = null }) {
   const { getAdminAlertRecipient } = require('../utils/adminConfig');
   const to = getAdminAlertRecipient();
   if (!to) {
     return { delivered: false, mode: 'skipped_no_recipient' };
   }
-  if (!shouldSendAdminAlert(matchId)) {
+  if (!shouldSendAdminAlert(matchId, alertKey)) {
     return { delivered: false, mode: 'skipped_cooldown' };
   }
 

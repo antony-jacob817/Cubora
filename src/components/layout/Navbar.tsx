@@ -36,6 +36,7 @@ const getNotificationIcon = (type: string) => {
     case 'mention': return AtSign;
     case 'streak_warning': return Flame;
     case 'security': return ShieldCheck;
+    case 'moderation': return Shield;
     default: return Bell;
   }
 };
@@ -51,6 +52,7 @@ const getNotificationIconColor = (type: string) => {
     case 'mention': return 'bg-blue-500/12 text-blue-600 dark:text-blue-400 border-blue-500/25';
     case 'streak_warning': return 'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/25';
     case 'security': return 'bg-slate-500/12 text-slate-600 dark:text-slate-300 border-slate-400/25';
+    case 'moderation': return 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25';
     default: return 'bg-slate-500/12 text-slate-600 dark:text-gray-300 border-slate-400/25';
   }
 };

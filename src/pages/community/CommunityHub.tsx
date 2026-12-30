@@ -8,7 +8,7 @@ import {
     Flame, Star, Globe, CheckCircle2, Lock, AlertCircle,
     Clock, Award, Loader2, Target, Timer, X, Check,
     Trash2, Brain, ChevronDown, ChevronUp,
-    ChevronLeft, ChevronRight, Play, Pause, RotateCcw
+    ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Flag
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -124,6 +124,7 @@ interface CommunityPost {
     author: { _id: string; name: string; handle: string; avatar: string; username?: string; equippedBadges?: (string | null)[]; wcaId?: string | null; wcaVerified?: boolean; wcaStats?: { threeByThreeSingleMs?: number | null; threeByThreeAvgMs?: number | null } | null };
     solveData?: { time?: string; method?: string; scramble?: string; alg?: string; algType?: string; phaseSplits?: Record<string, number>; verificationStatus?: 'unverified' | 'verified_phase' | 'verified_session' | 'flagged'; isManual?: boolean };
     isPB?: boolean;
+    moderationStatus?: 'clean' | 'flagged' | 'pending_review' | 'removed';
     likes: number;
     isLikedByMe: boolean;
     timeAgo: string;
@@ -136,6 +137,7 @@ interface CommentData {
     author: { _id: string; name: string; handle: string; avatar: string; username?: string; equippedBadges?: (string | null)[]; wcaId?: string | null; wcaVerified?: boolean; wcaStats?: { threeByThreeSingleMs?: number | null; threeByThreeAvgMs?: number | null } | null };
     content: string;
     parentId: string | null;
+    moderationStatus?: 'clean' | 'flagged' | 'pending_review' | 'removed';
     likes: number;
     isLikedByMe: boolean;
     timeAgo: string;
@@ -450,6 +452,60 @@ export default function CommunityHub() {
     // Custom modal confirm states (replaces native browser dialogs)
     const [confirmDeletePost, setConfirmDeletePost] = useState<CommunityPost | null>(null);
     const [confirmDeleteComment, setConfirmDeleteComment] = useState<CommentData | null>(null);
+
+    // Moderation notice & user report modal states
+    const [moderationFeedback, setModerationFeedback] = useState<{ type: 'info' | 'success' | 'error'; text: string } | null>(null);
+    const [reportTarget, setReportTarget] = useState<{ targetType: 'post' | 'comment'; id: string; snippet: string } | null>(null);
+    const [reportCategory, setReportCategory] = useState<'vulgar' | 'harassment' | 'spam' | 'other'>('vulgar');
+    const [reportReason, setReportReason] = useState('');
+    const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+    const [reportError, setReportError] = useState<string | null>(null);
+
+    const showModerationFeedback = (type: 'info' | 'success' | 'error', text: string) => {
+        setModerationFeedback({ type, text });
+        window.setTimeout(() => {
+            setModerationFeedback(curr => (curr?.text === text ? null : curr));
+        }, type === 'success' ? 4000 : 6500);
+    };
+
+    const openReportModal = (targetType: 'post' | 'comment', id: string, content: string) => {
+        setReportCategory('vulgar');
+        setReportReason('');
+        setReportError(null);
+        setReportTarget({ targetType, id, snippet: content.trim().slice(0, 140) });
+    };
+
+    const handleSubmitReport = async () => {
+        if (!reportTarget || isSubmittingReport) return;
+        setIsSubmittingReport(true);
+        setReportError(null);
+        try {
+            const endpoint =
+                reportTarget.targetType === 'post'
+                    ? `${API_BASE_URL}/community/posts/${reportTarget.id}/report`
+                    : `${API_BASE_URL}/community/comments/${reportTarget.id}/report`;
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+                body: JSON.stringify({
+                    category: reportCategory,
+                    reason: reportReason.trim().slice(0, 500)
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                setReportError(data.error || 'Failed to submit report.');
+                return;
+            }
+            setReportTarget(null);
+            setReportReason('');
+            showModerationFeedback('success', 'Report submitted for moderator review.');
+        } catch {
+            setReportError('Network error while submitting report.');
+        } finally {
+            setIsSubmittingReport(false);
+        }
+    };
 
     // Mentions auto-suggest state
     const [mentionSuggestions, setMentionSuggestions] = useState<any[]>([]);
@@ -1005,6 +1061,10 @@ export default function CommunityHub() {
                 }),
             });
             const data = await res.json();
+            if (res.status === 429 && data.error) {
+                showModerationFeedback('error', data.error);
+                return;
+            }
             if (data.success) {
                 setPosts(prev => [data.data, ...prev]);
                 setNewPostContent('');
@@ -1012,7 +1072,9 @@ export default function CommunityHub() {
                 setAttachedAlg(null);
                 setIsPBChecked(false);
                 if (textareaRef.current) textareaRef.current.style.height = 'auto';
-                if (isPBChecked) {
+                if (data.moderationNotice) {
+                    showModerationFeedback('info', data.moderationNotice);
+                } else if (isPBChecked) {
                     fetchCommunityPBs();
                 }
             }
@@ -1117,6 +1179,10 @@ export default function CommunityHub() {
                 })
             });
             const data = await res.json();
+            if (res.status === 429 && data.error) {
+                showModerationFeedback('error', data.error);
+                return;
+            }
             if (data.success) {
                 setCommentsByPost(prev => ({
                     ...prev,
@@ -1125,6 +1191,9 @@ export default function CommunityHub() {
                 setNewCommentContent(prev => ({ ...prev, [postId]: '' }));
                 setReplyingToComment(prev => ({ ...prev, [postId]: null }));
                 setPosts(prev => prev.map(p => p._id === postId ? { ...p, commentCount: p.commentCount + 1 } : p));
+                if (data.moderationNotice) {
+                    showModerationFeedback('info', data.moderationNotice);
+                }
             }
         } catch (err) {
             console.error('Failed to create comment:', err);
@@ -1165,10 +1234,21 @@ export default function CommunityHub() {
                 body: JSON.stringify({ content: newContent.trim() })
             });
             const data = await res.json();
+            if (res.status === 429 && data.error) {
+                showModerationFeedback('error', data.error);
+                return;
+            }
             if (data.success) {
-                setPosts(prev => prev.map(p => p._id === postId ? { ...p, content: data.data.content } : p));
+                setPosts(prev => prev.map(p => p._id === postId ? {
+                    ...p,
+                    content: data.data.content,
+                    moderationStatus: data.data.moderationStatus ?? p.moderationStatus
+                } : p));
                 setEditingPostId(null);
                 setEditingPostContent('');
+                if (data.moderationNotice) {
+                    showModerationFeedback('info', data.moderationNotice);
+                }
             }
         } catch (err) {
             console.error('Failed to edit post:', err);
@@ -1202,13 +1282,24 @@ export default function CommunityHub() {
                 body: JSON.stringify({ content: newContent.trim() })
             });
             const data = await res.json();
+            if (res.status === 429 && data.error) {
+                showModerationFeedback('error', data.error);
+                return;
+            }
             if (data.success) {
                 setCommentsByPost(prev => ({
                     ...prev,
-                    [postId]: (prev[postId] || []).map(c => c._id === commentId ? { ...c, content: data.data.content } : c)
+                    [postId]: (prev[postId] || []).map(c => c._id === commentId ? {
+                        ...c,
+                        content: data.data.content,
+                        moderationStatus: data.data.moderationStatus ?? c.moderationStatus
+                    } : c)
                 }));
                 setEditingCommentId(null);
                 setEditingCommentContent('');
+                if (data.moderationNotice) {
+                    showModerationFeedback('info', data.moderationNotice);
+                }
             }
         } catch (err) {
             console.error('Failed to edit comment:', err);
@@ -1274,6 +1365,37 @@ export default function CommunityHub() {
                     </p>
                 </div>
             </div>
+
+            {moderationFeedback && (
+                <div
+                    role="status"
+                    className={clsx(
+                        'rounded-xl px-4 py-2.5 border text-xs font-medium flex items-center justify-between gap-3',
+                        moderationFeedback.type === 'success'
+                            ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                            : moderationFeedback.type === 'error'
+                                ? 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
+                                : 'bg-slate-100/90 dark:bg-white/[0.06] border-slate-300/60 dark:border-white/15 text-slate-700 dark:text-gray-200'
+                    )}
+                >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                        {moderationFeedback.type === 'success' ? (
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        ) : (
+                            <AlertCircle className="w-4 h-4 shrink-0" />
+                        )}
+                        <span className="leading-snug">{moderationFeedback.text}</span>
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => setModerationFeedback(null)}
+                        className="opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                        aria-label="Dismiss notice"
+                    >
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            )}
 
             <div className="w-full relative">
                 <motion.div
@@ -1545,6 +1667,13 @@ export default function CommunityHub() {
                                                                         Alg
                                                                     </span>
                                                                 )}
+
+                                                                {post.author._id === user?._id && post.moderationStatus === 'pending_review' && (
+                                                                    <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-slate-600 dark:text-gray-300 bg-slate-200/70 dark:bg-white/[0.08] border border-slate-300/60 dark:border-white/15 px-2 py-0.5 rounded-full shrink-0">
+                                                                        <Clock className="w-2.5 h-2.5 shrink-0" />
+                                                                        Pending review — visible only to you
+                                                                    </span>
+                                                                )}
                                                             </div>
 
                                                             {/* Handle & Time block below name + badges */}
@@ -1555,7 +1684,7 @@ export default function CommunityHub() {
                                                     </div>
 
                                                     {/* Post Action Icons */}
-                                                    {post.author._id === user?._id && (
+                                                    {post.author._id === user?._id ? (
                                                         <div className="flex items-center gap-1 shrink-0 ml-1">
                                                             <button
                                                                 onClick={() => {
@@ -1575,6 +1704,16 @@ export default function CommunityHub() {
                                                                 <Trash2 className="w-3.5 h-3.5" />
                                                             </button>
                                                         </div>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openReportModal('post', post._id, post.content)}
+                                                            className="p-1 text-slate-400 hover:text-amber-500 dark:text-gray-500 dark:hover:text-amber-400 transition-colors cursor-pointer shrink-0 ml-1"
+                                                            title="Report Post"
+                                                            aria-label="Report post"
+                                                        >
+                                                            <Flag className="w-3.5 h-3.5" />
+                                                        </button>
                                                     )}
                                                 </div>
 
@@ -1844,12 +1983,18 @@ export default function CommunityHub() {
                                                                                                 <span className="font-bold text-slate-900 dark:text-white text-xs leading-none inline-flex items-center gap-1 flex-wrap">
                                                                                                     <span>{comment.author.name}</span>
                                                                                                     <WcaVerifiedBadge wcaId={comment.author.wcaId} wcaVerified={comment.author.wcaVerified} wcaStats={comment.author.wcaStats} compact />
+                                                                                                    {comment.author._id === user?._id && comment.moderationStatus === 'pending_review' && (
+                                                                                                        <span className="inline-flex items-center gap-1 text-[8px] font-semibold text-slate-600 dark:text-gray-300 bg-slate-200/70 dark:bg-white/[0.08] border border-slate-300/60 dark:border-white/15 px-1.5 py-0.5 rounded-full shrink-0">
+                                                                                                            <Clock className="w-2.5 h-2.5 shrink-0" />
+                                                                                                            Pending review — visible only to you
+                                                                                                        </span>
+                                                                                                    )}
                                                                                                 </span>
                                                                                                 <span className="text-[9px] text-slate-400 dark:text-gray-550 font-mono">@{comment.author.handle.replace('@', '')} • {comment.timeAgo}</span>
                                                                                             </div>
                                                                                             
                                                                                             <div className="flex items-center gap-1.5">
-                                                                                                {comment.author._id === user?._id && (
+                                                                                                {comment.author._id === user?._id ? (
                                                                                                     <div className="flex items-center gap-1 shrink-0">
                                                                                                         <button
                                                                                                             onClick={() => {
@@ -1867,6 +2012,16 @@ export default function CommunityHub() {
                                                                                                             <Trash2 className="w-3 h-3" />
                                                                                                         </button>
                                                                                                     </div>
+                                                                                                ) : (
+                                                                                                    <button
+                                                                                                        type="button"
+                                                                                                        onClick={() => openReportModal('comment', comment._id, comment.content)}
+                                                                                                        className="text-slate-400 hover:text-amber-500 transition-colors cursor-pointer shrink-0"
+                                                                                                        title="Report Comment"
+                                                                                                        aria-label="Report comment"
+                                                                                                    >
+                                                                                                        <Flag className="w-3 h-3" />
+                                                                                                    </button>
                                                                                                 )}
                                                                                             </div>
                                                                                         </div>
@@ -2834,6 +2989,123 @@ export default function CommunityHub() {
                             className="rounded-xl px-4 py-2 text-xs font-bold bg-red-500 text-white hover:bg-red-600"
                         >
                             Delete
+                        </Button>
+                    </div>
+                </Modal>,
+                document.body
+            )}
+
+            {/* Report Post / Comment Modal */}
+            {reportTarget && createPortal(
+                <Modal
+                    isOpen={!!reportTarget}
+                    onClose={() => { if (!isSubmittingReport) setReportTarget(null); }}
+                    className="w-[92vw] max-w-md p-5 sm:p-6 flex flex-col gap-4 relative text-left"
+                >
+                    <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center shrink-0">
+                                <Flag className="w-4 h-4 text-amber-500" />
+                            </div>
+                            <div className="min-w-0">
+                                <h3 className="font-display font-bold text-base text-slate-900 dark:text-white leading-tight">
+                                    Report {reportTarget.targetType === 'post' ? 'Post' : 'Comment'}
+                                </h3>
+                                <p className="text-[11px] text-slate-500 dark:text-gray-400">
+                                    Flagged items are reviewed by Cubora moderators.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => { if (!isSubmittingReport) setReportTarget(null); }}
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer shrink-0"
+                            aria-label="Close report dialog"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
+
+                    {reportTarget.snippet && (
+                        <div className="rounded-xl p-3 bg-slate-100/70 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/10 text-xs text-slate-600 dark:text-gray-300 line-clamp-3 break-words">
+                            {reportTarget.snippet}
+                        </div>
+                    )}
+
+                    <div className="space-y-2">
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400 block">
+                            Reason Category
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {([
+                                { id: 'vulgar', label: 'Vulgar language' },
+                                { id: 'harassment', label: 'Harassment' },
+                                { id: 'spam', label: 'Spam' },
+                                { id: 'other', label: 'Other' }
+                            ] as const).map((cat) => (
+                                <button
+                                    key={cat.id}
+                                    type="button"
+                                    onClick={() => setReportCategory(cat.id)}
+                                    className={clsx(
+                                        'px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer text-left',
+                                        reportCategory === cat.id
+                                            ? 'bg-primary text-white border-primary'
+                                            : 'bg-slate-100/80 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/10 text-slate-700 dark:text-gray-300 hover:border-slate-300 dark:hover:border-white/20'
+                                    )}
+                                >
+                                    {cat.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                                Additional Details (optional)
+                            </label>
+                            <span className="text-[10px] font-mono text-slate-400">
+                                {reportReason.length}/500
+                            </span>
+                        </div>
+                        <textarea
+                            value={reportReason}
+                            onChange={(e) => setReportReason(e.target.value.slice(0, 500))}
+                            maxLength={500}
+                            rows={3}
+                            placeholder="Share any context to help moderators review..."
+                            className="w-full rounded-xl px-3 py-2.5 text-xs bg-slate-50 dark:bg-black/35 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white outline-none focus:border-primary resize-none"
+                        />
+                    </div>
+
+                    {reportError && (
+                        <p className="text-xs text-rose-600 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl px-3 py-2">
+                            {reportError}
+                        </p>
+                    )}
+
+                    <div className="flex justify-end gap-2.5 pt-1">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={isSubmittingReport}
+                            onClick={() => setReportTarget(null)}
+                            className="!w-auto h-9 px-4 rounded-xl text-xs font-semibold"
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={isSubmittingReport}
+                            onClick={handleSubmitReport}
+                            className="!w-auto h-9 px-4 rounded-xl text-xs font-bold bg-amber-500/15 border-amber-500/35 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 gap-1.5"
+                        >
+                            {isSubmittingReport && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                            <span>Submit Report</span>
                         </Button>
                     </div>
                 </Modal>,
