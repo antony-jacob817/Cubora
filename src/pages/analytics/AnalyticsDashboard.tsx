@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { 
   Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  BarChart, Bar, Cell, CartesianGrid, ComposedChart,
+  BarChart, Bar, Cell, CartesianGrid, ComposedChart, Rectangle,
   Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis
 } from 'recharts';
 import { PageTransition } from '@/components/animations/PageTransition';
@@ -16,6 +16,8 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import { useDeviceProfile } from '@/hooks/useDeviceProfile';
+import { useAnchoredChartTooltip, AnchoredChartTooltip } from '@/components/charts/AnchoredChartTooltip';
 import { useLearningProgress } from '@/hooks/useLearningProgress';
 import { analyzeCubingProfile, calcConsistencyGrade, formatSec } from '@/services/coachingEngine';
 import { useNavigate } from 'react-router-dom';
@@ -25,14 +27,14 @@ import { motion } from 'framer-motion';
 const CustomTooltip = ({ active, payload, label, activeColor }: any) => {
   if (active && payload && payload.length) {
     return (
-      <div className="px-3 py-2.5 rounded-xl backdrop-blur-xl bg-white/80 dark:bg-[#141519]/80 border border-primary/30 shadow-[0_8px_20px_rgba(0,0,0,0.15)] relative overflow-hidden flex flex-col outline-none z-50">
+      <div className="w-[196px] px-3 py-2.5 rounded-xl bg-white/95 dark:bg-[#141519]/95 border border-primary/30 shadow-[0_10px_28px_rgba(0,0,0,0.3)] relative overflow-hidden flex flex-col outline-none z-50">
         <div className={`absolute left-0 top-0 bottom-0 w-1 shadow-[0_0_10px_currentColor] text-primary ${!activeColor || activeColor === 'var(--color-primary)' ? 'bg-primary' : ''}`} style={activeColor && activeColor !== 'var(--color-primary)' ? { backgroundColor: activeColor } : {}} />
-          <div className="flex justify-between items-center mb-1.5 border-b border-slate-200/50 dark:border-white/5 pb-1 gap-4">
-            <span className="text-[9px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest pl-1.5">
+          <div className="flex justify-between items-center mb-1.5 border-b border-slate-200/50 dark:border-white/5 pb-1 gap-2">
+            <span className="text-[9px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest pl-1.5 truncate">
                 {label}
             </span>
             {payload[0]?.payload?.method && (
-                <span className="text-[9px] font-mono font-bold text-slate-400 dark:text-gray-500 bg-slate-100 dark:bg-white/[0.05] px-1.5 py-0.5 rounded uppercase leading-none">
+                <span className="text-[9px] font-mono font-bold text-slate-400 dark:text-gray-500 bg-slate-100 dark:bg-white/[0.05] px-1.5 py-0.5 rounded uppercase leading-none shrink-0">
                     {payload[0].payload.method}
                 </span>
             )}
@@ -48,16 +50,16 @@ const CustomTooltip = ({ active, payload, label, activeColor }: any) => {
           const isAccent = entry.name === 'Target Time' || (entry.name === 'Solve Time' && (!activeColor || activeColor === 'var(--color-primary)'));
             
           return (
-            <div key={index} className="flex items-center gap-2 mb-1.5 pl-1.5">
+            <div key={index} className="flex items-center gap-2 mb-1.5 last:mb-0 pl-1.5 min-w-0">
                 <div 
-                    className={`w-1.5 h-1.5 rounded-full shadow-sm ${isAccent ? 'bg-primary text-primary' : ''}`} 
+                    className={`w-1.5 h-1.5 rounded-full shadow-sm shrink-0 ${isAccent ? 'bg-primary text-primary' : ''}`} 
                     style={isAccent ? { boxShadow: '0 0 6px currentColor' } : { backgroundColor: color, boxShadow: `0 0 6px ${color}` }} 
                 />
-                <span className="text-slate-900 dark:text-white font-mono font-bold text-xs sm:text-sm leading-none">
+                <span className="text-slate-900 dark:text-white font-mono font-bold text-xs sm:text-sm leading-none whitespace-nowrap shrink-0">
                     {typeof entry.value === 'number' ? entry.value : entry.value}
                     {entry.name.includes('Efficiency') ? '%' : 's'}
                 </span>
-                <span className="text-slate-500 dark:text-gray-500 text-[10px] font-bold uppercase tracking-wider leading-none ml-1">{entry.name}</span>
+                <span className="text-slate-500 dark:text-gray-500 text-[10px] font-bold uppercase tracking-wider leading-none truncate">{entry.name}</span>
             </div>
           )
         })}
@@ -70,39 +72,39 @@ const CustomTooltip = ({ active, payload, label, activeColor }: any) => {
 const CustomRadarTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     return (
-      <div className="px-3 py-2.5 rounded-xl backdrop-blur-xl bg-white/80 dark:bg-[#141519]/80 border border-primary/30 shadow-[0_8px_20px_rgba(0,0,0,0.15)] relative overflow-hidden flex flex-col outline-none z-50">
+      <div className="w-[196px] px-3 py-2.5 rounded-xl bg-white/95 dark:bg-[#141519]/95 border border-primary/30 shadow-[0_10px_28px_rgba(0,0,0,0.3)] relative overflow-hidden flex flex-col outline-none z-50">
         <div className="absolute left-0 top-0 bottom-0 w-1 shadow-[0_0_10px_currentColor] text-primary bg-primary" />
-        <div className="flex justify-between items-center mb-1.5 border-b border-slate-200/50 dark:border-white/5 pb-1 gap-4">
-            <span className="text-[9px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest pl-1.5">
+        <div className="flex justify-between items-center mb-1.5 border-b border-slate-200/50 dark:border-white/5 pb-1 gap-2">
+            <span className="text-[9px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest pl-1.5 truncate">
                 {label}
             </span>
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 min-w-0">
             {payload.map((entry: any, index: number) => {
               const mName = entry.dataKey;
               if (mName === 'Target') {
                 return (
-                  <div key={index} className="flex items-center justify-between gap-6 mb-1 pl-1.5">
-                    <div className="flex items-center gap-2">
-                       <div className="w-1.5 h-1.5 rounded-full shadow-sm bg-primary text-primary" style={{ boxShadow: '0 0 6px currentColor' }} />
-                       <span className="text-[10px] font-bold text-slate-500 uppercase leading-none">Target Ideal</span>
+                  <div key={index} className="flex items-center justify-between gap-2 pl-1.5 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                       <div className="w-1.5 h-1.5 rounded-full shadow-sm bg-primary text-primary shrink-0" style={{ boxShadow: '0 0 6px currentColor' }} />
+                       <span className="text-[10px] font-bold text-slate-500 uppercase leading-none truncate">Target Ideal</span>
                     </div>
-                    <span className="text-xs font-bold text-slate-900 dark:text-white leading-none">100%</span>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white leading-none shrink-0">100%</span>
                   </div>
                 );
               }
               const specificPhase = entry.payload[`${mName}Name`] || label;
               const realTime = entry.payload[`${mName}Time`];
               return (
-                <div key={index} className="flex items-center justify-between gap-6 pl-1.5">
-                    <div className="flex items-center gap-2">
+                <div key={index} className="flex items-center justify-between gap-2 pl-1.5 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
                         <div className="w-1.5 h-1.5 rounded-full shadow-sm shrink-0" style={{ backgroundColor: entry.color, boxShadow: `0 0 6px ${entry.color}` }} />
-                        <div className="flex flex-col">
-                            <span className="text-[10px] font-bold text-slate-700 dark:text-gray-300 uppercase leading-none">{mName}</span>
-                            <span className="text-[9px] text-slate-400 dark:text-gray-500 font-medium leading-none mt-0.5">{specificPhase}</span>
+                        <div className="flex flex-col min-w-0">
+                            <span className="text-[10px] font-bold text-slate-700 dark:text-gray-300 uppercase leading-none truncate">{mName}</span>
+                            <span className="text-[9px] text-slate-400 dark:text-gray-500 font-medium leading-none mt-0.5 truncate">{specificPhase}</span>
                         </div>
                     </div>
-                    <div className="flex flex-col items-end">
+                    <div className="flex flex-col items-end shrink-0">
                         <span className="text-xs font-bold text-slate-900 dark:text-white leading-none">{entry.value}%</span>
                         {realTime && <span className="text-[9px] text-slate-400 font-mono mt-0.5">{realTime}s</span>}
                     </div>
@@ -134,6 +136,7 @@ interface SolveRecord {
 export default function AnalyticsDashboard() {
   const { getAuthHeaders } = useAuth();
   const { isDarkMode } = useTheme();
+  const { isTouchPrimary } = useDeviceProfile();
   const { completedLessons } = useLearningProgress();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
@@ -153,11 +156,31 @@ export default function AnalyticsDashboard() {
   const phaseMethodDropdownRef = useRef<HTMLDivElement>(null);
 
   const chartScrollRef = useRef<HTMLDivElement>(null);
+  const timelineOuterRef = useRef<HTMLDivElement>(null);
+  const phaseOuterRef = useRef<HTMLDivElement>(null);
+  const radarOuterRef = useRef<HTMLDivElement>(null);
   const [isDraggingChart, setIsDraggingChart] = useState(false);
+  const chartDraggingRef = useRef(false);
+  const chartPointerDownRef = useRef(false);
+  const chartLastScrollLeftRef = useRef(0);
   const [chartStartX, setChartStartX] = useState(0);
   const [chartScrollLeftValue, setChartScrollLeftValue] = useState(0);
   const [isChartScrolling, setIsChartScrolling] = useState(false);
   const chartScrollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const timelineTooltip = useAnchoredChartTooltip({
+    containerRef: timelineOuterRef,
+    isTouchPrimary,
+    isDraggingRef: chartDraggingRef
+  });
+  const phaseTooltip = useAnchoredChartTooltip({
+    containerRef: phaseOuterRef,
+    isTouchPrimary
+  });
+  const radarTooltip = useAnchoredChartTooltip({
+    containerRef: radarOuterRef,
+    isTouchPrimary
+  });
 
   const [isMobile, setIsMobile] = useState(false);
   const [hiddenMethods, setHiddenMethods] = useState<string[]>([]);
@@ -184,23 +207,42 @@ export default function AnalyticsDashboard() {
   }, []);
 
   const handleChartScroll = () => {
+    const currentLeft = chartScrollRef.current?.scrollLeft ?? 0;
+    if (Math.abs(currentLeft - chartLastScrollLeftRef.current) <= 1) return;
+    chartLastScrollLeftRef.current = currentLeft;
+    timelineTooltip.clear();
     setIsChartScrolling(true);
     if (chartScrollTimeout.current) clearTimeout(chartScrollTimeout.current);
     chartScrollTimeout.current = setTimeout(() => setIsChartScrolling(false), 150);
   };
   const handleChartMouseDown = (e: any) => {
-    if (!chartScrollRef.current) return;
-    setIsDraggingChart(true);
+    if (!chartScrollRef.current || e.button !== 0 || isTouchPrimary) return;
+    chartPointerDownRef.current = true;
     setChartStartX(e.pageX - chartScrollRef.current.offsetLeft);
     setChartScrollLeftValue(chartScrollRef.current.scrollLeft);
   };
-  const handleChartMouseLeave = () => setIsDraggingChart(false);
-  const handleChartMouseUp = () => setIsDraggingChart(false);
+  const handleChartMouseLeave = () => {
+    chartPointerDownRef.current = false;
+    chartDraggingRef.current = false;
+    setIsDraggingChart(false);
+  };
+  const handleChartMouseUp = () => {
+    chartPointerDownRef.current = false;
+    chartDraggingRef.current = false;
+    setIsDraggingChart(false);
+  };
   const handleChartMouseMove = (e: any) => {
-    if (!isDraggingChart || !chartScrollRef.current) return;
-    e.preventDefault(); 
+    if (!chartPointerDownRef.current || !chartScrollRef.current) return;
     const x = e.pageX - chartScrollRef.current.offsetLeft;
-    const walk = (x - chartStartX) * 1.5; 
+    const delta = x - chartStartX;
+    if (!chartDraggingRef.current && Math.abs(delta) <= 6) return;
+    if (!chartDraggingRef.current) {
+      chartDraggingRef.current = true;
+      setIsDraggingChart(true);
+      timelineTooltip.clear();
+    }
+    e.preventDefault();
+    const walk = delta * 1.5;
     chartScrollRef.current.scrollLeft = chartScrollLeftValue - walk;
   };
 
@@ -351,13 +393,16 @@ export default function AnalyticsDashboard() {
   }, [performanceDataFull, timeframe]);
 
   useEffect(() => {
+    timelineTooltip.clear();
+    phaseTooltip.clear();
+    radarTooltip.clear();
     if (!isLoading && performanceData.length > 0 && chartScrollRef.current && activeTab === 'trajectory') {
       const timerId = setTimeout(() => {
         if (chartScrollRef.current) chartScrollRef.current.scrollLeft = chartScrollRef.current.scrollWidth;
       }, 100);
       return () => clearTimeout(timerId);
     }
-  }, [performanceData, isLoading, activeTab]);
+  }, [performanceData, isLoading, activeTab, phaseMethod]);
 
   const pbSec = useMemo(() => timesChronological.length === 0 ? null : parseFloat((Math.min(...timesChronological) / 1000).toFixed(3)), [timesChronological]);
   const pbPoint = useMemo(() => pbSec ? performanceData.find(d => d.time === pbSec) : null, [performanceData, pbSec]);
@@ -774,7 +819,7 @@ export default function AnalyticsDashboard() {
               </div>
 
               {/* MAIN GRAPH AREA */}
-              <div className="glass-panel p-4 sm:p-6 w-full overflow-hidden flex flex-col">
+              <div className="glass-panel p-4 sm:p-6 w-full overflow-visible flex flex-col">
                 <div className="flex flex-row items-center justify-between gap-2 mb-2.5 sm:mb-3 w-full shrink-0">
                     <h3 className="font-display font-bold text-sm xs:text-base sm:text-xl text-slate-900 dark:text-white shrink-0">Session Timeline</h3>
                     <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -816,7 +861,7 @@ export default function AnalyticsDashboard() {
                                     isTimeDropdownOpen ? "border-primary ring-1 ring-primary" : "border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20"
                                 }`}
                             >
-                                <span className="whitespace-nowrap">{timeframe === 'ALL' ? 'All Time' : timeframe}</span>
+                                <span className="whitespace-nowrap">{timeframe === 'ALL' ? 'All' : timeframe}</span>
                                 <ChevronDown className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform duration-200 ${isTimeDropdownOpen ? "rotate-180" : ""}`} />
                             </button>
                             <div className={`glass-panel absolute top-full mt-2 right-0 w-[120px] sm:w-[150px] bg-white dark:bg-[#1C1E22] border border-slate-200 dark:border-white/10 rounded-xl sm:rounded-2xl shadow-xl overflow-hidden z-50 transition-all duration-200 origin-top-right ${
@@ -830,7 +875,7 @@ export default function AnalyticsDashboard() {
                                             timeframe === option ? "bg-primary/10 text-primary dark:text-blue-400" : "text-slate-700 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-white/5"
                                         }`}
                                     >
-                                        {option === 'ALL' ? 'All Time' : option}
+                                        {option === 'ALL' ? 'All' : option}
                                     </button>
                                 ))}
                             </div>
@@ -863,7 +908,12 @@ export default function AnalyticsDashboard() {
                     </span>
                 </div>
 
-                <div className="relative w-full h-[260px] sm:h-[360px] md:h-[400px] flex flex-col overflow-hidden">
+                <div
+                  ref={timelineOuterRef}
+                  onPointerDown={timelineTooltip.handleContainerPointerDown}
+                  onPointerMove={timelineTooltip.handleContainerPointerMove}
+                  className="relative w-full h-[260px] sm:h-[360px] md:h-[400px] flex flex-col overflow-visible"
+                >
                   <div className="absolute left-0 top-0 bottom-0 w-[44px] z-10 pointer-events-none bg-slate-50/30 dark:bg-[#181A1D]/30 backdrop-blur-sm border-r border-slate-200/10 dark:border-white/5 pr-1 pb-2 flex flex-col justify-between">
                     <ResponsiveContainer width="100%" height="100%">
                       <ComposedChart data={performanceData} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
@@ -887,10 +937,17 @@ export default function AnalyticsDashboard() {
                           "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
                           isDraggingChart ? "cursor-grabbing" : "cursor-grab"
                       )}
+                      style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'pan-x pan-y' }}
                     >
                       <div style={{ minWidth: '100%', width: `${performanceData.length * (isMobile ? 45 : 65)}px`, height: '100%' }} className={clsx("transition-opacity", (isChartScrolling || isDraggingChart) && "pointer-events-none opacity-90")}>
                         <ResponsiveContainer width="100%" height="100%" minWidth={0} style={{ outline: 'none' }}>
-                          <ComposedChart style={{ outline: 'none' }} data={performanceData} margin={{ top: 10, right: 15, left: 12, bottom: 0 }}>
+                          <ComposedChart
+                            style={{ outline: 'none' }}
+                            data={performanceData}
+                            margin={{ top: 10, right: 15, left: 12, bottom: 0 }}
+                            onMouseMove={(state: any) => timelineTooltip.handleChartMouseMove(state?.activeTooltipIndex)}
+                            onMouseLeave={timelineTooltip.handleChartMouseLeave}
+                          >
                           <defs>
                             <linearGradient id="colorTimeAnalytics" x1="0" y1="0" x2="0" y2="1">
                               <stop offset="5%" stopColor="currentColor" stopOpacity={0.4}/>
@@ -900,7 +957,7 @@ export default function AnalyticsDashboard() {
                           <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#1f2937' : '#e2e8f0'} vertical={false} />
                           <XAxis dataKey="date" stroke={isDarkMode ? '#4B5563' : '#94A3B8'} tick={{ fill: isDarkMode ? '#9CA3AF' : '#64748B', fontSize: 10, fontFamily: 'monospace' }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={20} />
                           <YAxis stroke="transparent" tick={false} axisLine={false} tickLine={false} width={0} domain={[0, 'auto']} />
-                          <Tooltip cursor={false} content={<CustomTooltip activeColor={'currentColor'} />} />
+                          <Tooltip cursor={false} isAnimationActive={false} content={() => null} wrapperStyle={{ display: 'none' }} />
                           
                           <Area 
                             type="monotone" 
@@ -910,61 +967,133 @@ export default function AnalyticsDashboard() {
                             strokeWidth={2} 
                             fillOpacity={1} 
                             fill="url(#colorTimeAnalytics)"
-                            isAnimationActive={false} 
+                            isAnimationActive={false}
+                            activeDot={false}
                             dot={(dotProps: any) => {
-                              if (dotProps.cx == null || dotProps.cy == null || isNaN(dotProps.cx) || isNaN(dotProps.cy)) return null;
-                              const isPB = pbPoint && dotProps.payload && dotProps.payload.date === pbPoint.date && dotProps.payload.time === pbPoint.time;
-                              if (isPB) {
-                                return (
+                              if (dotProps.cx == null || dotProps.cy == null || isNaN(dotProps.cx) || isNaN(dotProps.cy)) {
+                                return <g key={`empty-dot-${dotProps.index}`} />;
+                              }
+                              const isPB = Boolean(pbPoint && dotProps.payload && dotProps.payload.date === pbPoint.date && dotProps.payload.time === pbPoint.time);
+                              const baseR = isPB ? 6 : 4;
+                              const activeR = isPB ? 8 : 6;
+                              return (
+                                <g
+                                  key={`time-dot-${dotProps.index}`}
+                                  data-chart-dot-hit="true"
+                                  data-chart-dot-index={dotProps.index}
+                                  data-chart-primary="true"
+                                  className="cursor-pointer"
+                                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                                  onPointerDown={timelineTooltip.handleDotPointerDown}
+                                  onPointerUp={(e) => timelineTooltip.handleDotPointerUp(e, dotProps.index, 'time')}
+                                  onClick={(e) => timelineTooltip.handleDotClick(e, dotProps.index, 'time')}
+                                >
                                   <circle
-                                    key={`pb-dot-${dotProps.index}`}
+                                    data-dot-visual="true"
+                                    data-base-r={baseR}
+                                    data-active-r={activeR}
+                                    data-base-stroke={isPB ? '#fff' : ''}
+                                    data-active-stroke="#fff"
+                                    data-base-sw={isPB ? '2' : '0'}
+                                    data-active-sw="2"
+                                    data-base-filter={isPB ? 'drop-shadow(0px 0px 4px #F97316)' : ''}
+                                    data-active-filter={isPB ? 'drop-shadow(0px 0px 6px #F97316)' : ''}
                                     cx={dotProps.cx}
                                     cy={dotProps.cy}
-                                    r={6}
-                                    fill="#F97316"
-                                    stroke="#fff"
-                                    strokeWidth={2}
-                                    style={{ filter: 'drop-shadow(0px 0px 4px #F97316)', outline: 'none' }}
+                                    r={baseR}
+                                    fill={isPB ? '#F97316' : 'currentColor'}
+                                    stroke={isPB ? '#fff' : undefined}
+                                    strokeWidth={isPB ? 2 : 0}
+                                    style={isPB ? { filter: 'drop-shadow(0px 0px 4px #F97316)', outline: 'none' } : undefined}
                                   />
-                                );
-                              }
-                              return (
-                                <circle
-                                  key={`dot-${dotProps.index}`}
-                                  cx={dotProps.cx}
-                                  cy={dotProps.cy}
-                                  r={4}
-                                  fill="currentColor"
-                                  strokeWidth={0}
-                                />
-                              );
-                            }}
-                            activeDot={(activeProps: any) => {
-                              if (activeProps.cx == null || activeProps.cy == null || isNaN(activeProps.cx) || isNaN(activeProps.cy)) return null;
-                              const isPB = pbPoint && activeProps.payload && activeProps.payload.date === pbPoint.date && activeProps.payload.time === pbPoint.time;
-                              return (
-                                <circle
-                                  cx={activeProps.cx}
-                                  cy={activeProps.cy}
-                                  r={isPB ? 8 : 6}
-                                  fill={isPB ? "#F97316" : "currentColor"}
-                                  stroke="#fff"
-                                  strokeWidth={2}
-                                  style={isPB ? { filter: 'drop-shadow(0px 0px 6px #F97316)', outline: 'none' } : undefined}
-                                />
+                                  <circle cx={dotProps.cx} cy={dotProps.cy} r={16} fill="transparent" />
+                                </g>
                               );
                             }}
                           />
-                          <Area type="monotone" dataKey="mo3" name="MO3" stroke="#00E5FF" strokeWidth={2.5} fill="none" isAnimationActive={false} dot={{ r: 3, fill: '#00E5FF', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#00E5FF', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
-                          <Area type="monotone" dataKey="ao5" name="AO5" stroke="#FF6B6B" strokeWidth={2.5} fill="none" isAnimationActive={false} dot={{ r: 3, fill: '#FF6B6B', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#FF6B6B', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
-                          <Area type="monotone" dataKey="ao12" name="AO12" stroke="#DA70D6" strokeWidth={2.5} fill="none" isAnimationActive={false} dot={{ r: 3, fill: '#DA70D6', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#DA70D6', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
-                          <Area type="monotone" dataKey="ao50" name="AO50" stroke="#10B981" strokeWidth={2.5} fill="none" isAnimationActive={false} dot={{ r: 3, fill: '#10B981', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#10B981', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
-                          <Area type="monotone" dataKey="ao100" name="AO100" stroke="#E2E8F0" strokeWidth={2.5} fill="none" isAnimationActive={false} dot={{ r: 3, fill: '#E2E8F0', strokeWidth: 0, fillOpacity: 1 }} activeDot={{ r: 5, fill: '#E2E8F0', stroke: '#fff', strokeWidth: 2, fillOpacity: 1 }} connectNulls={false} />
+                          {([
+                            { key: 'mo3', name: 'MO3', color: '#00E5FF' },
+                            { key: 'ao5', name: 'AO5', color: '#FF6B6B' },
+                            { key: 'ao12', name: 'AO12', color: '#DA70D6' },
+                            { key: 'ao50', name: 'AO50', color: '#10B981' },
+                            { key: 'ao100', name: 'AO100', color: '#E2E8F0' }
+                          ] as const).map((series) => (
+                            <Area
+                              key={series.key}
+                              type="monotone"
+                              dataKey={series.key}
+                              name={series.name}
+                              stroke={series.color}
+                              strokeWidth={2.5}
+                              fill="none"
+                              isAnimationActive={false}
+                              activeDot={false}
+                              connectNulls={false}
+                              dot={(dotProps: any) => {
+                                if (
+                                  dotProps.cx == null ||
+                                  dotProps.cy == null ||
+                                  isNaN(dotProps.cx) ||
+                                  isNaN(dotProps.cy) ||
+                                  dotProps.value === null ||
+                                  dotProps.value === undefined
+                                ) {
+                                  return <g key={`empty-${series.key}-${dotProps.index}`} />;
+                                }
+                                return (
+                                  <g
+                                    key={`${series.key}-dot-${dotProps.index}`}
+                                    data-chart-dot-hit="true"
+                                    data-chart-dot-index={dotProps.index}
+                                    className="cursor-pointer"
+                                    style={{ WebkitTapHighlightColor: 'transparent' }}
+                                    onPointerDown={timelineTooltip.handleDotPointerDown}
+                                    onPointerUp={(e) => timelineTooltip.handleDotPointerUp(e, dotProps.index, series.key)}
+                                    onClick={(e) => timelineTooltip.handleDotClick(e, dotProps.index, series.key)}
+                                  >
+                                    <circle
+                                      data-dot-visual="true"
+                                      data-base-r="3"
+                                      data-active-r="5"
+                                      data-base-stroke=""
+                                      data-active-stroke="#fff"
+                                      data-base-sw="0"
+                                      data-active-sw="2"
+                                      cx={dotProps.cx}
+                                      cy={dotProps.cy}
+                                      r={3}
+                                      fill={series.color}
+                                      fillOpacity={1}
+                                      strokeWidth={0}
+                                    />
+                                    <circle cx={dotProps.cx} cy={dotProps.cy} r={16} fill="transparent" />
+                                  </g>
+                                );
+                              }}
+                            />
+                          ))}
                         </ComposedChart>
                       </ResponsiveContainer>
                     </div>
                   </div>
                   </div>
+                  <AnchoredChartTooltip
+                    channel={timelineTooltip.channel}
+                    getTooltipKey={(a) => `timeline-${chartSession}-${a.index}`}
+                    renderContent={(a) => {
+                      const activePoint = performanceData[a.index];
+                      if (!activePoint) return null;
+                      const payload = [
+                        { name: 'Solve Time', value: activePoint.time, color: 'currentColor', payload: activePoint },
+                        ...(activePoint.mo3 != null ? [{ name: 'MO3', value: activePoint.mo3, color: '#00E5FF', payload: activePoint }] : []),
+                        ...(activePoint.ao5 != null ? [{ name: 'AO5', value: activePoint.ao5, color: '#FF6B6B', payload: activePoint }] : []),
+                        ...(activePoint.ao12 != null ? [{ name: 'AO12', value: activePoint.ao12, color: '#DA70D6', payload: activePoint }] : []),
+                        ...(activePoint.ao50 != null ? [{ name: 'AO50', value: activePoint.ao50, color: '#10B981', payload: activePoint }] : []),
+                        ...(activePoint.ao100 != null ? [{ name: 'AO100', value: activePoint.ao100, color: '#E2E8F0', payload: activePoint }] : [])
+                      ];
+                      return <CustomTooltip active label={activePoint.date} payload={payload} activeColor="var(--primary)" />;
+                    }}
+                  />
                 </div>
               </div>
             </motion.div>
@@ -1052,9 +1181,20 @@ export default function AnalyticsDashboard() {
                           </div>
                       </div>
 
-                      <div className="w-full h-[320px] sm:h-[300px] mt-1 relative min-h-[320px] sm:min-h-[300px]">
+                      <div
+                        ref={phaseOuterRef}
+                        onPointerDown={phaseTooltip.handleContainerPointerDown}
+                        onPointerMove={phaseTooltip.handleContainerPointerMove}
+                        className="w-full h-[320px] sm:h-[300px] mt-1 relative min-h-[320px] sm:min-h-[300px] overflow-visible"
+                      >
                         <ResponsiveContainer width="99%" height="100%">
-                          <BarChart data={phaseSplitsData} layout="vertical" margin={{ top: 10, right: 16, left: 0, bottom: 10 }}>
+                          <BarChart
+                            data={phaseSplitsData}
+                            layout="vertical"
+                            margin={{ top: 10, right: 16, left: 0, bottom: 10 }}
+                            onMouseMove={(state: any) => phaseTooltip.handleChartMouseMove(state?.activeTooltipIndex)}
+                            onMouseLeave={phaseTooltip.handleChartMouseLeave}
+                          >
                             <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#1f2937' : '#e2e8f0'} horizontal={false} />
                             <XAxis type="number" stroke={isDarkMode ? '#4B5563' : '#94A3B8'} tick={{ fill: isDarkMode ? '#9CA3AF' : '#64748B', fontSize: 11, fontFamily: 'monospace' }} axisLine={false} tickLine={false} />
                             <YAxis 
@@ -1092,16 +1232,96 @@ export default function AnalyticsDashboard() {
                                 );
                               }}
                             />
-                            <Tooltip content={<CustomTooltip />} />
+                            <Tooltip cursor={false} isAnimationActive={false} content={() => null} wrapperStyle={{ display: 'none' }} />
                             
-                            <Bar dataKey="time" name="Your Avg Time" fill="currentColor" radius={[0, 4, 4, 0]} isAnimationActive={false} className="text-slate-400 dark:text-slate-500">
+                            <Bar
+                              dataKey="time"
+                              name="Your Avg Time"
+                              fill="currentColor"
+                              radius={[0, 4, 4, 0]}
+                              isAnimationActive={false}
+                              className="text-slate-400 dark:text-slate-500"
+                              shape={(barProps: any) => {
+                                const entry = phaseSplitsData[barProps.index];
+                                const fillColor = entry && entry.time > entry.target ? '#FF6B6B' : '#00A896';
+                                return (
+                                  <g
+                                    data-chart-dot-hit="true"
+                                    data-chart-dot-index={barProps.index}
+                                    data-chart-primary="true"
+                                    className="cursor-pointer"
+                                    style={{ WebkitTapHighlightColor: 'transparent' }}
+                                    onPointerDown={phaseTooltip.handleDotPointerDown}
+                                    onPointerUp={(e) => phaseTooltip.handleDotPointerUp(e, barProps.index, 'time', true)}
+                                    onClick={(e) => phaseTooltip.handleDotClick(e, barProps.index, 'time', true)}
+                                  >
+                                    <Rectangle
+                                      data-bar-visual="true"
+                                      data-base-opacity="0.72"
+                                      x={barProps.x}
+                                      y={barProps.y}
+                                      width={Math.max(0, barProps.width || 0)}
+                                      height={barProps.height || 0}
+                                      radius={[0, 4, 4, 0]}
+                                      fill={fillColor}
+                                      opacity={0.72}
+                                    />
+                                  </g>
+                                );
+                              }}
+                            >
                               {phaseSplitsData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.time > entry.target ? '#FF6B6B' : '#00A896'} opacity={0.7} />
+                                <Cell key={`cell-${index}`} fill={entry.time > entry.target ? '#FF6B6B' : '#00A896'} />
                               ))}
                             </Bar>
-                            <Bar dataKey="target" name="Target Time" fill="currentColor" radius={[0, 4, 4, 0]} isAnimationActive={false} opacity={0.7} className="text-primary" />
+                            <Bar
+                              dataKey="target"
+                              name="Target Time"
+                              fill="currentColor"
+                              radius={[0, 4, 4, 0]}
+                              isAnimationActive={false}
+                              className="text-primary"
+                              shape={(barProps: any) => {
+                                return (
+                                  <g
+                                    data-chart-dot-hit="true"
+                                    data-chart-dot-index={barProps.index}
+                                    className="cursor-pointer"
+                                    style={{ WebkitTapHighlightColor: 'transparent' }}
+                                    onPointerDown={phaseTooltip.handleDotPointerDown}
+                                    onPointerUp={(e) => phaseTooltip.handleDotPointerUp(e, barProps.index, 'target', true)}
+                                    onClick={(e) => phaseTooltip.handleDotClick(e, barProps.index, 'target', true)}
+                                  >
+                                    <Rectangle
+                                      data-bar-visual="true"
+                                      data-base-opacity="0.72"
+                                      x={barProps.x}
+                                      y={barProps.y}
+                                      width={Math.max(0, barProps.width || 0)}
+                                      height={barProps.height || 0}
+                                      radius={[0, 4, 4, 0]}
+                                      fill="var(--primary)"
+                                      opacity={0.72}
+                                    />
+                                  </g>
+                                );
+                              }}
+                            />
                           </BarChart>
                         </ResponsiveContainer>
+                        <AnchoredChartTooltip
+                          channel={phaseTooltip.channel}
+                          getTooltipKey={(a) => `phase-${phaseMethod}-${a.index}`}
+                          renderContent={(a) => {
+                            const activePhase = phaseSplitsData[a.index];
+                            if (!activePhase) return null;
+                            const payload = [
+                              { name: 'Target Time', value: activePhase.target, color: 'var(--primary)', payload: activePhase },
+                              { name: 'Your Avg Time', value: activePhase.time, color: activePhase.time > activePhase.target ? '#EF4444' : '#10B981', payload: activePhase }
+                            ];
+                            return <CustomTooltip active label={activePhase.phase} payload={payload} />;
+                          }}
+                        />
                       </div>
                       <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 mt-2 pt-1 select-none">
                           <div className="flex items-center gap-1.5">
@@ -1480,9 +1700,21 @@ export default function AnalyticsDashboard() {
                          <div className="flex flex-col lg:flex-row gap-6 w-full items-center lg:items-stretch">
                              
                              {/* OVERLAPPING RADAR CHART */}
-                              <div className="w-full lg:flex-1 h-[340px] sm:h-[440px] lg:h-auto lg:min-h-[460px] relative glass-panel rounded-2xl p-2 sm:p-4 flex flex-col justify-center items-center">
+                              <div
+                                ref={radarOuterRef}
+                                onPointerDown={radarTooltip.handleContainerPointerDown}
+                                onPointerMove={radarTooltip.handleContainerPointerMove}
+                                className="w-full lg:flex-1 h-[340px] sm:h-[440px] lg:h-auto lg:min-h-[460px] relative glass-panel rounded-2xl p-2 sm:p-4 flex flex-col justify-center items-center overflow-visible"
+                              >
                                   <ResponsiveContainer width="99%" height="100%">
-                                      <RadarChart cx="50%" cy="50%" outerRadius={isMobile ? "60%" : "70%"} data={methodRadarData}>
+                                      <RadarChart
+                                        cx="50%"
+                                        cy="50%"
+                                        outerRadius={isMobile ? "60%" : "70%"}
+                                        data={methodRadarData}
+                                        onMouseMove={(state: any) => radarTooltip.handleChartMouseMove(state?.activeTooltipIndex)}
+                                        onMouseLeave={radarTooltip.handleChartMouseLeave}
+                                      >
                                          <defs>
                                             <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
                                                 <feGaussianBlur stdDeviation="3" result="blur" />
@@ -1492,7 +1724,7 @@ export default function AnalyticsDashboard() {
                                          <PolarGrid stroke={isDarkMode ? '#374151' : '#e2e8f0'} />
                                          <PolarAngleAxis dataKey="phase" tick={{ fill: isDarkMode ? '#9CA3AF' : '#64748B', fontSize: isMobile ? 9 : 12, fontWeight: 'bold' }} />
                                          <PolarRadiusAxis angle={30} domain={[0, 150]} tick={false} axisLine={false} />
-                                         <Tooltip content={<CustomRadarTooltip />} cursor={false} />
+                                         <Tooltip content={() => null} cursor={false} isAnimationActive={false} wrapperStyle={{ display: 'none' }} />
                                          
                                          <Radar 
                                             name="Target (100%)" 
@@ -1501,8 +1733,43 @@ export default function AnalyticsDashboard() {
                                             className="text-primary"
                                             strokeWidth={2} 
                                             fill="transparent" 
-                                            strokeDasharray="4 4" 
-                                            activeDot={{ r: 4, fill: "currentColor", className: "text-primary", strokeWidth: 2, stroke: "#ffffffff" }} 
+                                            strokeDasharray="4 4"
+                                            isAnimationActive={false}
+                                            activeDot={false}
+                                            dot={(dotProps: any) => {
+                                              if (dotProps.cx == null || dotProps.cy == null || isNaN(dotProps.cx) || isNaN(dotProps.cy)) {
+                                                return <g key={`empty-radar-target-${dotProps.index}`} />;
+                                              }
+                                              return (
+                                                <g
+                                                  key={`radar-target-${dotProps.index}`}
+                                                  data-chart-dot-hit="true"
+                                                  data-chart-dot-index={dotProps.index}
+                                                  data-chart-primary="true"
+                                                  className="cursor-pointer"
+                                                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                                                  onPointerDown={radarTooltip.handleDotPointerDown}
+                                                  onPointerUp={(e) => radarTooltip.handleDotPointerUp(e, dotProps.index, 'Target')}
+                                                  onClick={(e) => radarTooltip.handleDotClick(e, dotProps.index, 'Target')}
+                                                >
+                                                  <circle
+                                                    data-dot-visual="true"
+                                                    data-base-r="2.5"
+                                                    data-active-r="5"
+                                                    data-base-stroke=""
+                                                    data-active-stroke="#fff"
+                                                    data-base-sw="0"
+                                                    data-active-sw="2"
+                                                    cx={dotProps.cx}
+                                                    cy={dotProps.cy}
+                                                    r={2.5}
+                                                    fill="var(--primary)"
+                                                    strokeWidth={0}
+                                                  />
+                                                  <circle cx={dotProps.cx} cy={dotProps.cy} r={16} fill="transparent" />
+                                                </g>
+                                              );
+                                            }}
                                         />                                         
                                          {availableMethods.map(m => !hiddenMethods.includes(m) && (
                                              <Radar 
@@ -1512,12 +1779,69 @@ export default function AnalyticsDashboard() {
                                                 stroke={METHOD_COLORS[m]} 
                                                 strokeWidth={1.5} 
                                                 fill={METHOD_COLORS[m]} 
-                                                fillOpacity={0.2} 
-                                                style={{ filter: 'url(#glow)' }} 
+                                                fillOpacity={0.2}
+                                                isAnimationActive={false}
+                                                activeDot={false}
+                                                style={{ filter: 'url(#glow)' }}
+                                                dot={(dotProps: any) => {
+                                                  if (
+                                                    dotProps.cx == null ||
+                                                    dotProps.cy == null ||
+                                                    isNaN(dotProps.cx) ||
+                                                    isNaN(dotProps.cy) ||
+                                                    dotProps.value === undefined ||
+                                                    dotProps.value === null
+                                                  ) {
+                                                    return <g key={`empty-radar-${m}-${dotProps.index}`} />;
+                                                  }
+                                                  return (
+                                                    <g
+                                                      key={`radar-${m}-${dotProps.index}`}
+                                                      data-chart-dot-hit="true"
+                                                      data-chart-dot-index={dotProps.index}
+                                                      className="cursor-pointer"
+                                                      style={{ WebkitTapHighlightColor: 'transparent' }}
+                                                      onPointerDown={radarTooltip.handleDotPointerDown}
+                                                      onPointerUp={(e) => radarTooltip.handleDotPointerUp(e, dotProps.index, m)}
+                                                      onClick={(e) => radarTooltip.handleDotClick(e, dotProps.index, m)}
+                                                    >
+                                                      <circle
+                                                        data-dot-visual="true"
+                                                        data-base-r="3.5"
+                                                        data-active-r="5.5"
+                                                        data-base-stroke=""
+                                                        data-active-stroke="#fff"
+                                                        data-base-sw="0"
+                                                        data-active-sw="2"
+                                                        cx={dotProps.cx}
+                                                        cy={dotProps.cy}
+                                                        r={3.5}
+                                                        fill={METHOD_COLORS[m]}
+                                                        strokeWidth={0}
+                                                      />
+                                                      <circle cx={dotProps.cx} cy={dotProps.cy} r={16} fill="transparent" />
+                                                    </g>
+                                                  );
+                                                }}
                                              />
                                          ))}
                                      </RadarChart>
                                  </ResponsiveContainer>
+                                 <AnchoredChartTooltip
+                                   channel={radarTooltip.channel}
+                                   getTooltipKey={(a) => `radar-${a.index}`}
+                                   renderContent={(a) => {
+                                     const activeRow = methodRadarData[a.index];
+                                     if (!activeRow) return null;
+                                     const payload = [
+                                       { dataKey: 'Target', value: 100, color: 'var(--primary)', payload: activeRow },
+                                       ...availableMethods
+                                         .filter(m => !hiddenMethods.includes(m) && activeRow[m] !== undefined)
+                                         .map(m => ({ dataKey: m, value: activeRow[m], color: METHOD_COLORS[m], payload: activeRow }))
+                                     ];
+                                     return <CustomRadarTooltip active label={activeRow.phase} payload={payload} />;
+                                   }}
+                                 />
                              </div>
 
                              {/* RIGHT COLUMN: HOW TO READ + LEGEND CONTROLS + AI METHOD INSIGHTS */}

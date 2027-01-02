@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Fragment, useMemo } from 'react';
+import { useState, useEffect, useRef, Fragment, useMemo, type MouseEvent as ReactMouseEvent } from 'react';
 import { API_BASE_URL } from '@/utils/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -7,11 +7,13 @@ import {
     Brain
 } from 'lucide-react';
 import {
-    AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceDot
+    AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid
 } from 'recharts';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import { useDeviceProfile } from '@/hooks/useDeviceProfile';
+import { useAnchoredChartTooltip, AnchoredChartTooltip } from '@/components/charts/AnchoredChartTooltip';
 import { useLearningProgress } from '@/hooks/useLearningProgress';
 import { analyzeCubingProfile, formatSec } from '@/services/coachingEngine';
 import { formatTime } from '@/utils/cubing';
@@ -29,6 +31,91 @@ const MINI_COLOR_MAP: Record<string, string> = {
     'W': 'bg-[#F8FAFC]', 'Y': 'bg-yellow-400', 'G': 'bg-green-500',
     'B': 'bg-blue-500', 'R': 'bg-red-500', 'O': 'bg-orange-500', 'UNKNOWN': 'bg-transparent'
 };
+
+const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+interface SolveRecord {
+    _id?: string;
+    id?: string;
+    timeMs: number;
+    penalty?: string;
+    method?: string;
+    date?: string;
+    sessionId?: string;
+    isDeleted?: boolean;
+}
+
+interface ScanRecord {
+    _id: string;
+    createdAt: string;
+    solveSteps: string[];
+    cubeState: Record<string, string[]>;
+}
+
+interface PerformancePoint {
+    date: string;
+    time?: number;
+    method?: string;
+    [key: string]: string | number | undefined;
+}
+
+interface PerfTooltipEntry {
+    name: string;
+    value: number;
+    color: string;
+    method?: string;
+}
+
+interface DotRenderProps {
+    cx?: number;
+    cy?: number;
+    index?: number;
+    payload?: PerformancePoint;
+}
+
+interface PerformanceTooltipProps {
+    active?: boolean;
+    label?: string;
+    payload: PerfTooltipEntry[];
+    chartSession: string;
+    sessionColors: Record<string, string>;
+}
+
+function PerformanceTooltip({ active, payload, label, chartSession, sessionColors }: PerformanceTooltipProps) {
+    if (!active || !payload.length) return null;
+    return (
+        <div className="w-[196px] px-3 py-2.5 rounded-xl bg-white/95 dark:bg-[#141519]/95 border border-primary/30 shadow-[0_10px_28px_rgba(0,0,0,0.3)] relative overflow-hidden flex flex-col outline-none z-50 pointer-events-none">
+            <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary shadow-[0_0_10px_currentColor]" />
+            <div className="flex justify-between items-center mb-1.5 border-b border-slate-200/50 dark:border-white/5 pb-1 gap-2">
+                <span className="text-[9px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest pl-1.5 whitespace-nowrap">
+                    Solve {label}
+                </span>
+            </div>
+            <div className="flex flex-col gap-1.5 pl-1.5 mt-1 min-w-0">
+                {payload.map((entry, index) => {
+                    const displayName = entry.name === 'time' ? (chartSession === 'All Sessions' ? 'Solve Time' : chartSession) : entry.name;
+                    const color = entry.color === 'currentColor'
+                        ? (chartSession !== 'All Sessions' ? sessionColors[chartSession] : 'var(--primary)')
+                        : entry.color;
+
+                    return (
+                        <div key={index} className="flex items-center gap-2 min-w-0">
+                            <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                            <span className="text-xs font-semibold text-slate-700 dark:text-gray-300 flex items-center gap-1.5 min-w-0 flex-1">
+                                <span className="truncate">{displayName}: <span className="font-display font-bold text-slate-900 dark:text-white">{entry.value}s</span></span>
+                                {entry.method && (
+                                    <span className="text-[8px] font-mono font-bold text-slate-400 dark:text-gray-500 bg-slate-100 dark:bg-white/[0.05] px-1.5 py-0.5 rounded uppercase leading-none mt-px shrink-0">
+                                        {entry.method}
+                                    </span>
+                                )}
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
 
 const getDailyChallenge = (date: Date) => {
     const start = new Date(date.getFullYear(), 0, 0);
@@ -51,7 +138,7 @@ const getDailyChallenge = (date: Date) => {
             return {
                 title: `${targetCount} Solves Sub-${timeLimitMs / 1000}s`,
                 description: `Maintain high execution speeds today. Log ${targetCount} validated solves below ${timeLimitMs / 1000} seconds.`,
-                evaluate: (solvesToday: any[]) => {
+                evaluate: (solvesToday: SolveRecord[]) => {
                     const matched = solvesToday.filter(s => {
                         const calculatedTime = s.timeMs + (s.penalty === '+2' ? 2000 : 0);
                         return s.penalty !== 'DNF' && calculatedTime < timeLimitMs;
@@ -63,7 +150,7 @@ const getDailyChallenge = (date: Date) => {
             return {
                 title: `${requiredMethod} Sprint: ${targetCount} Solves`,
                 description: `Focus heavily on framework mechanics. Complete ${targetCount} solves specifically using the ${requiredMethod} tracking option.`,
-                evaluate: (solvesToday: any[]) => {
+                evaluate: (solvesToday: SolveRecord[]) => {
                     const matched = solvesToday.filter(s => requiredMethod === 'Any Method' || s.method === requiredMethod).length;
                     return { progress: Math.min(matched, targetCount), target: targetCount };
                 }
@@ -72,7 +159,7 @@ const getDailyChallenge = (date: Date) => {
             return {
                 title: `Streak Sprint: ${targetCount} Clean Runs`,
                 description: `Avoid turning mistakes or inspection timeouts. Land a consecutive streak of ${targetCount} solves with no DNF values today.`,
-                evaluate: (solvesToday: any[]) => {
+                evaluate: (solvesToday: SolveRecord[]) => {
                     let maxStreak = 0;
                     let currentStreak = 0;
                     const chronologicallySorted = [...solvesToday].reverse();
@@ -92,7 +179,7 @@ const getDailyChallenge = (date: Date) => {
             return {
                 title: `Volume Lock: ${targetCount} Solves`,
                 description: `Build persistent hand muscle memory. Clock in at least ${targetCount} total validated runs before the daily reset timer hits.`,
-                evaluate: (solvesToday: any[]) => {
+                evaluate: (solvesToday: SolveRecord[]) => {
                     return { progress: Math.min(solvesToday.length, targetCount), target: targetCount };
                 }
             };
@@ -106,9 +193,11 @@ export default function Dashboard() {
 
     const { getAuthHeaders, user } = useAuth();
     const { isDarkMode } = useTheme();
+    const { isTouchPrimary } = useDeviceProfile();
     const navigate = useNavigate();
     const mapScrollRef = useRef<HTMLDivElement>(null);
     const chartScrollRef = useRef<HTMLDivElement>(null);
+    const chartOuterRef = useRef<HTMLDivElement>(null);
 
     const [timeRange, setTimeRange] = useState('Last 7 Days');
     const [isTimeDropdownOpen, setIsTimeDropdownOpen] = useState(false);
@@ -129,10 +218,19 @@ export default function Dashboard() {
 
     // Chart dragging & scrolling state (to fix tooltip on mobile)
     const [isDraggingChart, setIsDraggingChart] = useState(false);
+    const chartDraggingRef = useRef(false);
+    const chartPointerDownRef = useRef(false);
+    const chartLastScrollLeftRef = useRef(0);
     const [chartStartX, setChartStartX] = useState(0);
     const [chartScrollLeftValue, setChartScrollLeftValue] = useState(0);
     const [isChartScrolling, setIsChartScrolling] = useState(false);
     const chartScrollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const perfTooltip = useAnchoredChartTooltip({
+        containerRef: chartOuterRef,
+        isTouchPrimary,
+        isDraggingRef: chartDraggingRef
+    });
 
     const [isMobile, setIsMobile] = useState(false);
 
@@ -174,8 +272,8 @@ export default function Dashboard() {
         streak: number;
         trends: { date: string; time: number }[];
     } | null>(null);
-    const [solves, setSolves] = useState<any[]>([]);
-    const [scans, setScans] = useState<any[]>([]);
+    const [solves, setSolves] = useState<SolveRecord[]>([]);
+    const [scans, setScans] = useState<ScanRecord[]>([]);
     const [expandedScanId, setExpandedScanId] = useState<string | null>(null);
     const { completedLessons } = useLearningProgress();
 
@@ -209,7 +307,7 @@ export default function Dashboard() {
         };
 
         fetchData();
-    }, []);
+    }, [getAuthHeaders]);
 
     const uniqueSessions = useMemo(() => {
         const savedSessionsStr = localStorage.getItem('cubora_practice_sessions');
@@ -264,10 +362,10 @@ export default function Dashboard() {
     // Filter chart data explicitly by Session
     const chartSolves = useMemo(() => validSolves.filter(s => (s.sessionId || 'Session 1') === chartSession), [validSolves, chartSession]);
     
-    const performanceData = useMemo(() => {
+    const performanceData = useMemo<PerformancePoint[]>(() => {
         if (chartSession !== 'All Sessions') {
             const limit = timeRange === 'Last 7 Days' ? 20 : timeRange === 'Last 30 Days' ? 50 : chartSolves.length;
-            const data = [...chartSolves]
+            const data: PerformancePoint[] = [...chartSolves]
                 .slice(0, limit)
                 .reverse()
                 .map((solve, idx) => ({
@@ -309,8 +407,8 @@ export default function Dashboard() {
             
             const maxSolves = Math.max(...sessionsList.map(s => sessionSolvesLimited[s].length), 0);
             
-            const data = Array.from({ length: maxSolves }).map((_, idx) => {
-                const point: any = {
+            const data: PerformancePoint[] = Array.from({ length: maxSolves }).map((_, idx) => {
+                const point: PerformancePoint = {
                     date: `#${idx + 1}`
                 };
                 sessionsList.forEach(s => {
@@ -331,8 +429,11 @@ export default function Dashboard() {
         }
     }, [chartSession, chartSolves, validSolves, timeRange, uniqueSessions]);
 
+    const clearPerfTooltip = perfTooltip.clear;
+
     // Auto-scroll the chart to the end when data changes
     useEffect(() => {
+        clearPerfTooltip();
         if (!isLoading && performanceData.length > 0 && chartScrollRef.current) {
             const timerId = setTimeout(() => {
                 if (chartScrollRef.current) {
@@ -341,20 +442,21 @@ export default function Dashboard() {
             }, 100);
             return () => clearTimeout(timerId);
         }
-    }, [performanceData, isLoading]);
+    }, [performanceData, isLoading, clearPerfTooltip]);
 
     // Isolate Personal Best Point
     const pbSec = stats?.pb ? parseFloat(stats.pb.toFixed(3)) : null;
-    let pbPoint: any = null;
+    let pbPoint: PerformancePoint | null = null;
     let pbSessionKey: string | null = null;
     if (pbSec) {
         if (chartSession !== 'All Sessions') {
-            pbPoint = performanceData.find((d: any) => d.time && Math.abs(d.time - pbSec) < 0.001);
+            pbPoint = performanceData.find((d) => typeof d.time === 'number' && Math.abs(d.time - pbSec) < 0.001) ?? null;
         } else {
             const sessionsList = uniqueSessions.filter(s => s !== 'All Sessions');
             for (const d of performanceData) {
                 for (const s of sessionsList) {
-                    if (d[s] && Math.abs(d[s] - pbSec) < 0.001) {
+                    const val = d[s];
+                    if (typeof val === 'number' && Math.abs(val - pbSec) < 0.001) {
                         pbPoint = d;
                         pbSessionKey = s;
                         break;
@@ -395,11 +497,14 @@ export default function Dashboard() {
         return years;
     }, [startYear, currentYear]);
 
-    const yearHistory = useMemo(() => {
-        const history = [];
+    const todayMonth = new Date().getMonth();
+
+    const yearMonths = useMemo(() => {
         const year = selectedActivityYear;
-        
-        const solvesByDate = solves.reduce((acc, solve) => {
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+        const solvesByDate = solves.reduce<Record<string, SolveRecord[]>>((acc, solve) => {
             if (!solve.date) return acc;
             const dStr = new Date(solve.date).toDateString();
             if (!acc[dStr]) acc[dStr] = [];
@@ -407,63 +512,85 @@ export default function Dashboard() {
             return acc;
         }, {});
 
-        const startDate = new Date(year, 0, 1);
-        const today = new Date();
-        const endDate = year === currentYear ? today : new Date(year, 11, 31);
-        const startDayOfWeek = startDate.getDay();
+        return MONTH_SHORT_NAMES.map((label, monthIndex) => {
+            const firstDay = new Date(year, monthIndex, 1);
+            const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+            const startDayOfWeek = firstDay.getDay();
 
-        for (let i = 0; i < startDayOfWeek; i++) {
-            history.push({ empty: true });
-        }
+            const cells: Array<
+                | { empty: true }
+                | { empty: false; date: Date; level: number; isFuture: boolean; isToday: boolean }
+            > = [];
 
-        const tempDate = new Date(startDate);
-        while (tempDate <= endDate) {
-            const d = new Date(tempDate);
-            const dStr = d.toDateString();
-            const daySolves = solvesByDate[dStr] || [];
-
-            let level = 0; 
-            if (d <= today && daySolves.length > 0) {
-                level = 1; 
-                const challenge = getDailyChallenge(d);
-                const { progress, target } = challenge.evaluate(daySolves);
-                if (progress >= target) {
-                    level = 2; 
-                }
+            for (let i = 0; i < startDayOfWeek; i++) {
+                cells.push({ empty: true });
             }
-            history.push({ date: d, level, empty: false });
-            tempDate.setDate(tempDate.getDate() + 1);
-        }
-        return history;
+
+            for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+                const d = new Date(year, monthIndex, dayNum);
+                const dTime = d.getTime();
+                const isToday = dTime === todayStart;
+                const isFuture = dTime > todayStart;
+                const daySolves = solvesByDate[d.toDateString()] || [];
+
+                let level = 0;
+                if (!isFuture && daySolves.length > 0) {
+                    level = 1;
+                    const challenge = getDailyChallenge(d);
+                    const { progress, target } = challenge.evaluate(daySolves);
+                    if (progress >= target) {
+                        level = 2;
+                    }
+                }
+                cells.push({ empty: false, date: d, level, isFuture, isToday });
+            }
+
+            return {
+                index: monthIndex,
+                label,
+                isCurrentMonth: year === currentYear && monthIndex === now.getMonth(),
+                cells
+            };
+        });
     }, [solves, selectedActivityYear, currentYear]);
 
     useEffect(() => {
-        if (isLoading || yearHistory.length === 0) return;
+        if (isLoading || yearMonths.length === 0) return;
         const el = mapScrollRef.current;
         if (!el) return;
 
-        const scrollToRight = () => {
-            if (mapScrollRef.current) {
-                mapScrollRef.current.scrollLeft = mapScrollRef.current.scrollWidth;
+        const scrollToActiveMonth = () => {
+            const container = mapScrollRef.current;
+            if (!container) return;
+            if (selectedActivityYear !== currentYear) {
+                container.scrollLeft = 0;
+                return;
             }
+            const monthEl = container.querySelector<HTMLElement>(`[data-month-index="${todayMonth}"]`);
+            if (!monthEl) {
+                container.scrollLeft = 0;
+                return;
+            }
+            const targetLeft = Math.max(0, monthEl.offsetLeft - container.clientWidth + monthEl.offsetWidth + 16);
+            container.scrollLeft = targetLeft;
         };
 
-        const rafId = requestAnimationFrame(() => requestAnimationFrame(scrollToRight));
-        const timerId = setTimeout(scrollToRight, 150);
-        window.addEventListener('resize', scrollToRight);
-        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scrollToRight) : null;
+        const rafId = requestAnimationFrame(() => requestAnimationFrame(scrollToActiveMonth));
+        const timerId = setTimeout(scrollToActiveMonth, 150);
+        window.addEventListener('resize', scrollToActiveMonth);
+        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scrollToActiveMonth) : null;
         observer?.observe(el);
 
         return () => {
             cancelAnimationFrame(rafId);
             clearTimeout(timerId);
-            window.removeEventListener('resize', scrollToRight);
+            window.removeEventListener('resize', scrollToActiveMonth);
             observer?.disconnect();
         };
-    }, [yearHistory, isLoading]);
+    }, [yearMonths, selectedActivityYear, currentYear, todayMonth, isLoading]);
 
     // Map Handlers
-    const handleMapMouseDown = (e: any) => {
+    const handleMapMouseDown = (e: ReactMouseEvent<HTMLDivElement>) => {
         if (!mapScrollRef.current) return;
         setIsDraggingMap(true);
         setMapStartX(e.pageX - mapScrollRef.current.offsetLeft);
@@ -471,7 +598,7 @@ export default function Dashboard() {
     };
     const handleMapMouseLeave = () => setIsDraggingMap(false);
     const handleMapMouseUp = () => setIsDraggingMap(false);
-    const handleMapMouseMove = (e: any) => {
+    const handleMapMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
         if (!isDraggingMap || !mapScrollRef.current) return;
         e.preventDefault(); 
         const x = e.pageX - mapScrollRef.current.offsetLeft;
@@ -481,75 +608,123 @@ export default function Dashboard() {
 
     // Chart Handlers (Scroll & Drag)
     const handleChartScroll = () => {
+        const currentLeft = chartScrollRef.current?.scrollLeft ?? 0;
+        if (Math.abs(currentLeft - chartLastScrollLeftRef.current) <= 1) return;
+        chartLastScrollLeftRef.current = currentLeft;
+        perfTooltip.clear();
         setIsChartScrolling(true);
         if (chartScrollTimeout.current) clearTimeout(chartScrollTimeout.current);
         chartScrollTimeout.current = setTimeout(() => {
             setIsChartScrolling(false);
         }, 150);
     };
-    const handleChartMouseDown = (e: any) => {
-        if (!chartScrollRef.current) return;
-        setIsDraggingChart(true);
+    const handleChartMouseDown = (e: ReactMouseEvent<HTMLDivElement>) => {
+        if (!chartScrollRef.current || e.button !== 0 || isTouchPrimary) return;
+        chartPointerDownRef.current = true;
         setChartStartX(e.pageX - chartScrollRef.current.offsetLeft);
         setChartScrollLeftValue(chartScrollRef.current.scrollLeft);
     };
-    const handleChartMouseLeave = () => setIsDraggingChart(false);
-    const handleChartMouseUp = () => setIsDraggingChart(false);
-    const handleChartMouseMove = (e: any) => {
-        if (!isDraggingChart || !chartScrollRef.current) return;
-        e.preventDefault(); 
+    const handleChartMouseLeave = () => {
+        chartPointerDownRef.current = false;
+        chartDraggingRef.current = false;
+        setIsDraggingChart(false);
+    };
+    const handleChartMouseUp = () => {
+        chartPointerDownRef.current = false;
+        chartDraggingRef.current = false;
+        setIsDraggingChart(false);
+    };
+    const handleChartMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
+        if (!chartPointerDownRef.current || !chartScrollRef.current) return;
         const x = e.pageX - chartScrollRef.current.offsetLeft;
-        const walk = (x - chartStartX) * 1.5; 
+        const delta = x - chartStartX;
+        if (!chartDraggingRef.current && Math.abs(delta) <= 6) return;
+        if (!chartDraggingRef.current) {
+            chartDraggingRef.current = true;
+            setIsDraggingChart(true);
+            perfTooltip.clear();
+        }
+        e.preventDefault();
+        const walk = delta * 1.5;
         chartScrollRef.current.scrollLeft = chartScrollLeftValue - walk;
     };
 
-    const CustomTooltip = ({ active, payload, label }: any) => {
-        if (active && payload && payload.length) {
-            return (
-                <div className="px-3 py-2.5 rounded-xl backdrop-blur-xl bg-white/80 dark:bg-[#141519]/80 border border-primary/30 shadow-[0_8px_20px_rgba(0,0,0,0.15)] relative overflow-hidden flex flex-col outline-none z-50 pointer-events-none">
-                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary shadow-[0_0_10px_currentColor]" />
-                        
-                        {/* 1. RESTORED SIMPLE HEADER */}
-                        <div className="flex justify-between items-center mb-1.5 border-b border-slate-200/50 dark:border-white/5 pb-1 gap-4">
-                            <span className="text-[9px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-widest pl-1.5">
-                                Solve {label}
-                            </span>
-                        </div>
-                    
-                    <div className="flex flex-col gap-1.5 pl-1.5 mt-1">
-                        {payload.map((entry: any, index: number) => {
-                            const displayName = entry.name === 'time' ? (chartSession === 'All Sessions' ? 'Solve Time' : chartSession) : entry.name;
-                            
-                            // 2. GRAB METHOD DYNAMICALLY FOR EITHER SINGLE OR ALL SESSIONS
-                            const method = entry.payload[`${entry.name}_method`] || entry.payload.method;
-
-                            let color = entry.color;
-                            if (color === 'currentColor') {
-                                color = chartSession !== 'All Sessions' ? sessionColors[chartSession] : 'var(--primary)';
-                            }
-
-                            return (
-                                <div key={index} className="flex items-center gap-2">
-                                    <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                                    
-                                    {/* 3. INLINE FLEX ROW FOR NAME, TIME, AND BADGE */}
-                                    <span className="text-xs font-semibold text-slate-700 dark:text-gray-300 flex items-center gap-1.5">
-                                        <span>{displayName}: <span className="font-display font-bold text-slate-900 dark:text-white">{entry.value}s</span></span>
-                                        
-                                        {method && (
-                                            <span className="text-[8px] font-mono font-bold text-slate-400 dark:text-gray-500 bg-slate-100 dark:bg-white/[0.05] px-1.5 py-0.5 rounded uppercase leading-none mt-px">
-                                                {method}
-                                            </span>
-                                        )}
-                                    </span>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            );
+    const getPerfTooltipPayload = (index: number): PerfTooltipEntry[] => {
+        const point = performanceData[index];
+        if (!point) return [];
+        if (chartSession !== 'All Sessions') {
+            if (typeof point.time !== 'number') return [];
+            return [{
+                name: chartSession,
+                value: point.time,
+                color: sessionColors[chartSession] || 'var(--primary)',
+                method: typeof point.method === 'string' ? point.method : undefined
+            }];
         }
-        return null;
+        const entries: PerfTooltipEntry[] = [];
+        for (const s of uniqueSessions) {
+            if (s === 'All Sessions') continue;
+            const val = point[s];
+            if (typeof val !== 'number') continue;
+            const methodVal = point[`${s}_method`];
+            entries.push({
+                name: s,
+                value: val,
+                color: sessionColors[s] || 'var(--primary)',
+                method: typeof methodVal === 'string' ? methodVal : undefined
+            });
+        }
+        return entries;
+    };
+
+    const renderPerfDot = (seriesKey: string, fillColor: string, isPrimary: boolean) => (dotProps: DotRenderProps) => {
+        const { cx, cy, index, payload } = dotProps;
+        if (cx == null || cy == null || index == null || isNaN(cx) || isNaN(cy)) return <g key={`empty-dot-${seriesKey}-${index ?? 'x'}`} />;
+        const isPB = Boolean(
+            pbPoint &&
+            payload &&
+            payload.date === pbPoint.date &&
+            (chartSession !== 'All Sessions'
+                ? true
+                : pbSessionKey === seriesKey)
+        );
+        const baseR = isPB ? 6 : 4;
+        const activeR = isPB ? 8 : 6;
+        const dotFill = isPB ? '#F97316' : fillColor;
+
+        return (
+            <g
+                key={`perf-dot-${seriesKey}-${index}`}
+                data-chart-dot-hit="true"
+                data-chart-dot-index={index}
+                data-chart-primary={isPrimary ? 'true' : undefined}
+                className="cursor-pointer"
+                style={{ WebkitTapHighlightColor: 'transparent' }}
+                onPointerDown={perfTooltip.handleDotPointerDown}
+                onPointerUp={(e) => perfTooltip.handleDotPointerUp(e, index, seriesKey)}
+                onClick={(e) => perfTooltip.handleDotClick(e, index, seriesKey)}
+            >
+                <circle
+                    data-dot-visual="true"
+                    data-base-r={baseR}
+                    data-active-r={activeR}
+                    data-base-stroke={isPB ? '#fff' : ''}
+                    data-active-stroke="#fff"
+                    data-base-sw={isPB ? '2' : '0'}
+                    data-active-sw="2"
+                    data-base-filter={isPB ? 'drop-shadow(0px 0px 4px #F97316)' : ''}
+                    data-active-filter={isPB ? 'drop-shadow(0px 0px 6px #F97316)' : ''}
+                    cx={cx}
+                    cy={cy}
+                    r={baseR}
+                    fill={dotFill}
+                    stroke={isPB ? '#fff' : undefined}
+                    strokeWidth={isPB ? 2 : 0}
+                    style={isPB ? { filter: 'drop-shadow(0px 0px 4px #F97316)', outline: 'none' } : undefined}
+                />
+                <circle cx={cx} cy={cy} r={16} fill="transparent" />
+            </g>
+        );
     };
 
     if (isLoading) {
@@ -648,7 +823,7 @@ export default function Dashboard() {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6 w-full">
                     
                     {/* LEFT COLUMN: Performance Trend */}
-                    <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 lg:col-span-2 min-h-[360px] sm:min-h-[400px] flex flex-col w-full overflow-hidden">
+                    <motion.div variants={itemVariants} className="glass-panel p-4 sm:p-6 lg:col-span-2 min-h-[360px] sm:min-h-[400px] flex flex-col w-full overflow-visible">
                         <div className="flex flex-col gap-3 mb-5 w-full">
                             
                             <div className="flex items-center gap-2 text-left">
@@ -730,7 +905,12 @@ export default function Dashboard() {
                             </div>
                         </div>
                         
-                        <div className="relative w-full h-[260px] sm:h-[300px] lg:flex-1 lg:min-h-[300px] overflow-hidden">
+                        <div
+                            ref={chartOuterRef}
+                            onPointerDown={perfTooltip.handleContainerPointerDown}
+                            onPointerMove={perfTooltip.handleContainerPointerMove}
+                            className="relative w-full h-[260px] sm:h-[300px] lg:flex-1 lg:min-h-[300px] overflow-visible"
+                        >
                             {!hasEnoughChartData ? (
                                 <div className="flex flex-col items-center justify-center w-full h-full text-slate-500 dark:text-gray-500 gap-3">
                                     <Activity className="w-8 h-8 sm:w-10 sm:h-10 opacity-20 dark:opacity-40" />
@@ -761,9 +941,6 @@ export default function Dashboard() {
                                                         <Area key={sessionName} type="monotone" dataKey={sessionName} stroke="transparent" fill="transparent" strokeWidth={0} fillOpacity={0} activeDot={false} dot={false} />
                                                     ))
                                                 )}
-                                                {pbPoint && (
-                                                    <ReferenceDot x={pbPoint.date} y={chartSession === 'All Sessions' && pbSessionKey ? pbPoint[pbSessionKey] : pbPoint.time} r={0} fill="transparent" stroke="transparent" />
-                                                )}
                                             </AreaChart>
                                         </ResponsiveContainer>
                                     </div>
@@ -782,7 +959,11 @@ export default function Dashboard() {
                                             "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
                                             isDraggingChart ? "cursor-grabbing" : "cursor-grab"
                                         )}
-                                        style={{ color: chartSession !== 'All Sessions' ? sessionColors[chartSession] : 'var(--primary)' }}
+                                        style={{
+                                            color: chartSession !== 'All Sessions' ? sessionColors[chartSession] : 'var(--primary)',
+                                            WebkitTapHighlightColor: 'transparent',
+                                            touchAction: 'pan-x pan-y'
+                                        }}
                                     >
                                         <style>{`
                                             .recharts-wrapper:focus, 
@@ -800,8 +981,13 @@ export default function Dashboard() {
                                             )}
                                         >
                                             <ResponsiveContainer width="100%" height="100%" minWidth={0} style={{ outline: 'none' }}>
-                                                <AreaChart style={{ outline: 'none' }} data={performanceData} margin={{ top: 12, right: 16, left: 12, bottom: 0 }}>
-                                                    {/* ... (Keep your existing AreaChart code here) ... */}
+                                                <AreaChart
+                                                    style={{ outline: 'none' }}
+                                                    data={performanceData}
+                                                    margin={{ top: 12, right: 16, left: 12, bottom: 0 }}
+                                                    onMouseMove={(state) => perfTooltip.handleChartMouseMove(state?.activeTooltipIndex)}
+                                                    onMouseLeave={perfTooltip.handleChartMouseLeave}
+                                                >
                                                     <defs>
                                                         {chartSession !== 'All Sessions' ? (
                                                             <linearGradient id="dynamicColorTime" x1="0" y1="0" x2="0" y2="1">
@@ -833,22 +1019,36 @@ export default function Dashboard() {
                                                         minTickGap={20}
                                                     />
                                                     <YAxis stroke="transparent" tick={false} axisLine={false} tickLine={false} width={0} domain={[0, 'auto']} />
-                                                    <Tooltip cursor={false} content={<CustomTooltip />} />
+                                                    <Tooltip cursor={false} isAnimationActive={false} content={() => null} wrapperStyle={{ display: 'none' }} />
                                                     {chartSession !== 'All Sessions' ? (
-                                                        <Area type="monotone" dataKey="time" name={chartSession} stroke="currentColor" strokeWidth={2.5} fillOpacity={1} fill="url(#dynamicColorTime)" isAnimationActive={false} dot={{ r: 4, fill: 'currentColor', strokeWidth: 0 }} activeDot={{ r: 6, fill: 'currentColor', stroke: '#fff', strokeWidth: 2 }} />
+                                                        <Area type="monotone" dataKey="time" name={chartSession} stroke="currentColor" strokeWidth={2.5} fillOpacity={1} fill="url(#dynamicColorTime)" isAnimationActive={false} dot={renderPerfDot('time', 'currentColor', true)} activeDot={false} />
                                                     ) : (
-                                                        uniqueSessions.filter(s => s !== 'All Sessions').map((sessionName) => (
-                                                            <Area key={sessionName} type="monotone" dataKey={sessionName} name={sessionName} stroke={sessionColors[sessionName] || 'var(--primary)'} strokeWidth={2.5} fillOpacity={1} fill={`url(#gradient-${sessionName.replace(/\s+/g, '-')})`} isAnimationActive={false} dot={{ r: 4, fill: sessionColors[sessionName] || 'var(--primary)', strokeWidth: 0 }} activeDot={{ r: 6, fill: sessionColors[sessionName] || 'var(--primary)', stroke: '#fff', strokeWidth: 2 }} />
+                                                        uniqueSessions.filter(s => s !== 'All Sessions').map((sessionName, sIdx) => (
+                                                            <Area key={sessionName} type="monotone" dataKey={sessionName} name={sessionName} stroke={sessionColors[sessionName] || 'var(--primary)'} strokeWidth={2.5} fillOpacity={1} fill={`url(#gradient-${sessionName.replace(/\s+/g, '-')})`} isAnimationActive={false} dot={renderPerfDot(sessionName, sessionColors[sessionName] || 'var(--primary)', sIdx === 0)} activeDot={false} />
                                                         ))
-                                                    )}
-                                                    {pbPoint && (
-                                                        <ReferenceDot x={pbPoint.date} y={chartSession === 'All Sessions' && pbSessionKey ? pbPoint[pbSessionKey] : pbPoint.time} r={6} fill="#F97316" stroke="#fff" strokeWidth={2} style={{ filter: 'drop-shadow(0px 0px 6px #F97316)', outline: 'none' }} />
                                                     )}
                                                 </AreaChart>
                                             </ResponsiveContainer>
                                         </div>
                                     </div>
                                     </div>
+                                    <AnchoredChartTooltip
+                                        channel={perfTooltip.channel}
+                                        getTooltipKey={(a) => `perf-${chartSession}-${a.index}`}
+                                        renderContent={(a) => {
+                                            const payload = getPerfTooltipPayload(a.index);
+                                            if (payload.length === 0) return null;
+                                            return (
+                                                <PerformanceTooltip
+                                                    active
+                                                    label={performanceData[a.index]?.date}
+                                                    payload={payload}
+                                                    chartSession={chartSession}
+                                                    sessionColors={sessionColors}
+                                                />
+                                            );
+                                        }}
+                                    />
                                 </>
                             )}
                         </div>
@@ -907,24 +1107,55 @@ export default function Dashboard() {
                                     isDraggingMap ? "cursor-grabbing" : "cursor-grab"
                                 )}
                             >
-                                <div className="grid grid-rows-7 grid-flow-col gap-[3px] sm:gap-1 w-max">
-                                    {yearHistory.map((day, i) => {
-                                        if (day.empty) {
-                                            return <div key={`empty-${i}`} className="w-[10px] h-[10px] sm:w-[13px] sm:h-[13px] bg-transparent" />;
-                                        }
-                                        return (
-                                            <div 
-                                                key={`day-${i}`} 
-                                                title={`${day.date?.toDateString() || ''}: ${day.level === 0 ? 'No activity' : day.level === 1 ? 'Streak maintained' : 'Challenge finished'}`}
-                                                className={clsx(
-                                                    "w-[10px] h-[10px] sm:w-[13px] sm:h-[13px] rounded-[2px] sm:rounded-[3px] transition-colors duration-300 pointer-events-none",
-                                                    day.level === 0 && "bg-primary opacity-10 dark:opacity-100 dark:bg-white/5",
-                                                    day.level === 1 && "bg-primary opacity-40",
-                                                    day.level === 2 && "bg-primary shadow-sm"
-                                                )}
-                                            />
-                                        );
-                                    })}
+                                <div className="flex items-stretch gap-2.5 sm:gap-3 w-max px-0.5 py-0.5">
+                                    {yearMonths.map((month) => (
+                                        <div
+                                            key={`${selectedActivityYear}-${month.label}`}
+                                            data-month-index={month.index}
+                                            className="flex flex-col shrink-0 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-100/60 dark:bg-white/[0.025] p-2.5 sm:p-3"
+                                        >
+                                            <div className="mb-2.5 flex items-center">
+                                                <span
+                                                    className={clsx(
+                                                        "text-[10px] sm:text-[11px] font-mono uppercase tracking-wider leading-none pb-1 border-b-2",
+                                                        month.isCurrentMonth
+                                                            ? "text-slate-900 dark:text-white font-bold border-primary"
+                                                            : "text-slate-500 dark:text-gray-400 font-semibold border-transparent"
+                                                    )}
+                                                >
+                                                    {month.label}
+                                                </span>
+                                            </div>
+                                            <div className="grid grid-rows-7 grid-flow-col gap-[3px] sm:gap-1">
+                                                {month.cells.map((day, i) => {
+                                                    if (!('date' in day)) {
+                                                        return <div key={`empty-${month.index}-${i}`} className="w-[10px] h-[10px] sm:w-[13px] sm:h-[13px] bg-transparent" />;
+                                                    }
+                                                    const statusLabel = day.isFuture
+                                                        ? 'Upcoming'
+                                                        : day.level === 0
+                                                            ? 'No activity'
+                                                            : day.level === 1
+                                                                ? 'Streak maintained'
+                                                                : 'Challenge finished';
+                                                    return (
+                                                        <div
+                                                            key={`day-${month.index}-${i}`}
+                                                            title={`${day.date.toDateString()}: ${statusLabel}`}
+                                                            className={clsx(
+                                                                "w-[10px] h-[10px] sm:w-[13px] sm:h-[13px] rounded-[2px] sm:rounded-[3px] transition-colors duration-300",
+                                                                day.isFuture && "bg-primary/[0.06] dark:bg-white/[0.03]",
+                                                                !day.isFuture && day.level === 0 && "bg-primary opacity-10 dark:opacity-100 dark:bg-white/5",
+                                                                !day.isFuture && day.level === 1 && "bg-primary opacity-40",
+                                                                !day.isFuture && day.level === 2 && "bg-primary shadow-sm",
+                                                                day.isToday && "ring-1 ring-primary"
+                                                            )}
+                                                        />
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
                             </div>
 
