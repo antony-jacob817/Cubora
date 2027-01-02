@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { UserAvatar } from '@/components/ui/UserAvatar';
 import { WcaVerifiedBadge } from '@/components/ui/WcaVerifiedBadge';
 import { clsx } from 'clsx';
-import { formatDateTime, formatShortDate, type AdminUserRow } from './adminTypes';
+import { formatDateTime, formatRelativeTime, formatShortDate, type AdminUserRow } from './adminTypes';
 
 export type AdminUserFilter = 'all' | 'wca' | 'no_wca' | 'email_pending' | 'suspended' | 'deleted';
 
@@ -167,6 +167,7 @@ export function AdminUsersTab({
                     <th className="py-3.5 px-4">Email</th>
                     <th className="py-3.5 px-4">WCA</th>
                     <th className="py-3.5 px-4">Joined</th>
+                    <th className="py-3.5 px-4">Last Login</th>
                     {isDeletedView && <th className="py-3.5 px-4">Deleted</th>}
                     <th className="py-3.5 px-4">Elo (W-L)</th>
                     <th className="py-3.5 px-4">Solves</th>
@@ -246,6 +247,19 @@ export function AdminUsersTab({
 
                         <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600 dark:text-gray-300 whitespace-nowrap">
                           {formatShortDate(u.createdAt)}
+                        </td>
+
+                        <td
+                          className="py-3.5 px-4 font-mono text-[11px] text-slate-600 dark:text-gray-300 whitespace-nowrap"
+                          title={u.lastLoginAt ? formatDateTime(u.lastLoginAt) : undefined}
+                        >
+                          {u.lastLoginAt ? (
+                            formatRelativeTime(u.lastLoginAt)
+                          ) : (
+                            <span className="text-slate-400 dark:text-gray-500">
+                              {isDeletedView ? '—' : 'Never'}
+                            </span>
+                          )}
                         </td>
 
                         {isDeletedView && (
@@ -410,6 +424,12 @@ export function AdminUsersTab({
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-600 dark:text-gray-300">
                       <span>
                         Joined: <strong className="text-slate-900 dark:text-white">{formatShortDate(u.createdAt)}</strong>
+                      </span>
+                      <span title={u.lastLoginAt ? formatDateTime(u.lastLoginAt) : undefined}>
+                        Last login:{' '}
+                        <strong className={u.lastLoginAt ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-gray-500'}>
+                          {u.lastLoginAt ? formatRelativeTime(u.lastLoginAt) : isDeletedView ? '—' : 'Never'}
+                        </strong>
                       </span>
                       {isDeletedView && (
                         <span>

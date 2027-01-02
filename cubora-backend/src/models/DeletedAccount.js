@@ -61,6 +61,10 @@ const deletedAccountSchema = new mongoose.Schema(
       type: Date,
       default: null
     },
+    lastLoginAt: {
+      type: Date,
+      default: null
+    },
     deletedAt: {
       type: Date,
       default: Date.now,

@@ -534,6 +534,7 @@ exports.getUsers = async (req, res) => {
           suspendedAt: null,
           solvesCount: d.solvesCount || 0,
           createdAt: d.joinedAt || null,
+          lastLoginAt: d.lastLoginAt || null,
           deleted: true,
           deletedAt: d.deletedAt || null,
           deletedBy: d.deletedBy || 'self',
@@ -575,7 +576,7 @@ exports.getUsers = async (req, res) => {
       User.countDocuments(query),
       User.find(query)
         .select(
-          'name username email avatar emailVerified googleId hasPassword wcaId wcaVerified wcaStats elo multiplayerWins multiplayerLosses multiplayerStreak suspended suspendedReason suspendedAt created_at'
+          'name username email avatar emailVerified googleId hasPassword wcaId wcaVerified wcaStats elo multiplayerWins multiplayerLosses multiplayerStreak suspended suspendedReason suspendedAt created_at lastLoginAt'
         )
         .sort({ created_at: -1 })
         .skip((page - 1) * limit)
@@ -620,7 +621,8 @@ exports.getUsers = async (req, res) => {
         suspendedReason: u.suspendedReason || null,
         suspendedAt: u.suspendedAt || null,
         solvesCount: solveCountMap.get(String(u._id)) || 0,
-        createdAt: u.created_at || null
+        createdAt: u.created_at || null,
+        lastLoginAt: u.lastLoginAt || null
       })),
       pagination: {
         page,
@@ -828,6 +830,7 @@ exports.deleteUser = async (req, res) => {
         losses: user.multiplayerLosses || 0,
         solvesCount,
         joinedAt: user.created_at || user.createdAt || null,
+        lastLoginAt: user.lastLoginAt || null,
         deletedAt: new Date(),
         deletedBy: 'admin',
         deletedByEmail: req.user?.email || null

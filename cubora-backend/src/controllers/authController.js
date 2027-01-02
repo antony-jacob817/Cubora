@@ -99,6 +99,15 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+async function touchLastLogin(userId) {
+  if (!userId) return;
+  try {
+    await User.updateOne({ _id: userId }, { $set: { lastLoginAt: new Date() } });
+  } catch (err) {
+    console.error('Non-blocking lastLoginAt update error:', err?.message || err);
+  }
+}
+
 async function generateUniqueUsername(rawSeed) {
   const cleaned = String(rawSeed || 'cuber')
     .toLowerCase()
@@ -278,6 +287,7 @@ exports.verifyEmail = async (req, res) => {
     }
 
     if (user.emailVerified) {
+      await touchLastLogin(user._id);
       return res.status(200).json({
         success: true,
         token: generateToken(user._id),
@@ -329,6 +339,7 @@ exports.verifyEmail = async (req, res) => {
     user.emailOtpExpiresAt = undefined;
     user.emailOtpAttempts = 0;
     user.emailOtpLastSentAt = undefined;
+    user.lastLoginAt = new Date();
     await user.save();
 
     return res.status(200).json({
@@ -458,6 +469,7 @@ exports.login = async (req, res) => {
       });
     }
 
+    await touchLastLogin(user._id);
     return res.status(200).json({
       success: true,
       token: generateToken(user._id),
@@ -491,6 +503,7 @@ exports.oauthExchange = async (req, res) => {
       });
     }
 
+    await touchLastLogin(user._id);
     return res.status(200).json({
       success: true,
       token: generateToken(user._id),
@@ -590,6 +603,7 @@ exports.confirmPendingLink = async (req, res) => {
       await user.save();
     }
 
+    await touchLastLogin(user._id);
     return res.status(200).json({
       success: true,
       token: generateToken(user._id),
@@ -1185,6 +1199,7 @@ exports.deleteAccount = async (req, res) => {
         losses: user.multiplayerLosses || 0,
         solvesCount,
         joinedAt: user.created_at || user.createdAt || null,
+        lastLoginAt: user.lastLoginAt || null,
         deletedAt: new Date(),
         deletedBy: 'self',
         deletedByEmail: user.email || null

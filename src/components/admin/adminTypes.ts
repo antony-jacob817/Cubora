@@ -123,6 +123,7 @@ export interface AdminUserRow {
   suspendedAt: string | null;
   solvesCount: number;
   createdAt: string | null;
+  lastLoginAt?: string | null;
   deleted?: boolean;
   deletedAt?: string | null;
   deletedBy?: 'self' | 'admin' | null;
