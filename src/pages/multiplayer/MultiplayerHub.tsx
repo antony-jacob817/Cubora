@@ -838,10 +838,10 @@ export default function MultiplayerHub() {
             </div>
 
             {/* Bottom 2-Column Split: Match History + Global Elo Leaderboard */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
               {/* Left (7 cols): Recent Match History */}
-              <Card className="lg:col-span-7 rounded-2xl p-4 sm:p-5 hover:translate-y-0">
-                <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-200/70 dark:border-white/[0.07]">
+              <Card className="lg:col-span-7 rounded-2xl p-4 sm:p-5 hover:translate-y-0 flex flex-col">
+                <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-200/70 dark:border-white/[0.07] shrink-0">
                   <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                     <History className="w-4 h-4 text-primary" />
                     Recent Match History
@@ -852,11 +852,11 @@ export default function MultiplayerHub() {
                 </div>
 
                 {isLoadingHub ? (
-                  <div className="py-10 text-center text-xs font-mono text-slate-500 dark:text-gray-400">
+                  <div className="h-[318px] flex items-center justify-center text-center text-xs font-mono text-slate-500 dark:text-gray-400">
                     Loading match history...
                   </div>
                 ) : history.length === 0 ? (
-                  <div className="py-10 flex flex-col items-center text-center gap-2">
+                  <div className="h-[318px] flex flex-col items-center justify-center text-center gap-2 px-4">
                     <Swords className="w-8 h-8 text-slate-300 dark:text-gray-600" />
                     <p className="text-sm font-bold text-slate-700 dark:text-gray-300">
                       No matches played yet
@@ -866,7 +866,7 @@ export default function MultiplayerHub() {
                     </p>
                   </div>
                 ) : (
-                  <div className="divide-y divide-slate-200/60 dark:divide-white/[0.06] max-h-[318px] overflow-y-auto pr-1">
+                  <div className="divide-y divide-slate-200/60 dark:divide-white/[0.06] h-[318px] overflow-y-auto pr-1">
                     {history.map((match) => {
                       const me = match.players.find((p) => normalizeId(p.userId) === currentUserId) || null;
                       const opp = match.players.find((p) => normalizeId(p.playerKey) !== normalizeId(me?.playerKey)) || null;
@@ -969,8 +969,8 @@ export default function MultiplayerHub() {
               </Card>
 
               {/* Right (5 cols): Global Elo Leaderboard */}
-              <Card className="lg:col-span-5 rounded-2xl p-4 sm:p-5 hover:translate-y-0">
-                <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-200/70 dark:border-white/[0.07]">
+              <Card className="lg:col-span-5 rounded-2xl p-4 sm:p-5 hover:translate-y-0 flex flex-col">
+                <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-200/70 dark:border-white/[0.07] shrink-0">
                   <h3 className="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
                     <Trophy className="w-4 h-4 text-primary" />
                     Global Elo Leaderboard
@@ -981,11 +981,11 @@ export default function MultiplayerHub() {
                 </div>
 
                 {isLoadingHub ? (
-                  <div className="py-10 text-center text-xs font-mono text-slate-500 dark:text-gray-400">
+                  <div className="h-[318px] flex items-center justify-center text-center text-xs font-mono text-slate-500 dark:text-gray-400">
                     Loading rankings...
                   </div>
                 ) : leaderboard.length === 0 ? (
-                  <div className="py-10 flex flex-col items-center justify-center text-center gap-2">
+                  <div className="h-[318px] flex flex-col items-center justify-center text-center gap-2 px-4">
                     <Trophy className="w-8 h-8 text-slate-300 dark:text-gray-600" />
                     <p className="text-sm font-bold text-slate-700 dark:text-gray-300">
                       No ranked players yet
@@ -995,7 +995,7 @@ export default function MultiplayerHub() {
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div className="h-[318px] overflow-y-auto space-y-1.5 pr-1">
                     {leaderboard.slice(0, 5).map((entry) => {
                       const isMe = normalizeId(entry.userId) === currentUserId;
                       return (
