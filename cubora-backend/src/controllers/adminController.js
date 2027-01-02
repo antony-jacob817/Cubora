@@ -10,6 +10,7 @@ const UserSettings = require('../models/UserSettings');
 const CommunityPost = require('../models/CommunityPost');
 const Comment = require('../models/Comment');
 const AdminLog = require('../models/AdminLog');
+const DeletedAccount = require('../models/DeletedAccount');
 const { createNotification } = require('./notificationController');
 const { getAdminEmails, isAdminEmail } = require('../utils/adminConfig');
 const { getPublicError } = require('../utils/safeError');
@@ -482,7 +483,7 @@ exports.voidMatchElo = async (req, res) => {
 };
 
 // @desc    Search & filter non-admin users with solve counts
-// @route   GET /api/admin/users?q=&filter=all|wca|no_wca|email_pending|suspended&page=1&limit=20
+// @route   GET /api/admin/users?q=&filter=all|wca|no_wca|email_pending|suspended|deleted&page=1&limit=20
 // @access  Private / Admin
 exports.getUsers = async (req, res) => {
   try {
@@ -490,6 +491,62 @@ exports.getUsers = async (req, res) => {
     const filterKey = String(req.query.filter || 'all').toLowerCase().trim();
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 20));
+
+    if (filterKey === 'deleted') {
+      const delClauses = [];
+      if (q) {
+        const rx = new RegExp(escapeRegex(q), 'i');
+        delClauses.push({
+          $or: [{ username: rx }, { name: rx }, { email: rx }, { wcaId: rx }]
+        });
+      }
+      const delQuery = delClauses.length === 0 ? {} : delClauses.length === 1 ? delClauses[0] : { $and: delClauses };
+
+      const [total, deletedRows] = await Promise.all([
+        DeletedAccount.countDocuments(delQuery),
+        DeletedAccount.find(delQuery)
+          .sort({ deletedAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean()
+      ]);
+
+      return res.status(200).json({
+        success: true,
+        data: deletedRows.map((d) => ({
+          _id: String(d._id),
+          name: d.name || d.username || 'Deleted User',
+          username: d.username || '',
+          email: d.email || '',
+          avatar: d.avatar || '',
+          emailVerified: false,
+          googleLinked: Boolean(d.googleLinked),
+          hasPassword: d.hasPassword !== false,
+          wcaId: d.wcaId || null,
+          wcaVerified: Boolean(d.wcaVerified),
+          wcaStats: null,
+          elo: d.elo ?? 1200,
+          wins: d.wins || 0,
+          losses: d.losses || 0,
+          streak: 0,
+          suspended: false,
+          suspendedReason: null,
+          suspendedAt: null,
+          solvesCount: d.solvesCount || 0,
+          createdAt: d.joinedAt || null,
+          deleted: true,
+          deletedAt: d.deletedAt || null,
+          deletedBy: d.deletedBy || 'self',
+          deletedByEmail: d.deletedByEmail || null
+        })),
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / limit))
+        }
+      });
+    }
 
     const clauses = [nonAdminUserFilter()];
 
@@ -518,7 +575,7 @@ exports.getUsers = async (req, res) => {
       User.countDocuments(query),
       User.find(query)
         .select(
-          'name username email avatar emailVerified wcaId wcaVerified wcaStats elo multiplayerWins multiplayerLosses multiplayerStreak suspended suspendedReason suspendedAt created_at'
+          'name username email avatar emailVerified googleId hasPassword wcaId wcaVerified wcaStats elo multiplayerWins multiplayerLosses multiplayerStreak suspended suspendedReason suspendedAt created_at'
         )
         .sort({ created_at: -1 })
         .skip((page - 1) * limit)
@@ -545,6 +602,8 @@ exports.getUsers = async (req, res) => {
         email: u.email,
         avatar: u.avatar || '',
         emailVerified: Boolean(u.emailVerified),
+        googleLinked: Boolean(u.googleId),
+        hasPassword: u.hasPassword !== false,
         wcaId: u.wcaId || null,
         wcaVerified: Boolean(u.wcaVerified),
         wcaStats: u.wcaVerified && u.wcaStats
@@ -751,6 +810,31 @@ exports.deleteUser = async (req, res) => {
 
     const userPosts = await CommunityPost.find({ author: uid }).select('_id').lean();
     const postIds = userPosts.map((p) => p._id);
+
+    try {
+      const solvesCount = await SolveHistory.countDocuments({ user: uid, isDeleted: { $ne: true } });
+      await DeletedAccount.create({
+        originalUserId: String(uid),
+        name: user.name || user.username || 'User',
+        username: user.username || '',
+        email: user.email || '',
+        avatar: user.avatar || '',
+        googleLinked: Boolean(user.googleId),
+        hasPassword: user.hasPassword !== false,
+        wcaId: user.wcaId || null,
+        wcaVerified: Boolean(user.wcaVerified),
+        elo: user.elo ?? 1200,
+        wins: user.multiplayerWins || 0,
+        losses: user.multiplayerLosses || 0,
+        solvesCount,
+        joinedAt: user.created_at || user.createdAt || null,
+        deletedAt: new Date(),
+        deletedBy: 'admin',
+        deletedByEmail: req.user?.email || null
+      });
+    } catch (archiveErr) {
+      console.error('Failed to archive deleted account snapshot:', archiveErr?.message || archiveErr);
+    }
 
     await Promise.all([
       SolveHistory.deleteMany({ user: uid }),

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Achievement = require('../models/Achievement');
+const DeletedAccount = require('../models/DeletedAccount');
 const { createNotification } = require('./notificationController');
 const { disconnectUserSockets } = require('../services/multiplayerSocket');
 const {
@@ -1166,6 +1167,31 @@ exports.deleteAccount = async (req, res) => {
 
     const userPosts = await CommunityPost.find({ author: userId }).select('_id').lean();
     const postIds = userPosts.map((p) => p._id);
+
+    try {
+      const solvesCount = await SolveHistory.countDocuments({ user: userId, isDeleted: { $ne: true } });
+      await DeletedAccount.create({
+        originalUserId: String(user._id),
+        name: user.name || user.username || 'User',
+        username: user.username || '',
+        email: user.email || '',
+        avatar: user.avatar || '',
+        googleLinked: Boolean(user.googleId),
+        hasPassword: user.hasPassword !== false,
+        wcaId: user.wcaId || null,
+        wcaVerified: Boolean(user.wcaVerified),
+        elo: user.elo ?? 1200,
+        wins: user.multiplayerWins || 0,
+        losses: user.multiplayerLosses || 0,
+        solvesCount,
+        joinedAt: user.created_at || user.createdAt || null,
+        deletedAt: new Date(),
+        deletedBy: 'self',
+        deletedByEmail: user.email || null
+      });
+    } catch (archiveErr) {
+      console.error('Failed to archive deleted account snapshot:', archiveErr?.message || archiveErr);
+    }
 
     await Promise.all([
       UserSettings.findOneAndDelete({ user: userId }),

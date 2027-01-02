@@ -109,6 +109,8 @@ export interface AdminUserRow {
   email: string;
   avatar: string;
   emailVerified: boolean;
+  googleLinked?: boolean;
+  hasPassword?: boolean;
   wcaId: string | null;
   wcaVerified: boolean;
   wcaStats: { threeByThreeSingleMs?: number | null; threeByThreeAvgMs?: number | null } | null;
@@ -121,6 +123,10 @@ export interface AdminUserRow {
   suspendedAt: string | null;
   solvesCount: number;
   createdAt: string | null;
+  deleted?: boolean;
+  deletedAt?: string | null;
+  deletedBy?: 'self' | 'admin' | null;
+  deletedByEmail?: string | null;
 }
 
 export interface AdminCommunityPost {
@@ -180,6 +186,17 @@ export function formatDateTime(iso?: string | null): string {
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit'
+  });
+}
+
+export function formatShortDate(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
   });
 }
 
