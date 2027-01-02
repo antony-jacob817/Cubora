@@ -44,7 +44,7 @@ exports.getStats = async (req, res) => {
       data: {
         elo,
         bestElo,
-        tier: getRankTier(elo),
+        tier: total === 0 ? 'Unranked' : getRankTier(elo),
         wins,
         losses,
         totalMatches: total,
@@ -191,7 +191,10 @@ exports.getLeaderboard = async (req, res) => {
 
     const { getAdminEmails } = require('../utils/adminConfig');
     const adminEmails = getAdminEmails();
-    const userFilter = adminEmails.length > 0 ? { email: { $nin: adminEmails } } : {};
+    const userFilter = {
+      ...(adminEmails.length > 0 ? { email: { $nin: adminEmails } } : {}),
+      $or: [{ multiplayerWins: { $gt: 0 } }, { multiplayerLosses: { $gt: 0 } }]
+    };
 
     const users = await User.find(userFilter)
       .select('username name avatar elo bestElo multiplayerWins multiplayerLosses multiplayerStreak wcaId wcaVerified wcaStats')
@@ -210,7 +213,7 @@ exports.getLeaderboard = async (req, res) => {
         avatar: u.avatar || '',
         elo,
         bestElo: Math.max(elo, typeof u.bestElo === 'number' ? u.bestElo : elo),
-        tier: getRankTier(elo),
+        tier: wins + losses === 0 ? 'Unranked' : getRankTier(elo),
         wins,
         losses,
         streak: u.multiplayerStreak || 0,

@@ -29,6 +29,7 @@ import {
   type MatchSummary,
   type MultiplayerStats,
   type PenaltyCode,
+  type RankTier,
   type RematchOfferPayload,
   type RoomState
 } from '@/services/multiplayerSocket';
@@ -624,8 +625,9 @@ export default function MultiplayerHub() {
 
   const displayElo = stats?.elo ?? user?.elo ?? 1200;
   const displayWins = stats?.wins ?? user?.multiplayerWins ?? 0;
-  const displayLosses = stats?.losses ?? 0;
-  const displayTier = stats?.tier ?? 'Silver';
+  const displayLosses = stats?.losses ?? user?.multiplayerLosses ?? 0;
+  const isUnranked = displayWins + displayLosses === 0;
+  const displayTier: RankTier = isUnranked ? 'Unranked' : (stats?.tier ?? 'Silver');
   const displayStreak = stats?.streak ?? 0;
 
   const meInRoom = room?.players.find((p) => normalizeId(p.userId) === currentUserId) || null;
@@ -713,12 +715,16 @@ export default function MultiplayerHub() {
                         {displayWins}W • {displayLosses}L
                       </span>
                     </div>
-                    {displayStreak > 0 && (
+                    {isUnranked ? (
+                      <p className="text-[10px] font-mono text-slate-500 dark:text-gray-400">
+                        Play 1 ranked match to place
+                      </p>
+                    ) : displayStreak > 0 ? (
                       <div className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-amber-600 dark:text-amber-400">
                         <Flame className="w-3 h-3" />
                         <span>{displayStreak} win streak</span>
                       </div>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -979,8 +985,14 @@ export default function MultiplayerHub() {
                     Loading rankings...
                   </div>
                 ) : leaderboard.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-500 dark:text-gray-400">
-                    No ranked players yet.
+                  <div className="py-10 flex flex-col items-center justify-center text-center gap-2">
+                    <Trophy className="w-8 h-8 text-slate-300 dark:text-gray-600" />
+                    <p className="text-sm font-bold text-slate-700 dark:text-gray-300">
+                      No ranked players yet
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-gray-400 max-w-xs">
+                      Complete a Ranked 1v1 match to claim #1.
+                    </p>
                   </div>
                 ) : (
                   <div className="space-y-1.5">

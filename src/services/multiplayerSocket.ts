@@ -3,7 +3,7 @@ import { API_BASE_URL } from '@/utils/api';
 
 export type MatchMode = 'ranked' | 'private' | 'ghost';
 export type MatchFormat = 'bo1' | 'bo3' | 'bo5';
-export type RankTier = 'Bronze' | 'Silver' | 'Gold' | 'Platinum' | 'Diamond' | 'Grandmaster';
+export type RankTier = 'Unranked' | 'Bronze' | 'Silver' | 'Gold' | 'Platinum' | 'Diamond' | 'Grandmaster';
 export type LivePlayerStatus = 'scrambling' | 'inspecting' | 'solving' | 'finished';
 export type PenaltyCode = 'NONE' | '+2' | 'DNF';
 export type RoomPhase =
@@ -223,6 +223,8 @@ export function disconnectMultiplayerSocket(): void {
 
 export function getTierBadgeStyle(tier: RankTier): string {
   switch (tier) {
+    case 'Unranked':
+      return 'bg-slate-200/70 dark:bg-white/[0.06] text-slate-600 dark:text-gray-400 border-slate-300/70 dark:border-white/[0.12]';
     case 'Grandmaster':
       return 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30';
     case 'Diamond':
